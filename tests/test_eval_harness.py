@@ -111,6 +111,21 @@ def test_resolve_scenarios_flow_keywords_default_and_all_and_explicit_csv():
     ]
 
 
+def test_resolve_scenarios_unions_multiple_flow_keywords():
+    combined = resolve_scenarios("dispute,freeze")
+    assert combined == list_scenario_ids(flow="dispute") + list_scenario_ids(flow="freeze")
+
+
+def test_resolve_scenarios_mixes_a_flow_keyword_with_an_explicit_id():
+    combined = resolve_scenarios("freeze,dispute_01_cooperative")
+    assert combined == list_scenario_ids(flow="freeze") + ["dispute_01_cooperative"]
+
+
+def test_resolve_scenarios_rejects_unknown_tokens():
+    with pytest.raises(ValueError):
+        resolve_scenarios("dispute,not_a_real_flow_or_id")
+
+
 def test_choose_initial_indices_is_seeded_and_deterministic():
     a = choose_initial_indices(10, 3, random.Random(42))
     b = choose_initial_indices(10, 3, random.Random(42))

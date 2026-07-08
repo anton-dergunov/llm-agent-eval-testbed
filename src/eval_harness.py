@@ -105,14 +105,30 @@ class EvalReport:
 def resolve_scenarios(arg: str) -> list:
     if arg == "all":
         return list_scenario_ids()
-    if arg in KNOWN_FLOWS:
-        return list_scenario_ids(flow=arg)
-    ids = [s.strip() for s in arg.split(",") if s.strip()]
-    known = set(list_scenario_ids())
-    unknown = [i for i in ids if i not in known]
+    # Each comma-separated token is either a known flow keyword (expands to every
+    # scenario in that flow) or an explicit scenario id - so '--scenarios
+    # dispute,freeze' unions two flows, 'dispute,freeze_02_urgency' mixes a flow
+    # with a single explicit id, etc. Order preserved, duplicates dropped.
+    known_ids = set(list_scenario_ids())
+    tokens = [s.strip() for s in arg.split(",") if s.strip()]
+    result: list = []
+    seen: set = set()
+    unknown: list = []
+    for token in tokens:
+        if token in KNOWN_FLOWS:
+            token_ids = list_scenario_ids(flow=token)
+        elif token in known_ids:
+            token_ids = [token]
+        else:
+            unknown.append(token)
+            continue
+        for sid in token_ids:
+            if sid not in seen:
+                seen.add(sid)
+                result.append(sid)
     if unknown:
-        raise ValueError(f"unknown scenario id(s): {unknown}")
-    return ids
+        raise ValueError(f"unknown scenario id(s) or flow(s): {unknown}")
+    return result
 
 
 def parse_reps_map(arg: Optional[str]) -> dict:
