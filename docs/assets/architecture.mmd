@@ -1,6 +1,6 @@
 %% Full-system architecture for the Meridian support agent.
-%% green  = present in the prototype today (freeze + dispute flows)
-%% dashed = planned (later phases: the other flows, RAG, the eval experiments, voice)
+%% green  = present in the prototype today (freeze + dispute + knowledge/RAG flows)
+%% dashed = planned (later phases: transfer status, out-of-scope routing, remaining eval experiments, voice)
 %% Render: mmdc -i architecture.mmd -o architecture.svg
 flowchart TB
     subgraph CH["Ingress channel (text or voice)"]
@@ -21,7 +21,7 @@ flowchart TB
             direction LR
             FF["Freeze card"]
             FD["Dispute charge"]
-            FE["Fee / policy info"]
+            FE["Knowledge / policy info"]
             FS["Transfer status"]
         end
         POL["Per-flow policy / decision engine<br/>verification checker, risk gate,<br/>decision to outcome"]
@@ -41,7 +41,7 @@ flowchart TB
         direction TB
         SYSP["System prompt<br/><i>static</i> - rules + guardrails"]
         HINT["State hint<br/><i>dynamic</i> - depends on flow + current stage"]
-        TSCH["Tool schemas<br/><i>info-only tools</i> - classify + submit answer"]
+        TSCH["Tool schemas<br/><i>flow-scoped</i> - classify, verify,<br/>retrieve KB, guarded read lookup"]
     end
     REG --> TSCH
     REG --> HINT
@@ -49,7 +49,7 @@ flowchart TB
     subgraph LLM["LLM - language only"]
         direction TB
         CLS["Stage 0 - classify_intent"]
-        FLOWLLM["Stage 1..n - the active flow's<br/>scoped, info-only tools"]
+        FLOWLLM["Stage 1..n - the active flow's<br/>scoped info-only/read-only tools"]
     end
     SYSP --> LLM
     HINT --> LLM
@@ -77,6 +77,6 @@ flowchart TB
     classDef proto fill:#dff5e1,stroke:#2e7d32,color:#111;
     classDef future fill:#f4f4f4,stroke:#9e9e9e,color:#333,stroke-dasharray:5 3;
     classDef note fill:#fff8e1,stroke:#f9a825,color:#111;
-    class TXT,SS,ROUTER,FF,FD,POL,ESC,CLS,FLOWLLM,AUD,SYSP,HINT,TSCH proto;
-    class VOICE,PREF,AID,FE,FS,KB,EFF,ACC,TXN,RISKSVC,ACT,HUMAN future;
+    class TXT,SS,ROUTER,FF,FD,FE,KB,POL,ESC,CLS,FLOWLLM,AUD,SYSP,HINT,TSCH proto;
+    class VOICE,PREF,AID,FS,EFF,ACC,TXN,RISKSVC,ACT,HUMAN future;
     class NOTE note;

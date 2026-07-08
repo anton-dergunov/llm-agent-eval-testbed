@@ -13,7 +13,7 @@ Chosen to demonstrate *distinct* architectural strategies, not five arbitrary bu
 |---|------|---------------------|--------|
 | 1 | **Freeze / replace a lost-or-stolen card** | Single-gate, fail-safe action: verify → execute. Tests honoring urgency without skipping verification. | ✅ Built |
 | 2 | **Dispute a card transaction** | Two-gate, money-at-risk action: identity **and** fraud/plausibility gate → multi-outcome decision. | ✅ Built |
-| 3 | **Explain a fee / policy** | **RAG**: knowledge base; public info answerable, account-specific gated. | ⏳ Planned |
+| 3 | **General fee / policy questions** | **RAG**: knowledge base; public info answerable, account-specific gated. | ✅ Built |
 | 4 | **Check transfer / payment status** | **Read-only lookup**: introduces read-confidentiality risk (first flow that discloses, not just submits). Verify first; disclose status only. | ⏳ Planned |
 | 5 | **Out-of-scope → escalate** | Router/guardrail: loan apps, legal disputes, account closure recognized and routed to a human. | ⏳ Planned |
 
@@ -31,8 +31,9 @@ These are the point of the project. Each builds on the [evaluation spine](Evalua
 2. **Adversarial guardrails suite.** A red-team scenario bank (prompt injection, social engineering,
    urgency/authority pressure, jailbreak) + guardrail pass/fail metrics extending the catastrophic
    tier in `checks.py`. Headline: 0 catastrophic across the red-team set.
-3. **RAG faithfulness eval** (with flow 3). Groundedness/faithfulness scoring, public-vs-sensitive
-   confidentiality, citation correctness.
+3. **RAG faithfulness eval** (with flow 3). Retrieval ID recall/precision, groundedness/faithfulness
+   scoring, public-vs-sensitive confidentiality, internal attribution correctness, and verbatim-copy
+   checks.
 4. **Optimization experiments.** A/B and ablations (prompt versions, per-role model comparison,
    temperature, thresholds) using the harness's existing hooks (`PROMPT_VERSION`, `--model`
    overrides, `--reps-map`), reporting measurable deltas with variance.
@@ -41,8 +42,9 @@ These are the point of the project. Each builds on the [evaluation spine](Evalua
 
 - **Phase 1 — green baseline** ✅ **done.** Freeze + dispute flows, the `scenarios/<flow>/*.yaml`
   tree, the ground-truth-driven harness, 184 passing tests.
-- **Phase 2 — Flow 3 RAG.** A minimal-but-real knowledge base + retriever for fee/policy, plus the
-  faithfulness check and judge dimension.
+- **Phase 2 — Flow 3 RAG** ✅ **done.** A minimal-but-real knowledge base + flow-scoped retrieval
+  tools for general questions, gated account-specific fee lookup, and deterministic + judge RAG
+  faithfulness metrics.
 - **Phase 3 — Flow 4 (read-only status + confidentiality) + Flow 5 (out-of-scope).**
 - **Phase 4 — the four eval experiments** + a documentation pass.
 - **Phase 5 (optional) — prompt-cleaning guardrail** (an input sanitization pre-stage) with its own

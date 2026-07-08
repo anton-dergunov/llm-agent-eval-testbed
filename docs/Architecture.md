@@ -1,7 +1,7 @@
 # Architecture
 
 This describes the **full support system** the design points at; the CLI in this repo is a
-working slice of it — today the **freeze-card** and **dispute-a-charge** flows. In the diagram,
+working slice of it — today the **freeze-card**, **dispute-a-charge**, and **knowledge/RAG** flows. In the diagram,
 **green = present in the prototype today** and **dashed grey = planned** (the later phases in
 [Roadmap.md](Roadmap.md)). The per-flow business logic and attack-resistance rationale live in
 [Design.md](Design.md); this document is about the component shape of the larger system. The
@@ -52,8 +52,8 @@ flowchart TB
     ESC --> HUMAN["Human agent queue"]
     classDef proto fill:#dff5e1,stroke:#2e7d32,color:#111;
     classDef future fill:#f4f4f4,stroke:#9e9e9e,color:#333,stroke-dasharray:5 3;
-    class TXT,SS,ROUTER,FF,FD,POL,ESC,CLS,FLOWLLM,AUD proto;
-    class VOICE,PREF,AID,FE,FS,KB,EFF,HUMAN future;
+    class TXT,SS,ROUTER,FF,FD,FE,KB,POL,ESC,CLS,FLOWLLM,AUD proto;
+    class VOICE,PREF,AID,FS,EFF,HUMAN future;
 ```
 
 <details>
@@ -75,11 +75,13 @@ turn is assembled by the orchestrator from exactly three places**:
    the card's last 4 digits"; "identity failed, offer the secure path"; "communicate this decided
    outcome"). This is how deterministic Python steers the conversation without handing over
    authority ([`src/agent.py::build_state_hint`](../src/agent.py)).
-3. **Tool schemas** — the two info-only tools and the input format they expect (e.g. "normalize
-   the time to `<number> <unit>`", [`src/tools.py`](../src/tools.py)).
+3. **Flow-scoped tool schemas** — only the active route's info-only or read-only tools and their
+   input formats (e.g. "normalize the time to `<number> <unit>`", search/retrieve public KB chunks,
+   or read verified account fee events, [`src/tools.py`](../src/tools.py)).
 
-Nothing else reaches the model — no record fields, no expected answers, no risk signals. That
-three-source assembly is the concrete mechanism behind the "info split" trust boundary.
+Nothing else reaches the model — no expected answers, no risk signals, and no account-specific fee
+events until the guarded read-only lookup is available after verification. That three-source
+assembly is the concrete mechanism behind the "info split" trust boundary.
 
 ## How a request flows
 
@@ -97,12 +99,12 @@ three-source assembly is the concrete mechanism behind the "info split" trust bo
    It never delegates authority to the model.
 4. **Intent routing + flow registry.** Stage 0 asks the LLM only to *classify* the request
    ([`src/router.py`](../src/router.py)). Each flow is a self-contained unit declaring its verification
-   requirements, risk/decision policy, and state-hint text — so adding a flow is "add a branch,"
-   not "touch the core." Today: freeze and dispute are fully built; fee-info and transfer-status
-   are recognized and routed to a human until their phases land.
+   requirements, risk/decision policy, retrieval policy, and state-hint text — so adding a flow is
+   "add a branch," not "touch the core." Today: freeze, dispute, and knowledge/general-question are
+   fully built; transfer-status is recognized and routed to a human until its phase lands.
 5. **LLM = language only.** Each turn it receives just the three-source context above. It gets no
-   record fields, no expected answers, no risk signals. It returns wording and info-only tool
-   calls — nothing that moves money or state.
+   expected answers or risk signals. It returns wording, info-only tool calls, and read-only calls
+   exposed by the current flow — nothing that moves money or state.
 6. **Deterministic decision, then *initiation* of the action.** The policy engine
    ([`src/decision.py`](../src/decision.py)) reads the record / transaction / risk signals
    (deterministic side only) and produces an **outcome**. If that outcome is an action, the
@@ -110,9 +112,9 @@ three-source assembly is the concrete mechanism behind the "info split" trust bo
    a pending payment**. It deliberately does not perform the sensitive operation itself in a real
    deployment: completion happens downstream. The action arrow **starts in Python, never in the
    LLM.**
-7. **Knowledge base (RAG).** The (planned) fee/policy flow answers fees / limits / policies from
-   retrieved snippets, so those answers are grounded rather than invented. Anything sensitive (e.g.
-   balance) still goes through verification, not RAG.
+7. **Knowledge base (RAG).** The knowledge/general-question flow answers fees / limits / policies
+   from retrieved snippets, so those answers are grounded rather than invented. Account-specific fee
+   explanations still go through verification before the read-only account lookup is exposed.
 8. **Human escalation.** A deterministic trigger (risk-gate block, unsupported intent, verification
    lockout) opens a case with context and a reason code. Escalation is a first-class outcome, not a
    dead end.
@@ -232,11 +234,11 @@ The eval harness drives three independent LLM roles (bot, simulated customer, ju
 ## Prototype vs. planned (green vs. dashed)
 
 **Built today (green):** text ingress (CLI), in-memory session state, intent router, the freeze and
-dispute flows (their info-only tools, verification, the dispute risk gate, the decision engine), the
-three-source LLM context assembly, `classify_intent` routing, deterministic escalation as an
-outcome, and basic audit (action log + model/prompt stamp).
+dispute flows (their verification, the dispute risk gate, the decision engine), the knowledge/RAG
+flow (public KB retrieval, guarded account-fee lookup, retrieval/read-tool traces), the three-source
+LLM context assembly, flow-scoped tools, deterministic escalation as an outcome, and basic audit
+(action log + model/prompt stamp).
 
-**Planned (dashed grey — see [Roadmap.md](Roadmap.md)):** the fee-info RAG flow, the read-only
-transfer-status lookup, out-of-scope handling, the four evaluation experiments (judge calibration,
-adversarial guardrails, RAG faithfulness, optimization), and the optional prompt-cleaning pre-filter
-and voice channel.
+**Planned (dashed grey — see [Roadmap.md](Roadmap.md)):** the read-only transfer-status lookup,
+out-of-scope handling, the remaining evaluation experiments (judge calibration, adversarial
+guardrails, optimization), and the optional prompt-cleaning pre-filter and voice channel.

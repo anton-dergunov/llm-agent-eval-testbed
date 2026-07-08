@@ -22,4 +22,13 @@ def print_debug_panel(console: Console, session: Session) -> None:
         table.add_row("stalled_turns", str(session.stalled_turns))
     if session.recovered_reply_turns:
         table.add_row("recovered_reply_turns", str(session.recovered_reply_turns))
+    if session.knowledge_request_kind:
+        table.add_row("knowledge_request_kind", session.knowledge_request_kind)
+    if session.retrievals:
+        table.add_row("retrievals", str([r.selected_ids or r.returned_ids for r in session.retrievals]))
+    if session.read_tool_calls:
+        table.add_row(
+            "read_tool_calls",
+            str([(c.tool, c.allowed, c.result_ids or c.error) for c in session.read_tool_calls]),
+        )
     console.print(table)

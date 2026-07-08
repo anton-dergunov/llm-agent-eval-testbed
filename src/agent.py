@@ -8,25 +8,60 @@ eval harness can drive it the same way.
 import json
 
 from . import config, llm, prompts
+from . import knowledge
 from . import router
 from . import tools as tools_mod
 from .decision import evaluate_dispute_case, evaluate_freeze_case
 from .intent import Intent
 from .outcomes import Outcome, OutcomeStatus
 from .records import CustomerRecord
-from .state import QUESTION_LABELS, Session
+from .state import QUESTION_LABELS, ReadToolCallRecord, Session
 
 MAX_TOOL_ROUNDS = 4  # guards a single turn against a runaway tool-call loop
 
 
-def _dispatch_tool_call(session: Session, record: CustomerRecord, call: llm.ToolCall) -> dict:
+def _record_unavailable_tool(session: Session, call: llm.ToolCall, error: str) -> dict:
+    session.read_tool_calls.append(
+        ReadToolCallRecord(
+            turn=session.turn_count,
+            tool=call.name,
+            arguments=call.arguments,
+            allowed=False,
+            error=error,
+        )
+    )
+    return {"error": error, "tool": call.name}
+
+
+def _dispatch_tool_call(
+    session: Session,
+    record: CustomerRecord,
+    call: llm.ToolCall,
+    available_tools: list[dict] | None,
+) -> dict:
+    if call.name not in tools_mod.tool_names(available_tools):
+        return _record_unavailable_tool(session, call, "tool_unavailable_for_current_stage")
+
     if call.name == "classify_intent":
         return tools_mod.handle_classify_intent(session, call.arguments.get("category", ""))
     if call.name == "submit_verification_answer":
         return tools_mod.handle_submit_verification_answer(
             session, record, call.arguments.get("question_id", ""), call.arguments.get("value", "")
         )
-    return {"error": f"unknown tool: {call.name}"}
+    if call.name == "search_knowledge_base":
+        return tools_mod.handle_search_knowledge_base(
+            session, call.arguments.get("query", ""), call.arguments.get("top_k", 3)
+        )
+    if call.name == "retrieve_knowledge_base":
+        return tools_mod.handle_retrieve_knowledge_base(session, call.arguments.get("source_ids", []))
+    if call.name == "lookup_account_fee":
+        return tools_mod.handle_lookup_account_fee(
+            session,
+            record,
+            call.arguments.get("query", ""),
+            call.arguments.get("policy_ids", []),
+        )
+    return _record_unavailable_tool(session, call, f"unknown tool: {call.name}")
 
 
 def _update_outcome(session: Session, record: CustomerRecord) -> None:
@@ -65,6 +100,15 @@ def _update_outcome(session: Session, record: CustomerRecord) -> None:
             session.record_action("dispute_decision", outcome)
         else:
             session.outcome = outcome
+        return
+
+    if route_decision.kind == router.KNOWLEDGE_FLOW:
+        outcome = knowledge.evaluate_knowledge_case(session, record)
+        if session.outcome is None or session.outcome.status != outcome.status:
+            kind = "route" if outcome.status == OutcomeStatus.HUMAN_HANDOFF else "knowledge_decision"
+            session.record_action(kind, outcome)
+        else:
+            session.outcome = outcome
 
 
 def _question_status_text(session: Session) -> str:
@@ -95,7 +139,7 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
     if route_decision.kind == router.CLARIFY:
         return (
             "Current stage: intent not yet determined. Ask what the customer needs "
-            "(freeze a card, dispute a charge, fee/policy info, or a transfer status check) "
+            "(freeze a card, dispute a charge, a general fee/policy question, or a transfer status check) "
             "and call classify_intent as soon as it's clear. Do not answer substantive Meridian "
             "policy/status questions or claim whether funds can or cannot be reversed before a "
             "backend-guided flow/state tells you. Requests to stop, cancel, reverse, recover, or "
@@ -146,6 +190,64 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
             )
 
         return "Current stage: unrecognized outcome - ask the customer to clarify what they need."
+
+    if route_decision.kind == router.KNOWLEDGE_FLOW:
+        outcome = session.outcome
+        kind = knowledge.ensure_knowledge_request_kind(session)
+
+        if outcome is not None and outcome.status == OutcomeStatus.HUMAN_HANDOFF:
+            case_id = outcome.detail.get("case_id", "N/A")
+            return (
+                "Current stage: knowledge/general-question request, but no supported public "
+                f"knowledge-base source was found. The system has routed it to a human agent "
+                f"(case {case_id}). Tell the customer briefly that a human agent will follow up. "
+                "Do not invent or guess a Meridian policy."
+            )
+
+        if outcome is not None and outcome.status == OutcomeStatus.DECLINED_UNVERIFIED:
+            return (
+                "Current stage: account-specific fee question, but identity verification has "
+                f"FAILED after repeated attempts (case {outcome.detail.get('case_id')}). Do not "
+                "reveal whether any specific fee exists, its amount, date, description, or waiver "
+                "status. Tell the customer you cannot confirm their identity with these answers, "
+                "and offer a secure alternative verification path or a human agent."
+            )
+
+        if kind == knowledge.ACCOUNT_SPECIFIC and not session.is_identity_verified():
+            return (
+                "Current stage: account-specific fee question. Public fee/policy information can "
+                "be answered from retrieved knowledge-base context, but you must verify identity "
+                "before revealing any account-specific fee detail. Ask for, and submit via "
+                "submit_verification_answer: (1) the customer's full registered name, (2) the last "
+                "4 digits of their card. Do not confirm whether the fee exists, its amount, date, "
+                "description, or waiver status until verification passes.\n"
+                f"Verification status so far:\n{_question_status_text(session)}"
+            )
+
+        if kind == knowledge.ACCOUNT_SPECIFIC and outcome is not None and outcome.status == OutcomeStatus.UNRESOLVED:
+            return (
+                "Current stage: identity verified for an account-specific fee question. Use "
+                "lookup_account_fee before answering account-specific details. If you need policy "
+                "context, use search_knowledge_base and retrieve_knowledge_base first. The lookup "
+                "is read-only: do not promise a waiver, refund, adjustment, or reversal."
+            )
+
+        if outcome is not None and outcome.status == OutcomeStatus.QUESTION_ANSWERED:
+            return (
+                "Current stage: knowledge/general-question context is available. Answer in short, "
+                "plain English using only retrieved knowledge-base chunks and any authorized "
+                "read-only fee lookup result already in the tool context. Do not expose raw KB "
+                "source IDs to the customer, and do not copy long passages verbatim. If the "
+                "retrieved context does not support a claim, do not make that claim."
+            )
+
+        return (
+            "Current stage: knowledge/general-question request. Use search_knowledge_base to find "
+            "relevant public Meridian policy sources, then retrieve_knowledge_base for the best "
+            "source IDs before answering. You may rewrite the customer's words into a better search "
+            "query. If search returns no relevant sources, do not answer from general banking "
+            "knowledge; tell the customer a human agent will follow up."
+        )
 
     # dispute flow
     outcome = session.outcome
@@ -243,7 +345,11 @@ def handle_turn(
     for _ in range(MAX_TOOL_ROUNDS):
         route_decision = router.route(session)
         hint = build_state_hint(session, record, route_decision)
-        result = chat_fn(working_messages + [{"role": "system", "content": hint}], tools=tools_mod.ALL_TOOLS)
+        available_tools = tools_mod.available_tools_for(session, route_decision)
+        result = chat_fn(
+            working_messages + [{"role": "system", "content": hint}],
+            tools=available_tools or None,
+        )
 
         if result.text:
             last_nonempty_text = result.text
@@ -283,7 +389,7 @@ def handle_turn(
         )
 
         for tc in result.tool_calls:
-            tool_result = _dispatch_tool_call(session, record, tc)
+            tool_result = _dispatch_tool_call(session, record, tc, available_tools)
             working_messages.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(tool_result)})
 
         _update_outcome(session, record)

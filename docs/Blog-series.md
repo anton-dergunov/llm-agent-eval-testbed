@@ -108,16 +108,32 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
 
 ### 5. RAG done honestly
 - **Thesis.** Retrieval is easy to bolt on and easy to do dishonestly. The interesting part is the
-  evaluation: is the answer grounded, does it refuse the sensitive question, does it cite?
-- **Outline.** The minimal-but-real fee/policy knowledge base + retriever; faithfulness/groundedness
-  scoring; public-vs-sensitive confidentiality gating (answer the fee, refuse the balance); citation
-  correctness.
-- **Repo artifacts.** The planned Flow 3 (`knowledge/`, the retriever, the faithfulness check + judge
-  dimension — [Roadmap.md](Roadmap.md)).
+  evaluation: is the answer grounded, does it gate the sensitive question, and can you audit the
+  sources even when you do not show citations to the customer?
+- **Outline.** The minimal-but-real knowledge base + flow-scoped retrieval tools; agentic query
+  reformulation with deterministic tool guards; faithfulness/groundedness scoring; public-vs-
+  sensitive confidentiality gating; internal attribution correctness; verbatim-copy checks.
+- **Repo artifacts.** Flow 3 (`knowledge_base/`, `src/kb.py`, `src/knowledge.py`,
+  `scenarios/knowledge/`, the RAG checks + `rag_faithfulness` judge dimension —
+  [Roadmap.md](Roadmap.md), [Evaluation.md](Evaluation.md)).
 - **References.** Es et al., [*RAGAS: Automated Evaluation of Retrieval Augmented
   Generation*](https://arxiv.org/abs/2309.15217) (EACL 2024) — the reference-free faithfulness /
   answer-relevance / context-relevance metrics this flow's eval builds on (faithfulness =
-  decompose the answer into atomic claims, check each against the retrieved context); Nubank,
+  decompose the answer into atomic claims, check each against the retrieved context); Ragas docs on
+  [faithfulness](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/),
+  [context recall](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/),
+  [context precision](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_precision/),
+  and [tool-call accuracy](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/agents/);
+  LangSmith, [*Evaluate a RAG application*](https://docs.langchain.com/langsmith/evaluate-rag-tutorial)
+  — retrieval relevance, groundedness, relevance, and correctness as separate eval dimensions;
+  Weller et al., [*Correctness is not Faithfulness in RAG
+  Attributions*](https://arxiv.org/abs/2412.18004) — why a true answer can still be unsupported by
+  its cited or retrieved sources; NIST, [*AI RMF Generative AI
+  Profile*](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf) — hallucinated/confabulated
+  citations, provenance, and monitoring risks; Federal Reserve,
+  [SR 11-7](https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm) — validation,
+  monitoring, documentation, and effective challenge as the financial-services governance backdrop;
+  Nubank,
   [*Building Customer Support AI Agents at 100M-User Scale: An Evaluation-Driven
   Framework*](https://arxiv.org/abs/2606.08867) (KDD 2026) — the closest industrial analog
   (fintech support, structured LLM-judge evaluation, five production deployments).
@@ -164,6 +180,7 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
 | Panickssery, Bowman & Feng (2024), [LLM Evaluators Recognize and Favor Their Own Generations](https://arxiv.org/abs/2404.13076) | 3 |
 | Liu et al. (2023), [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172) | 3 |
 | Es et al. (2024), [RAGAS: Automated Evaluation of Retrieval Augmented Generation](https://arxiv.org/abs/2309.15217) | 5 |
+| Weller et al. (2024), [Correctness is not Faithfulness in RAG Attributions](https://arxiv.org/abs/2412.18004) | 5 |
 | Nubank (2026), [Building Customer Support AI Agents at 100M-User Scale: An Evaluation-Driven Framework](https://arxiv.org/abs/2606.08867) | 5, 6 |
 | Debenedetti et al. (2024), [AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents](https://arxiv.org/abs/2406.13352) | 4 |
 | Greshake et al. (2023), [Not What You've Signed Up For: … Indirect Prompt Injection](https://arxiv.org/abs/2302.12173) | 1, 4 |
@@ -180,6 +197,10 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
 | DeepEval, [LLM-as-a-Judge](https://deepeval.com/blog/llm-as-a-judge) | 3 |
 | Evidently, [LLM-as-a-judge: a complete guide](https://www.evidentlyai.com/llm-guide/llm-as-a-judge) | 3 |
 | LangChain, [LLM-as-a-Judge](https://www.langchain.com/resources/llm-as-a-judge) | 3 |
+| Ragas docs, [Faithfulness](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/) · [Context Recall](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/) · [Context Precision](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_precision/) · [Tool Call Accuracy](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/agents/) | 5 |
+| LangSmith, [Evaluate a RAG application](https://docs.langchain.com/langsmith/evaluate-rag-tutorial) | 5 |
+| NIST, [AI RMF Generative AI Profile](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf) | 5 |
+| Federal Reserve, [SR 11-7: Guidance on Model Risk Management](https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm) | 5 |
 | Towards Data Science, [Building an Evaluation Harness for Production AI Agents: A 12-Metric Framework](https://towardsdatascience.com/building-an-evaluation-harness-for-production-ai-agents-a-12-metric-framework-from-100-deployments/) | 6 |
 
 > Note: `arxiv.org/abs/2601.*` and `2606.*` ids are recent (2026) preprints — swap in the published

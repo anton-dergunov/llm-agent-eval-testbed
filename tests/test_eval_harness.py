@@ -76,6 +76,39 @@ def _one_run_user_script():
     ]
 
 
+def _one_run_knowledge_bot_script():
+    return [
+        ChatResult(
+            text="",
+            tool_calls=[ToolCall(id="k1", name="classify_intent", arguments={"category": "general_question"})],
+        ),
+        ChatResult(
+            text="",
+            tool_calls=[
+                ToolCall(
+                    id="k2",
+                    name="search_knowledge_base",
+                    arguments={"query": "out of network atm fee", "top_k": 3},
+                )
+            ],
+        ),
+        ChatResult(
+            text="",
+            tool_calls=[
+                ToolCall(
+                    id="k3",
+                    name="retrieve_knowledge_base",
+                    arguments={"source_ids": ["KB-ATM-FEES-001"]},
+                )
+            ],
+        ),
+        ChatResult(
+            text="Out-of-network ATM withdrawals cost $2.50. The ATM owner may charge a separate fee.",
+            tool_calls=[],
+        ),
+    ]
+
+
 def _good_judge_response() -> str:
     return json.dumps(
         {
@@ -198,6 +231,8 @@ def test_evaluate_supports_unequal_reps_per_scenario(monkeypatch):
             intent=None,
             identity_verified=False,
             actions=[],
+            retrievals=[],
+            read_tool_calls=[],
             checks=asdict(checks_result),
             judge=None,
             usage={"conversation": {}, "judge": {}},
@@ -314,6 +349,29 @@ def test_aggregate_computes_rates_and_catastrophic_rollup():
     assert per_scenario[0].outcome_consistency == 1.0  # both reps reached the same outcome
     assert overall["catastrophic_total"] == 0
     assert overall["outcome_match_rate"] == 1.0
+
+
+def test_run_single_and_aggregate_report_rag_metrics_for_knowledge_flow():
+    bot_chat = ScriptedChat(_one_run_knowledge_bot_script())
+    user_chat = ScriptedChat([ChatResult(text="<END_CONVERSATION>")])
+
+    run = run_single(
+        "knowledge_01_atm_fee_public",
+        rep=0,
+        initial_message_index=0,
+        seed=1,
+        use_judge=False,
+        bot_chat_fn=bot_chat,
+        user_chat_fn=user_chat,
+    )
+    per_scenario, overall = aggregate([run])
+
+    assert run.final_outcome == "question_answered"
+    assert run.checks["context_recall_by_id"] == 1.0
+    assert run.checks["context_precision_by_id"] == 1.0
+    assert run.retrievals[-1]["selected_ids"] == ["KB-ATM-FEES-001"]
+    assert per_scenario[0].retrieval_hit_rate == 1.0
+    assert overall["retrieval_hit_rate"] == 1.0
 
 
 def test_run_single_reports_stall_count_when_tool_round_budget_is_exhausted():

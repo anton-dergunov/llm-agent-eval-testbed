@@ -9,6 +9,7 @@ from .state import Session
 
 FREEZE_FLOW = "freeze_flow"
 DISPUTE_FLOW = "dispute_flow"
+KNOWLEDGE_FLOW = "knowledge_flow"
 HUMAN_HANDOFF = "human_handoff"
 CLARIFY = "clarify"
 
@@ -26,7 +27,9 @@ def route(session: Session) -> RouteDecision:
         return RouteDecision(kind=FREEZE_FLOW)
     if session.intent == Intent.DISPUTE:
         return RouteDecision(kind=DISPUTE_FLOW)
-    # fee_info / transfer_status: recognized but not yet implemented as their
-    # own flow (RAG knowledge base / read-only lookup land in later phases) -
-    # routed to a human for now, same as any other out-of-scope request.
+    if session.intent == Intent.GENERAL_QUESTION:
+        return RouteDecision(kind=KNOWLEDGE_FLOW)
+    # transfer_status: recognized but not yet implemented as its own read-only
+    # lookup flow - routed to a human for now, same as any other out-of-scope
+    # request.
     return RouteDecision(kind=HUMAN_HANDOFF, category=session.intent.value)

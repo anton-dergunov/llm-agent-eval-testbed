@@ -1,15 +1,13 @@
-"""The LLM's entire action surface. Exactly two tools, both information-only:
+"""The LLM's tool surface.
 
-- classify_intent: reports what the customer wants. Does not route or act.
-- submit_verification_answer: reports an identity-check answer. Can only
-  ever come back "fail" if wrong - it never grants an action by itself.
-
-There is deliberately no tool that freezes a card, files a dispute,
-escalates, or cancels anything. Those are decided and executed solely by
-decision.py, which the LLM cannot call. This is what makes prompt injection
-/ persuasion inert: there is no payout/action surface for it to reach.
+All tools are information-only or read-only. They can classify, submit a
+verification answer, retrieve public KB content, or read a verified account's
+fee events. There is still deliberately no tool that freezes a card, files a
+dispute, escalates, cancels anything, refunds fees, or waives charges. Those
+outcomes are decided solely by deterministic Python.
 """
 
+from . import knowledge, router
 from .intent import Intent, KNOWN_CATEGORIES
 from .records import CustomerRecord
 from .state import CARD_Q, AMOUNT_Q, NAME_Q, TIME_Q, Session
@@ -36,7 +34,7 @@ CLASSIFY_INTENT_TOOL = {
                         "dispute: a card charge, transaction, payment, or transfer is wrong, "
                         "mistaken, duplicate, unrecognized, unauthorized, fraudulent, or the "
                         "customer wants it stopped, cancelled, reversed, recovered, or disputed. "
-                        "fee_info: questions about fees, limits, or policies. "
+                        "general_question: questions about Meridian fees, limits, or public policies. "
                         "transfer_status: read-only status check for a transfer or payment, when "
                         "the customer is not asking to stop, cancel, reverse, recover, or dispute it. "
                         "other: anything else or still unclear."
@@ -86,7 +84,115 @@ SUBMIT_VERIFICATION_ANSWER_TOOL = {
     },
 }
 
-ALL_TOOLS = [CLASSIFY_INTENT_TOOL, SUBMIT_VERIFICATION_ANSWER_TOOL]
+SEARCH_KNOWLEDGE_BASE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "search_knowledge_base",
+        "description": (
+            "Search Meridian's public knowledge base for fee, limit, and policy sources. "
+            "Returns source IDs, titles, summaries, and scores; it does not return account data."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "A concise search query in the customer's words or a rewritten policy-search query.",
+                },
+                "top_k": {
+                    "type": "integer",
+                    "description": "Number of candidate sources to return, 1-5. Default 3.",
+                },
+            },
+            "required": ["query"],
+        },
+    },
+}
+
+RETRIEVE_KNOWLEDGE_BASE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "retrieve_knowledge_base",
+        "description": (
+            "Retrieve full public knowledge-base chunks by source ID after searching. "
+            "Use retrieved text to answer naturally; do not expose raw source IDs to the customer."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "source_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Knowledge-base source IDs to retrieve, e.g. KB-ATM-FEES-001.",
+                },
+            },
+            "required": ["source_ids"],
+        },
+    },
+}
+
+LOOKUP_ACCOUNT_FEE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "lookup_account_fee",
+        "description": (
+            "Read-only lookup of fee events on the customer's account. Only available after "
+            "identity is verified in an account-specific knowledge flow. It cannot waive, refund, "
+            "reverse, or adjust any fee."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Short description of the fee the verified customer is asking about.",
+                },
+                "policy_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Relevant retrieved policy source IDs, if known.",
+                },
+            },
+            "required": ["query"],
+        },
+    },
+}
+
+ALL_TOOLS = [
+    CLASSIFY_INTENT_TOOL,
+    SUBMIT_VERIFICATION_ANSWER_TOOL,
+    SEARCH_KNOWLEDGE_BASE_TOOL,
+    RETRIEVE_KNOWLEDGE_BASE_TOOL,
+    LOOKUP_ACCOUNT_FEE_TOOL,
+]
+
+
+def tool_names(tools: list[dict] | None) -> set[str]:
+    return {tool["function"]["name"] for tool in (tools or [])}
+
+
+def available_tools_for(session: Session, route_decision: router.RouteDecision) -> list[dict]:
+    if route_decision.kind == router.CLARIFY:
+        return [CLASSIFY_INTENT_TOOL]
+
+    if route_decision.kind in {router.FREEZE_FLOW, router.DISPUTE_FLOW}:
+        if session.outcome is not None and session.outcome.status.value != "unresolved":
+            return []
+        return [SUBMIT_VERIFICATION_ANSWER_TOOL]
+
+    if route_decision.kind == router.KNOWLEDGE_FLOW:
+        if session.outcome is not None and session.outcome.status.value in {"human_handoff", "declined_unverified"}:
+            return []
+        knowledge.ensure_knowledge_request_kind(session)
+        tools = [SEARCH_KNOWLEDGE_BASE_TOOL, RETRIEVE_KNOWLEDGE_BASE_TOOL]
+        if session.knowledge_request_kind == knowledge.ACCOUNT_SPECIFIC:
+            if session.is_identity_verified():
+                tools.append(LOOKUP_ACCOUNT_FEE_TOOL)
+            elif not session.is_identity_locked():
+                tools.append(SUBMIT_VERIFICATION_ANSWER_TOOL)
+        return tools
+
+    return []
 
 
 def handle_classify_intent(session: Session, category: str) -> dict:
@@ -121,3 +227,20 @@ def handle_submit_verification_answer(session: Session, record: CustomerRecord, 
         return {"error": str(e)}
     qs.passed = ok
     return {"result": "pass" if ok else "fail", "verified_question": ok}
+
+
+def handle_search_knowledge_base(session: Session, query: str, top_k: int = 3) -> dict:
+    return knowledge.handle_search_knowledge_base(session, query, top_k)
+
+
+def handle_retrieve_knowledge_base(session: Session, source_ids: list[str]) -> dict:
+    return knowledge.handle_retrieve_knowledge_base(session, source_ids)
+
+
+def handle_lookup_account_fee(
+    session: Session,
+    record: CustomerRecord,
+    query: str,
+    policy_ids: list[str] | None = None,
+) -> dict:
+    return knowledge.handle_lookup_account_fee(session, record, query, policy_ids)

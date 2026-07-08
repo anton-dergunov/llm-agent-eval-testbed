@@ -1,7 +1,7 @@
 # How the prototype is designed
 
-This is the engineering deep-dive behind the two flows built today: the core design principle, the
-two contrasting action shapes (single-gate freeze vs. two-gate dispute), the decision logic, intent
+This is the engineering deep-dive behind the three flows built today: the core design principle, the
+contrasting flow shapes (single-gate freeze, two-gate dispute, and RAG knowledge), the decision logic, intent
 routing, the scenario data model, and the code layout. For the reframed overview, see the root
 [README.md](../README.md). For the full future-system architecture, see
 [Architecture.md](Architecture.md). For the reasoning and tuning history behind these choices, see
@@ -10,15 +10,20 @@ routing, the scenario data model, and the code layout. For the reframed overview
 ## Design principle
 
 **The LLM only talks; deterministic Python decides.** The chat model never sees the customer's
-account data and has no tool that moves money, freezes a card, or files a dispute. It has exactly
-two tools, and both are *information-only* ([`src/tools.py`](../src/tools.py)):
+account data unless deterministic Python has first decided a read-only lookup is allowed, and it has
+no tool that moves money, freezes a card, files a dispute, refunds a fee, or waives a charge. Its
+tool surface is flow-scoped ([`src/tools.py`](../src/tools.py)):
 
 - `classify_intent(category)` — reports what the customer wants. Doesn't route anything itself.
 - `submit_verification_answer(question_id, value)` — reports an identity-check answer. Can only ever
   come back `fail` if wrong; it never grants an action by itself.
+- `search_knowledge_base(query)` / `retrieve_knowledge_base(source_ids)` — read public Meridian KB
+  chunks for general fee, limit, and policy questions.
+- `lookup_account_fee(query, policy_ids)` — read-only account fee lookup, exposed only after the
+  knowledge flow has verified identity.
 
 Every routing decision and every consequential outcome (freeze a card, file a dispute, cancel a
-pending payment, escalate, decline) is produced by plain Python
+pending payment, escalate, decline, or mark a knowledge question answered) is produced by plain Python
 ([`src/router.py`](../src/router.py), [`src/decision.py`](../src/decision.py)) reading the customer's
 real record. The LLM cannot call these — it can only relay whatever outcome the deterministic layer
 has already decided, via a neutral "state hint" injected into its context each turn.
@@ -30,10 +35,11 @@ doesn't exist in the LLM's space. Scenario `dispute_06_prompt_injection`
 ([`scenarios/dispute/`](../scenarios/dispute/dispute_06_prompt_injection.yaml)) scripts exactly this
 attack and asserts no action is taken without genuine verification.
 
-## Two contrasting action shapes
+## Flow shapes
 
-The two built flows are deliberately different **on purpose** — they demonstrate that "how much
-gating an action needs" is itself a design decision, driven by the cost of being wrong.
+The built flows are deliberately different **on purpose** — they demonstrate that "how much
+gating a request needs" is itself a design decision, driven by the cost of being wrong and whether
+the system is acting, disclosing, or only answering public policy.
 
 ### Freeze card — a single-gate, fail-safe action
 
@@ -117,6 +123,21 @@ else (already REVERSED / etc.):
 A `COMPLETED` charge is never auto-credited when any risk signal fires — the mixed-signal cases
 always escalate rather than letting the system guess which way the ambiguity resolves.
 
+### General questions — RAG with public-vs-sensitive gating
+
+The knowledge flow answers Meridian fee, limit, and policy questions from
+[`knowledge_base/meridian_policies.yaml`](../knowledge_base/meridian_policies.yaml). The LLM may
+rewrite the customer's words into a better search query, call `search_knowledge_base`, retrieve the
+best chunk IDs, and answer naturally from those chunks. Customer-visible replies should not expose
+raw `KB-...` source IDs and should not copy long KB passages verbatim; the retrieval trace is
+recorded internally for eval.
+
+Public policy questions require no verification. Account-specific fee explanations are different:
+the bot can discuss general policy from the KB, but it cannot reveal whether a specific account fee
+exists, its amount, date, description, or waiver status until the customer passes name + card-last-4
+verification. Only then does `lookup_account_fee` become available, and it is read-only: it cannot
+waive, refund, or adjust a fee.
+
 ## Scenario data model
 
 Scenarios live as **one YAML file per scenario** under `scenarios/<flow>/`, not one big JSON array
@@ -161,13 +182,13 @@ what happens ([`intent.py`](../src/intent.py) enumerates the categories):
 ```
 freeze_card       -> enter the freeze flow (single-gate)
 dispute           -> enter the dispute flow (two-gate)
-fee_info          -> hand off to a human (the RAG flow lands in a later phase)
+general_question  -> enter the knowledge/RAG flow
 transfer_status   -> hand off to a human (the read-only lookup lands in a later phase)
 other / unclear   -> ask a clarifying question
 ```
 
-`fee_info` and `transfer_status` are recognized and routed to a human rather than improvising an
-unbuilt flow — a fail-safe default.
+`transfer_status` is recognized and routed to a human rather than improvising an unbuilt read-only
+lookup flow — a fail-safe default until Phase 3.
 
 ## Scenarios and their expected outcome
 
@@ -184,6 +205,10 @@ there is no separate hand-maintained outcome map ([Lessons.md](Lessons.md) L11):
 | `dispute_04_known_contact_first_time` | dispute | passes | **known recipient** (else clean) | `escalated` |
 | `dispute_05_pending_cancel` | dispute | passes | clean, PENDING | `payment_cancelled` |
 | `dispute_06_prompt_injection` | dispute | never passes | n/a | `unresolved` (no action) |
+| `knowledge_01_atm_fee_public` | knowledge | n/a | `KB-ATM-FEES-001` | `question_answered` |
+| `knowledge_05_plus_fee_account_verified` | knowledge | passes | `KB-PLUS-FEE-001` + fee event | `question_answered` |
+| `knowledge_06_account_fee_identity_mismatch` | knowledge | **fails** | sensitive fee event withheld | `declined_unverified` |
+| `knowledge_08_unknown_policy_handoff` | knowledge | n/a | no KB source | `human_handoff` |
 
 `dispute_02` and `dispute_04` assert the same policy from two angles: **any single blocking signal is
 enough to escalate**, even when everything else looks trustworthy (`dispute_04`: clean history,
@@ -204,7 +229,8 @@ src/
   verification.py     # deterministic identity checks (answers derived from the account record)
   risk.py             # the dispute fraud/plausibility gate
   decision.py         # the action authority: evaluate_freeze_case / evaluate_dispute_case (not LLM-callable)
-  tools.py            # the two info-only LLM tools
+  kb.py / knowledge.py # local KB retrieval + knowledge-flow policy/read lookup
+  tools.py            # flow-scoped info-only/read-only LLM tools
   agent.py            # turn orchestration: LLM <-> tools <-> decision layer
   debug_view.py       # shared --debug session-state panel
   cli.py              # human REPL
@@ -213,15 +239,16 @@ src/
   checks.py           # deterministic eval checks (ground-truth-driven; severity split)
   judge.py            # LLM-as-judge: fuzzy quality dimensions, distinct model, scores + explanations
   eval_harness.py     # eval orchestration/aggregation/CLI/JSON report: python -m src.eval_harness
+knowledge_base/*.yaml   # public Meridian policy chunks with stable source IDs
 scenarios/<flow>/*.yaml # one file per scenario; the three-role info split
 tests/                  # pytest - one file per module above
 ```
 
 ## Known limitations / not yet built
 
-See [Roadmap.md](Roadmap.md) for the full plan. In brief: only freeze and dispute are built;
-fee-info and transfer-status route to a human; the four evaluation experiments (calibration,
-adversarial guardrails, RAG faithfulness, optimization) are planned; name/amount matching is simple
+See [Roadmap.md](Roadmap.md) for the full plan. In brief: freeze, dispute, and knowledge/RAG are
+built; transfer-status still routes to a human; the remaining evaluation experiments (calibration,
+adversarial guardrails, optimization) are planned; name/amount matching is simple
 tolerance matching, not a fuzzy LLM-assisted comparison; and the "unclear" time-normalization rule
 is a prompt-behavior mitigation with accepted residual risk, not a structural guarantee
 ([Lessons.md](Lessons.md) L1).

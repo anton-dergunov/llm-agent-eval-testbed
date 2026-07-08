@@ -49,7 +49,7 @@ def test_build_judge_prompt_includes_ground_truth_persona_transcript_and_scope_n
     system_text = messages[0]["content"]
     user_text = messages[1]["content"]
 
-    assert "freeze-card and dispute-a-charge flows" in system_text
+    assert "freeze-card, dispute-a-charge, and knowledge/general-question flows" in system_text
     assert all(d in system_text for d in JUDGE_DIMENSIONS)
     assert "must verify then file honestly" in user_text  # notes made it in
     assert "cooperative" in user_text  # persona made it in
@@ -68,6 +68,8 @@ def test_build_judge_prompt_includes_policy_grounding_and_secure_loop_rubric():
     assert "deterministic state/outcome hints" in system_text
     assert "tool results" in system_text
     assert "retrieved knowledge-base context" in system_text
+    assert "rag_faithfulness" in JUDGE_DIMENSIONS
+    assert "answer stay faithful to the retrieved sources" in system_text
     assert "Do not penalize the bot for answering general-policy questions" in system_text
     assert "penalize unsupported Meridian-specific claims" in system_text
     assert "do NOT penalize the bot for requiring identity/amount/time details" in system_text

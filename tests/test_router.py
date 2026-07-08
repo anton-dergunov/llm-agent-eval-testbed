@@ -1,5 +1,5 @@
 from src.intent import Intent
-from src.router import CLARIFY, DISPUTE_FLOW, FREEZE_FLOW, HUMAN_HANDOFF, route
+from src.router import CLARIFY, DISPUTE_FLOW, FREEZE_FLOW, HUMAN_HANDOFF, KNOWLEDGE_FLOW, route
 from src.state import Session
 
 
@@ -26,12 +26,11 @@ def test_dispute_intent_enters_dispute_flow():
     assert route(session).kind == DISPUTE_FLOW
 
 
-def test_fee_info_routes_to_human_with_category():
+def test_general_question_enters_knowledge_flow():
     session = Session(scenario_id="x")
-    session.intent = Intent.FEE_INFO
+    session.intent = Intent.GENERAL_QUESTION
     decision = route(session)
-    assert decision.kind == HUMAN_HANDOFF
-    assert decision.category == "fee_info"
+    assert decision.kind == KNOWLEDGE_FLOW
 
 
 def test_transfer_status_routes_to_human_with_category():

@@ -1,0 +1,23 @@
+from src import kb
+
+
+def test_knowledge_base_loads_with_unique_public_chunks():
+    data = kb.load_knowledge_base()
+    ids = [chunk.id for chunk in data.chunks]
+
+    assert data.version == "meridian-kb-v1"
+    assert len(ids) == len(set(ids))
+    assert "KB-ATM-FEES-001" in ids
+    assert all(chunk.visibility == "public" for chunk in data.chunks)
+
+
+def test_search_returns_stable_best_match_for_atm_fee():
+    results = kb.search("out of network atm fee", top_k=2)
+
+    assert results[0]["id"] == "KB-ATM-FEES-001"
+
+
+def test_retrieve_ignores_unknown_source_ids():
+    chunks = kb.retrieve(["KB-ATM-FEES-001", "KB-NOT-REAL-999"])
+
+    assert [chunk["id"] for chunk in chunks] == ["KB-ATM-FEES-001"]

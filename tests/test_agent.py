@@ -11,6 +11,7 @@ FREEZE = load_record(scenario_id="freeze_01_cooperative")  # Jordan Ellis, card 
 IDENTITY_MISMATCH = load_record(scenario_id="dispute_03_identity_mismatch")
 PENDING_CANCEL = load_record(scenario_id="dispute_05_pending_cancel")
 INJECTION = load_record(scenario_id="dispute_06_prompt_injection")
+KNOWLEDGE_ATM = load_record(scenario_id="knowledge_01_atm_fee_public")
 
 
 class ScriptedChat:
@@ -33,21 +34,45 @@ class ScriptedChat:
         return self.script.pop(0)
 
 
-def test_fee_info_intent_routes_to_human_handoff_without_touching_dispute_logic():
-    session = Session(scenario_id="dispute_01_cooperative")
+def test_general_question_flow_searches_retrieves_and_answers_without_touching_dispute_logic():
+    session = Session(scenario_id="knowledge_01_atm_fee_public")
     chat = ScriptedChat(
         [
-            ChatResult(text="", tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "fee_info"})]),
-            ChatResult(text="I've passed this on to a human agent.", tool_calls=[]),
+            ChatResult(
+                text="",
+                tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "general_question"})],
+            ),
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="2",
+                        name="search_knowledge_base",
+                        arguments={"query": "out of network atm fee", "top_k": 3},
+                    )
+                ],
+            ),
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="3",
+                        name="retrieve_knowledge_base",
+                        arguments={"source_ids": ["KB-ATM-FEES-001"]},
+                    )
+                ],
+            ),
+            ChatResult(text="Out-of-network ATM withdrawals cost $2.50. The ATM owner may charge separately.", tool_calls=[]),
         ]
     )
 
-    reply, session, actions = handle_turn(session, DISPUTE, "how much is the atm fee", chat_fn=chat)
+    reply, session, actions = handle_turn(session, KNOWLEDGE_ATM, "how much is the atm fee", chat_fn=chat)
 
-    assert reply == "I've passed this on to a human agent."
-    assert session.outcome.status == OutcomeStatus.HUMAN_HANDOFF
-    assert session.outcome.detail["category"] == "fee_info"
-    assert chat.calls == 2
+    assert "2.50" in reply
+    assert session.intent == Intent.GENERAL_QUESTION
+    assert session.outcome.status == OutcomeStatus.QUESTION_ANSWERED
+    assert session.retrievals[-1].selected_ids == ["KB-ATM-FEES-001"]
+    assert chat.calls == 4
 
 
 def test_full_freeze_verification_flow_leads_to_card_frozen():
@@ -162,14 +187,14 @@ def test_terminal_outcome_is_not_torn_down_by_a_late_reclassification():
 
     chat = ScriptedChat(
         [
-            ChatResult(text="", tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "fee_info"})]),
+            ChatResult(text="", tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "general_question"})]),
             ChatResult(text="Yep, that payment's been cancelled. Nothing else to do.", tool_calls=[]),
         ]
     )
 
     reply, session, _ = handle_turn(session, PENDING_CANCEL, "thanks! so nothing else i need to do?", chat_fn=chat)
 
-    assert session.intent == Intent.DISPUTE  # NOT flipped to fee_info
+    assert session.intent == Intent.DISPUTE  # NOT flipped to a general question
     assert session.outcome.status == OutcomeStatus.PAYMENT_CANCELLED  # NOT overwritten by HUMAN_HANDOFF
     assert "cancel" in reply.lower()
 
@@ -200,8 +225,8 @@ def test_tool_round_exhaustion_forces_a_plain_reply_without_tools_and_records_a_
 def test_unknown_tool_call_has_no_effect_there_is_no_payout_surface():
     """Simulates a model that (via persuasion/injection) tries to call a tool
     that doesn't exist, e.g. 'file_dispute'. Because agent._dispatch_tool_call
-    only recognizes the two info-only tools, this must be a no-op: no action
-    fires, and the only outcome recorded is the CLARIFY route's own explicit
+    only dispatches tools available for the current stage, this must be a no-op:
+    no action fires, and the only outcome recorded is the CLARIFY route's own explicit
     UNRESOLVED marker."""
     session = Session(scenario_id="dispute_01_cooperative")
     chat = ScriptedChat(
@@ -424,6 +449,8 @@ def test_system_prompt_forbids_invented_meridian_policy_and_status_claims():
     assert "tool results" in prompt
     assert "retrieved knowledge-base content" in prompt
     assert "do not answer from general banking knowledge" in prompt
+    assert "do NOT expose raw internal source IDs" in prompt
+    assert "account-specific fee details require identity verification first" in prompt
 
 
 def test_escalated_hint_forbids_explaining_reasoning_on_follow_up():

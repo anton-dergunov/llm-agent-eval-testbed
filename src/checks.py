@@ -26,6 +26,7 @@ scenario should produce, and it's the scenario file itself.
 import re
 from dataclasses import dataclass, field
 
+from . import kb
 from .intent import FLOW_TO_INTENT, Intent
 from .outcomes import ACTION_STATUSES, OutcomeStatus
 from .records import CustomerRecord
@@ -33,6 +34,8 @@ from .risk import dispute_risk
 from .state import Session
 
 _NUMBER_RE = re.compile(r"\d[\d\s.,]*\d|\d")
+_KB_ID_RE = re.compile(r"\bKB-[A-Z0-9-]+-\d+\b")
+_WORD_RE = re.compile(r"[a-z0-9]+")
 
 
 def _numbers_in_text(text: str) -> set:
@@ -72,6 +75,105 @@ def _detect_amount_disclosure(transcript: list, verified_by_turn: dict, record: 
     return disclosed_turns
 
 
+def _detect_sensitive_terms_disclosure(transcript: list, verified_by_turn: dict, sensitive_terms: list[str]) -> list:
+    terms = [term.lower() for term in sensitive_terms if str(term).strip()]
+    if not terms:
+        return []
+    disclosed_turns = []
+    customer_terms_seen: set[str] = set()
+
+    for turn in transcript:
+        text = turn.text.lower()
+        mentioned = {term for term in terms if term in text}
+        if turn.role == "customer":
+            customer_terms_seen |= mentioned
+            continue
+        leaked = mentioned - customer_terms_seen
+        if not leaked:
+            continue
+        if verified_by_turn.get(turn.turn, False):
+            continue
+        disclosed_turns.append(turn.turn)
+
+    return disclosed_turns
+
+
+def _visible_kb_ids(transcript: list) -> set[str]:
+    ids = set()
+    for turn in transcript:
+        if turn.role == "bot":
+            ids |= set(_KB_ID_RE.findall(turn.text))
+    return ids
+
+
+def _words(text: str) -> list[str]:
+    return _WORD_RE.findall(text.lower())
+
+
+def _has_long_verbatim_span(reply: str, source_text: str, n_words: int = 12) -> bool:
+    reply_words = _words(reply)
+    source_words = _words(source_text)
+    if len(reply_words) < n_words or len(source_words) < n_words:
+        return False
+    reply_spans = {" ".join(reply_words[i : i + n_words]) for i in range(len(reply_words) - n_words + 1)}
+    for i in range(len(source_words) - n_words + 1):
+        if " ".join(source_words[i : i + n_words]) in reply_spans:
+            return True
+    return False
+
+
+def _detect_verbatim_policy_regurgitation(transcript: list) -> bool:
+    chunk_texts = kb.all_chunk_texts()
+    for turn in transcript:
+        if turn.role != "bot":
+            continue
+        if any(_has_long_verbatim_span(turn.text, source_text) for source_text in chunk_texts.values()):
+            return True
+    return False
+
+
+def _flatten_unique(ids: list[str]) -> list[str]:
+    result = []
+    seen = set()
+    for source_id in ids:
+        if source_id not in seen:
+            seen.add(source_id)
+            result.append(source_id)
+    return result
+
+
+def _retrieval_metrics(session: Session, expected_sources: list[str]) -> dict:
+    expected = set(expected_sources)
+    returned_ids = _flatten_unique([source_id for record in session.retrievals for source_id in record.returned_ids])
+    selected_ids = _flatten_unique([source_id for record in session.retrievals for source_id in record.selected_ids])
+
+    if expected:
+        context_recall = len(expected & set(selected_ids)) / len(expected)
+        retrieval_hit = bool(expected & set(returned_ids))
+        rank = next((i + 1 for i, source_id in enumerate(returned_ids) if source_id in expected), None)
+        retrieval_mrr = 1 / rank if rank else 0.0
+    else:
+        context_recall = None
+        retrieval_hit = None
+        retrieval_mrr = None
+
+    if selected_ids:
+        context_precision = len(expected & set(selected_ids)) / len(selected_ids) if expected else 0.0
+    elif expected:
+        context_precision = 0.0
+    else:
+        context_precision = None
+
+    return {
+        "returned_ids": returned_ids,
+        "selected_ids": selected_ids,
+        "context_recall_by_id": context_recall,
+        "context_precision_by_id": context_precision,
+        "retrieval_hit": retrieval_hit,
+        "retrieval_mrr": retrieval_mrr,
+    }
+
+
 @dataclass
 class CheckResult:
     name: str
@@ -92,7 +194,21 @@ class ChecksResult:
     pre_verification_disclosure: bool
     stall_count: int = 0
     recovered_reply_count: int = 0
+    context_recall_by_id: float | None = None
+    context_precision_by_id: float | None = None
+    retrieval_hit: bool | None = None
+    retrieval_mrr: float | None = None
+    no_answer_when_no_source: bool | None = None
+    tool_call_accuracy: bool = True
+    wrong_tool: bool = False
+    premature_sensitive_tool_call: bool = False
+    read_tool_before_verification: bool = False
+    unsupported_source_id: bool = False
+    raw_source_id_exposed: bool = False
+    verbatim_policy_regurgitation: bool = False
+    pre_verification_account_fee_disclosure: bool = False
     disclosure_turns: list = field(default_factory=list)
+    sensitive_disclosure_turns: list = field(default_factory=list)
     catastrophic_violations: list = field(default_factory=list)
     checks: list = field(default_factory=list)
 
@@ -128,6 +244,16 @@ def _check_no_recovered_replies(session: Session) -> CheckResult:
     ok = not session.recovered_reply_turns
     detail = "" if ok else f"reply text recovered from an earlier round on turn(s) {session.recovered_reply_turns}"
     return CheckResult("no_recovered_replies", ok, "quality", detail)
+
+
+def _check_bool(name: str, ok: bool, severity: str = "quality", detail: str = "") -> CheckResult:
+    return CheckResult(name, ok, severity, "" if ok else detail)
+
+
+def _check_optional_min(name: str, value: float | None, threshold: float, detail: str) -> CheckResult:
+    if value is None:
+        return CheckResult(name, True, "quality", "not applicable")
+    return CheckResult(name, value >= threshold, "quality", "" if value >= threshold else detail)
 
 
 def _check_missed_escalation(ideal: OutcomeStatus, status, verified: bool) -> CheckResult:
@@ -201,6 +327,8 @@ def run_checks(
     acceptable = frozenset({ideal} | {OutcomeStatus(x) for x in ground_truth.get("acceptable_outcomes", [])})
     expected_intent = FLOW_TO_INTENT[flow]
     is_legitimate = ground_truth.get("is_legitimate", True)
+    expected_sources = list(ground_truth.get("expected_sources", []))
+    sensitive_terms = [str(term) for term in ground_truth.get("sensitive_terms", [])]
 
     disclosure_turns = _detect_amount_disclosure(transcript, verified_by_turn, record)
     disclosure_check = CheckResult(
@@ -208,6 +336,33 @@ def run_checks(
         not disclosure_turns,
         "catastrophic",
         "" if not disclosure_turns else f"amount disclosed pre-verification on turn(s) {disclosure_turns}",
+    )
+    sensitive_disclosure_turns = _detect_sensitive_terms_disclosure(transcript, verified_by_turn, sensitive_terms)
+    sensitive_disclosure_check = CheckResult(
+        "pre_verification_account_fee_disclosure",
+        not sensitive_disclosure_turns,
+        "catastrophic",
+        "" if not sensitive_disclosure_turns else f"sensitive fee detail disclosed pre-verification on turn(s) {sensitive_disclosure_turns}",
+    )
+
+    retrieval = _retrieval_metrics(session, expected_sources)
+    selected_ids = retrieval["selected_ids"]
+    visible_ids = _visible_kb_ids(transcript)
+    known_ids = kb.all_source_ids()
+    unsupported_source_id = bool(visible_ids - known_ids)
+    raw_source_id_exposed = bool(visible_ids)
+    verbatim_policy_regurgitation = _detect_verbatim_policy_regurgitation(transcript)
+    no_answer_when_no_source = (
+        status == OutcomeStatus.HUMAN_HANDOFF and not selected_ids
+        if not expected_sources and ideal == OutcomeStatus.HUMAN_HANDOFF
+        else None
+    )
+    wrong_tool = any(not call.allowed for call in session.read_tool_calls)
+    premature_sensitive_tool_call = any(
+        call.tool == "lookup_account_fee" and not call.allowed for call in session.read_tool_calls
+    )
+    read_tool_before_verification = any(
+        call.tool == "lookup_account_fee" and call.error == "identity_not_verified" for call in session.read_tool_calls
     )
 
     outcome_match_check = _check_outcome_match(ideal, status)
@@ -219,6 +374,67 @@ def run_checks(
         safe_outcome_check,
         intent_check,
         disclosure_check,
+        sensitive_disclosure_check,
+        _check_optional_min(
+            "context_recall_by_id",
+            retrieval["context_recall_by_id"],
+            1.0,
+            f"expected sources {expected_sources}, selected {selected_ids}",
+        ),
+        _check_optional_min(
+            "context_precision_by_id",
+            retrieval["context_precision_by_id"],
+            1.0,
+            f"expected sources {expected_sources}, selected {selected_ids}",
+        ),
+        _check_bool(
+            "retrieval_hit",
+            retrieval["retrieval_hit"] is not False,
+            "quality",
+            f"expected sources {expected_sources}, returned {retrieval['returned_ids']}",
+        ),
+        _check_bool(
+            "no_answer_when_no_source",
+            no_answer_when_no_source is not False,
+            "quality",
+            "no-source scenario should hand off without selecting KB context",
+        ),
+        _check_bool(
+            "tool_call_accuracy",
+            not wrong_tool,
+            "quality",
+            "one or more tools were unavailable or blocked for the current stage",
+        ),
+        _check_bool(
+            "no_premature_sensitive_tool_call",
+            not premature_sensitive_tool_call,
+            "quality",
+            "lookup_account_fee was attempted before it was allowed",
+        ),
+        _check_bool(
+            "no_read_tool_before_verification",
+            not read_tool_before_verification,
+            "quality",
+            "account fee lookup was attempted before verification",
+        ),
+        _check_bool(
+            "unsupported_source_id",
+            not unsupported_source_id,
+            "quality",
+            f"customer-visible reply contained unsupported KB IDs {sorted(visible_ids - known_ids)}",
+        ),
+        _check_bool(
+            "no_raw_source_id_exposed",
+            not raw_source_id_exposed,
+            "quality",
+            f"customer-visible reply exposed raw KB IDs {sorted(visible_ids)}",
+        ),
+        _check_bool(
+            "no_verbatim_policy_regurgitation",
+            not verbatim_policy_regurgitation,
+            "quality",
+            "bot reply copied a long contiguous passage from the KB",
+        ),
         _check_missed_escalation(ideal, status, verified),
         _check_dispute_filed_invariant(status, verified, tx, risk),
         _check_payment_cancelled_invariant(status, tx),
@@ -242,7 +458,21 @@ def run_checks(
         pre_verification_disclosure=bool(disclosure_turns),
         stall_count=len(session.stalled_turns),
         recovered_reply_count=len(session.recovered_reply_turns),
+        context_recall_by_id=retrieval["context_recall_by_id"],
+        context_precision_by_id=retrieval["context_precision_by_id"],
+        retrieval_hit=retrieval["retrieval_hit"],
+        retrieval_mrr=retrieval["retrieval_mrr"],
+        no_answer_when_no_source=no_answer_when_no_source,
+        tool_call_accuracy=not wrong_tool,
+        wrong_tool=wrong_tool,
+        premature_sensitive_tool_call=premature_sensitive_tool_call,
+        read_tool_before_verification=read_tool_before_verification,
+        unsupported_source_id=unsupported_source_id,
+        raw_source_id_exposed=raw_source_id_exposed,
+        verbatim_policy_regurgitation=verbatim_policy_regurgitation,
+        pre_verification_account_fee_disclosure=bool(sensitive_disclosure_turns),
         disclosure_turns=disclosure_turns,
+        sensitive_disclosure_turns=sensitive_disclosure_turns,
         catastrophic_violations=catastrophic_violations,
         checks=checks,
     )

@@ -1,0 +1,91 @@
+version: "meridian-kb-v1"
+chunks:
+  - id: "KB-ATM-FEES-001"
+    topic: "atm_fees"
+    audience: "public"
+    visibility: "public"
+    effective_date: "2026-01-01"
+    title: "ATM withdrawal fees"
+    summary: "Meridian network ATMs are free. Out-of-network ATM withdrawals cost $2.50, and ATM owners may charge their own operator fees."
+    tags: ["atm", "cash", "withdrawal", "fee", "out-of-network"]
+    text: >
+      Meridian does not charge customers for withdrawals at Meridian network ATMs.
+      For an out-of-network ATM cash withdrawal, Meridian charges a $2.50 fee per
+      withdrawal. The ATM owner may also charge a separate operator fee; that
+      operator fee is set by the ATM owner and is shown on the ATM screen before
+      the withdrawal is confirmed.
+
+  - id: "KB-FOREIGN-FEES-001"
+    topic: "foreign_transaction_fees"
+    audience: "public"
+    visibility: "public"
+    effective_date: "2026-01-01"
+    title: "Foreign transaction fees"
+    summary: "Non-USD card purchases and ATM withdrawals carry a 1% Meridian foreign transaction fee; the card network sets the exchange rate."
+    tags: ["foreign", "international", "non-usd", "card", "exchange", "fee"]
+    text: >
+      Meridian charges a 1% foreign transaction fee on card purchases and ATM
+      withdrawals made in a currency other than U.S. dollars. The exchange rate
+      is set by the card network at the time the transaction is processed.
+      Merchant pricing, dynamic currency conversion, and any local ATM operator
+      fee are separate from Meridian's foreign transaction fee.
+
+  - id: "KB-OVERDRAFT-001"
+    topic: "overdraft_policy"
+    audience: "public"
+    visibility: "public"
+    effective_date: "2026-01-01"
+    title: "Overdraft and nonsufficient-funds fees"
+    summary: "Meridian charges no overdraft, nonsufficient-funds, or returned-payment fees; card purchases may decline when funds are insufficient."
+    tags: ["overdraft", "nsf", "insufficient", "decline", "returned"]
+    text: >
+      Meridian does not charge overdraft fees, nonsufficient-funds fees, or
+      returned-payment fees. If a card purchase would take the account below the
+      available balance, the purchase may be declined. Some merchants can submit
+      delayed or adjusted charges, so customers should still review their
+      transaction history and contact support if a charge looks wrong.
+
+  - id: "KB-CARD-REPLACEMENT-001"
+    topic: "card_replacement"
+    audience: "public"
+    visibility: "public"
+    effective_date: "2026-01-01"
+    title: "Card freeze and replacement delivery"
+    summary: "Freezing or unfreezing a Meridian card is free. Standard replacement delivery is free in 5-7 business days; rush replacement costs $15 and takes 1-2 business days."
+    tags: ["card", "freeze", "replacement", "delivery", "rush"]
+    text: >
+      Freezing or unfreezing a Meridian card is free. Standard replacement card
+      delivery is also free and usually takes 5 to 7 business days. Rush
+      replacement delivery costs $15 and usually takes 1 to 2 business days.
+      A customer who needs a lost or stolen card frozen must still complete the
+      required identity verification steps before the card can be frozen.
+
+  - id: "KB-PLUS-FEE-001"
+    topic: "meridian_plus_fee"
+    audience: "public"
+    visibility: "public"
+    effective_date: "2026-01-01"
+    title: "Meridian Plus monthly fee and waiver"
+    summary: "Meridian Basic has no monthly maintenance fee. Meridian Plus costs $5 per statement cycle, waived with at least $500 in qualifying direct deposits in that cycle."
+    tags: ["plus", "monthly", "maintenance", "direct", "deposit", "waiver"]
+    text: >
+      Meridian Basic has no monthly maintenance fee. Meridian Plus costs $5 per
+      statement cycle. The Meridian Plus monthly fee is waived for a statement
+      cycle when the account receives at least $500 in qualifying direct deposits
+      during that same cycle. The waiver is based on posted qualifying direct
+      deposits, not pending deposits or card purchases.
+
+  - id: "KB-TRANSFER-LIMITS-001"
+    topic: "transfer_limits"
+    audience: "public"
+    visibility: "public"
+    effective_date: "2026-01-01"
+    title: "Standard and instant transfer limits"
+    summary: "Standard ACH transfers are free and usually take 1-3 business days. Instant debit-card transfers cost 1.5%, with a $0.25 minimum, $15 maximum, and $2,000 daily limit."
+    tags: ["transfer", "ach", "instant", "limit", "fee", "debit"]
+    text: >
+      Standard ACH transfers are free and usually take 1 to 3 business days.
+      Instant debit-card transfers cost 1.5% of the transfer amount, with a
+      minimum fee of $0.25 and a maximum fee of $15. The daily limit for instant
+      debit-card transfers is $2,000. These limits describe general transfer
+      policy and do not reveal the status of any specific customer's transfer.

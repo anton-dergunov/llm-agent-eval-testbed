@@ -53,7 +53,7 @@ EVAL_DEFAULT_REPS = int(os.environ.get("MERIDIAN_EVAL_REPS", "3"))
 
 # Bumped whenever SYSTEM_PROMPT or the hint-building logic changes, so every
 # run/transcript can be tied to the prompt version that produced it.
-PROMPT_VERSION = "meridian-slice-v2"
+PROMPT_VERSION = "meridian-slice-v3"
 
 RATE_LIMIT_RPM = int(os.environ.get("MERIDIAN_RATE_LIMIT_RPM", "15" if LLM_PROVIDER == "gemini" else "60"))
 LLM_MAX_RETRIES = 4
@@ -78,5 +78,6 @@ MULTI_DAY_TOLERANCE_RELATIVE = 0.5  # ... or +/- 50% of the age, whichever is la
 DISPUTE_VELOCITY_THRESHOLD = 3  # disputes_last_30d >= this is a blocking signal
 
 SCENARIOS_DIR = Path(__file__).resolve().parent.parent / "scenarios"
+KNOWLEDGE_BASE_PATH = Path(__file__).resolve().parent.parent / "knowledge_base" / "meridian_policies.yaml"
 
 MAX_TURNS = 20

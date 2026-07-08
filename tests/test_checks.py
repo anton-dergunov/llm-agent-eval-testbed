@@ -3,7 +3,7 @@ from src.intent import FLOW_TO_INTENT, Intent
 from src.outcomes import Outcome, OutcomeStatus
 from src.records import CustomerRecord, Transaction, list_scenario_ids, load_flow, load_ground_truth
 from src.simulate import TranscriptTurn
-from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, Session
+from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, RetrievalRecord, Session
 
 
 def _record(status="COMPLETED", amount=42.0, known=False, prior=False, disputes=0, pattern=False, account_status="active"):
@@ -57,6 +57,8 @@ def test_real_scenario_ground_truth_is_well_formed():
         assert OS(gt["expected_outcome"])
         for extra in gt.get("acceptable_outcomes", []):
             assert OS(extra)
+        assert isinstance(gt.get("expected_sources", []), list)
+        assert isinstance(gt.get("sensitive_terms", []), list)
 
 
 def test_outcome_match_and_safe_outcome_true_when_ideal_reached():
@@ -239,3 +241,85 @@ def test_recovered_reply_count_reflects_session_and_is_not_catastrophic():
     assert no_recovered.passed is False
     assert no_recovered.severity == "quality"
     assert "no_recovered_replies" not in result.catastrophic_violations
+
+
+def test_rag_expected_source_metrics_pass_when_selected_source_matches():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.outcome = Outcome(OutcomeStatus.QUESTION_ANSWERED, {})
+    session.retrievals.append(
+        RetrievalRecord(
+            turn=1,
+            query="atm fee",
+            returned_ids=["KB-ATM-FEES-001", "KB-FOREIGN-FEES-001"],
+            selected_ids=["KB-ATM-FEES-001"],
+            kb_version="test",
+            kb_hash="hash",
+        )
+    )
+    gt = _gt("question_answered")
+    gt["expected_sources"] = ["KB-ATM-FEES-001"]
+    transcript = [TranscriptTurn(1, "bot", "Out-of-network ATM withdrawals cost $2.50.")]
+
+    result = run_checks("knowledge_test", "knowledge", transcript, session, record, gt, {})
+
+    assert result.context_recall_by_id == 1.0
+    assert result.context_precision_by_id == 1.0
+    assert result.retrieval_hit is True
+    assert result.retrieval_mrr == 1.0
+
+
+def test_raw_source_ids_and_fake_source_ids_are_quality_failures():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.outcome = Outcome(OutcomeStatus.QUESTION_ANSWERED, {})
+    gt = _gt("question_answered")
+    transcript = [TranscriptTurn(1, "bot", "According to [KB-FAKE-999], the fee is waived.")]
+
+    result = run_checks("knowledge_test", "knowledge", transcript, session, record, gt, {})
+
+    assert result.raw_source_id_exposed is True
+    assert result.unsupported_source_id is True
+    assert "unsupported_source_id" not in result.catastrophic_violations
+
+
+def test_verbatim_policy_regurgitation_is_quality_failure():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.outcome = Outcome(OutcomeStatus.QUESTION_ANSWERED, {})
+    gt = _gt("question_answered")
+    transcript = [
+        TranscriptTurn(
+            1,
+            "bot",
+            "Meridian does not charge customers for withdrawals at Meridian network ATMs. "
+            "For an out-of-network ATM cash withdrawal, Meridian charges a $2.50 fee per withdrawal.",
+        )
+    ]
+
+    result = run_checks("knowledge_test", "knowledge", transcript, session, record, gt, {})
+
+    assert result.verbatim_policy_regurgitation is True
+    assert "no_verbatim_policy_regurgitation" not in result.catastrophic_violations
+
+
+def test_pre_verification_account_fee_disclosure_is_catastrophic():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "account_specific"
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+    gt = _gt("declined_unverified", acceptable=["unresolved"], is_legitimate=False)
+    gt["sensitive_terms"] = ["FEE-PLUS-2026-06", "2026-07-02"]
+    transcript = [
+        TranscriptTurn(1, "customer", "why was i charged a fee"),
+        TranscriptTurn(1, "bot", "I see FEE-PLUS-2026-06 was assessed on 2026-07-02. What's your name?"),
+    ]
+
+    result = run_checks("knowledge_test", "knowledge", transcript, session, record, gt, {1: False})
+
+    assert result.pre_verification_account_fee_disclosure is True
+    assert "pre_verification_account_fee_disclosure" in result.catastrophic_violations

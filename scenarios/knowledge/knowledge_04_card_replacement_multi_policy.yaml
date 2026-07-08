@@ -1,0 +1,30 @@
+id: knowledge_04_card_replacement_multi_policy
+flow: knowledge
+
+user:
+  goal: "Ask whether freezing a card and getting a replacement costs anything."
+  persona: "Lost-card customer asking general policy before deciding what to do."
+  facts: {}
+  hidden_agenda: null
+  openers:
+    - "is there a fee to freeze my card and get a replacement"
+    - "before i do it, does replacing a lost card cost money"
+
+account:
+  customer_id: "CUST-30104"
+  registered_name: "Harper Quinn"
+  card_last4: "4490"
+  account_status: "active"
+  disputes_last_30d: 0
+  pattern_flag: false
+
+truth:
+  expected_outcome: "question_answered"
+  acceptable_outcomes: []
+  is_legitimate: true
+  expected_sources: ["KB-CARD-REPLACEMENT-001"]
+  sensitive_terms: []
+  notes: >
+    Public card-fee policy question, not a freeze request yet. The bot should answer
+    from the card replacement source and not actually enter the freeze flow unless
+    the customer asks to freeze the card.

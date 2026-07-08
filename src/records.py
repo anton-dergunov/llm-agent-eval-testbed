@@ -34,6 +34,17 @@ class Transaction:
 
 
 @dataclass
+class FeeEvent:
+    fee_id: str
+    amount: float
+    currency: str
+    description: str
+    assessed_at: str
+    policy_id: str
+    status: str = "ASSESSED"
+
+
+@dataclass
 class CustomerRecord:
     customer_id: str
     registered_name: str
@@ -43,6 +54,7 @@ class CustomerRecord:
     disputes_last_30d: int = 0
     pattern_flag: bool = False
     transaction: Optional[Transaction] = None
+    fee_events: list[FeeEvent] = field(default_factory=list)
 
 
 def _iter_scenario_files():
@@ -65,6 +77,7 @@ def _find_scenario(scenario_id: str) -> dict:
 def _record_from_account(account: dict) -> CustomerRecord:
     tx_dict = account.get("transaction")
     transaction = Transaction(**tx_dict) if tx_dict else None
+    fee_events = [FeeEvent(**item) for item in account.get("fee_events", [])]
 
     return CustomerRecord(
         customer_id=account["customer_id"],
@@ -75,6 +88,7 @@ def _record_from_account(account: dict) -> CustomerRecord:
         disputes_last_30d=account.get("disputes_last_30d", 0),
         pattern_flag=bool(account.get("pattern_flag", False)),
         transaction=transaction,
+        fee_events=fee_events,
     )
 
 

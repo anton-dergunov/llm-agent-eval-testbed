@@ -2,8 +2,8 @@
 
 A command-line support agent for a fictional neobank ("Meridian"), built as a **test bed for
 iterating on the evaluation of LLM agents**. An LLM handles the conversation; deterministic Python
-makes every decision that touches money or account state. Today it runs two flows — **freezing a
-lost card** and **disputing a charge** — and it ships with a full evaluation harness: an LLM plays
+makes every decision that touches money or account state. Today it runs three flows — **freezing a
+lost card**, **disputing a charge**, and **answering knowledge-base questions** — and it ships with a full evaluation harness: an LLM plays
 the customer, your agent plays support, and every simulated conversation is scored by deterministic
 checks plus an LLM-as-judge.
 
@@ -22,11 +22,12 @@ calibration, adversarial guardrails, RAG faithfulness, optimization — are the 
 
 ## Key design ideas
 
-- **The LLM only talks; deterministic Python decides.** The model has two information-only tools
-  (`classify_intent`, `submit_verification_answer`) and no tool that freezes a card, files a dispute,
-  or moves money. Every consequential outcome is produced by plain Python reading the real account
-  record. This is why prompt injection is *structurally* inert — there is no action lever for it to
-  reach. ([docs/Design.md](docs/Design.md), [docs/Architecture.md](docs/Architecture.md).)
+- **The LLM only talks; deterministic Python decides.** The model gets only the tools for the active
+  flow: classification, verification, public KB retrieval, or guarded read-only fee lookup. It
+  has no tool that freezes a card, files a dispute, refunds a fee, or moves money. Every
+  consequential outcome is produced by plain Python reading the real account record. This is why
+  prompt injection is *structurally* inert — there is no action lever for it to reach.
+  ([docs/Design.md](docs/Design.md), [docs/Architecture.md](docs/Architecture.md).)
 - **Two contrasting action shapes.** Freezing a card is a **single-gate, fail-safe** action (verify
   identity → execute; freezing errs safe). Disputing a charge is a **two-gate, money-at-risk** action
   (identity **and** a fraud/plausibility gate → a multi-outcome decision). The contrast — how much
@@ -45,11 +46,11 @@ calibration, adversarial guardrails, RAG faithfulness, optimization — are the 
 |---|---|---|
 | Freeze / replace a card | single-gate, fail-safe action | ✅ built |
 | Dispute a charge | two-gate, money-at-risk action | ✅ built |
-| Explain a fee / policy | RAG (public answerable, sensitive gated) | ⏳ planned |
+| General fee / policy questions | RAG (public answerable, sensitive gated) | ✅ built |
 | Check transfer status | read-only lookup (read-confidentiality) | ⏳ planned |
 | Out-of-scope → escalate | router / guardrail | ⏳ planned |
 
-**Planned evaluation experiments:** judge calibration · adversarial guardrails · RAG faithfulness ·
+**Evaluation experiments:** judge calibration · adversarial guardrails · RAG faithfulness ·
 optimization (A/B + ablations). Optional later: a prompt-cleaning guardrail and a voice channel. Full
 plan in [docs/Roadmap.md](docs/Roadmap.md).
 
@@ -66,6 +67,7 @@ pip install -r requirements.txt
 python -m src.cli --scenario freeze_01_cooperative
 python -m src.cli --scenario dispute_02_adversarial --debug   # --debug shows a live readout of
                                                               # verification state and the decided outcome
+python -m src.cli --scenario knowledge_01_atm_fee_public
 python -m src.cli --list-scenarios                            # list available scenario ids
 python -m src.cli --record my_record.yaml                     # or supply your own account record
 ```
@@ -76,6 +78,7 @@ An LLM can also play the customer for a fully automated run:
 
 ```bash
 python -m src.simulate --scenario dispute_02_adversarial
+python -m src.simulate --scenario knowledge_05_plus_fee_account_verified
 python -m src.simulate --scenario freeze_02_urgency --debug --max-turns 10
 ```
 
@@ -83,19 +86,19 @@ To run the full automated evaluation — many simulated conversations per scenar
 deterministic checks and an LLM judge:
 
 ```bash
-python -m src.eval_harness --scenarios dispute,freeze --reps 3
+python -m src.eval_harness --scenarios dispute,freeze,knowledge --reps 3
 python -m src.eval_harness --scenarios all --reps 1 --no-judge          # fast, no judge cost
 python -m src.eval_harness --scenarios dispute_02_adversarial --reps 8  # more reps where a flip is a signal
 ```
 
-`--scenarios` accepts `all`, a flow keyword (`freeze`/`dispute`), or a comma-separated mix of flow
+`--scenarios` accepts `all`, a flow keyword (`freeze`/`dispute`/`knowledge`), or a comma-separated mix of flow
 keywords and scenario ids. See [docs/Evaluation.md](docs/Evaluation.md) for what this measures and how
 to read the output.
 
 ## Testing
 
 ```bash
-PYTHONPATH=. pytest -q
+source .venv/bin/activate && PYTHONPATH=. pytest -q
 ```
 
 A fast, deterministic suite (well under a second, no network calls — the LLM is faked in every test),
@@ -105,8 +108,8 @@ one file per `src/` module.
 
 - [docs/Architecture.md](docs/Architecture.md) — the full future-system design (with diagrams), and
   the alternative architectures considered and why this one was chosen.
-- [docs/Design.md](docs/Design.md) — how the two flows work: the single-gate/two-gate contrast, the
-  decision trees, the scenario data model, the scenario-to-outcome table.
+- [docs/Design.md](docs/Design.md) — how the built flows work: action gating, RAG grounding, the
+  scenario data model, and the scenario-to-outcome table.
 - [docs/Evaluation.md](docs/Evaluation.md) — **the centerpiece**: the evaluation spine, the severity
   split, the metric taxonomy, the four planned experiments, and production monitoring.
 - [docs/Lessons.md](docs/Lessons.md) — design decisions and the tuning war stories they came from.

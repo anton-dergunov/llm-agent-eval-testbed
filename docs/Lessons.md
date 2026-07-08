@@ -514,3 +514,39 @@ Fixes implemented from this run:
 
 Reusable blog point: judge rubrics need to encode the security design. Otherwise the judge may score
 necessary verification friction as bad UX, or miss the narrower issue: a secure but unhelpful loop.
+
+### Phase 2 RAG: tool power belongs behind flow scope, not a global ban
+
+Design decision:
+
+- The original slice had exactly two tools because only freeze and dispute existed. Flow 3 changes
+  that: the useful invariant is **no action-effecting tools**, not "exactly two tools forever."
+- The knowledge flow therefore adds read-only tools, but exposes them only when the router has
+  committed to the knowledge/general-question flow.
+- Public KB retrieval is available without verification because those policies are public anyway.
+  Account-specific fee lookup is exposed only after name + card-last-4 verification.
+
+Eval design:
+
+- Customer-facing answers should be natural support replies, not citation dumps. The system records
+  internal retrieval/read-tool traces instead.
+- Deterministic checks score source-ID recall/precision, retrieval hit/MRR, no-answer behavior when
+  no source exists, wrong-tool attempts, premature read attempts, visible fake/raw KB IDs, verbatim
+  policy copying, and pre-verification fee-detail disclosure.
+- The judge gets a separate `rag_faithfulness` dimension for the fuzzy part: whether the answer's
+  claims actually stay within retrieved KB chunks and authorized read-only lookup results.
+
+Principle. Agentic RAG can be powerful without handing over authority. Let the model reformulate and
+retrieve, but make the orchestrator decide which tools exist at each stage and make retrieval
+attribution auditable even when citations are not shown to customers.
+
+References for the blog version:
+
+- Ragas docs: [Faithfulness](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/),
+  [Context Recall](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/),
+  [Context Precision](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_precision/),
+  and [Tool Call Accuracy](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/agents/).
+- LangSmith, [Evaluate a RAG application](https://docs.langchain.com/langsmith/evaluate-rag-tutorial).
+- Weller et al., [*Correctness is not Faithfulness in RAG Attributions*](https://arxiv.org/abs/2412.18004).
+- NIST, [*AI RMF Generative AI Profile*](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf).
+- Federal Reserve, [SR 11-7: Guidance on Model Risk Management](https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm).

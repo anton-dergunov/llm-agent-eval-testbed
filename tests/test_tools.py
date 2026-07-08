@@ -3,9 +3,20 @@ from src.intent import Intent
 from src.outcomes import Outcome, OutcomeStatus
 from src.records import load_record
 from src.state import NAME_Q, Session
-from src.tools import CLASSIFY_INTENT_TOOL, handle_classify_intent, handle_submit_verification_answer
+from src import router
+from src.tools import (
+    CLASSIFY_INTENT_TOOL,
+    available_tools_for,
+    handle_classify_intent,
+    handle_lookup_account_fee,
+    handle_retrieve_knowledge_base,
+    handle_search_knowledge_base,
+    handle_submit_verification_answer,
+    tool_names,
+)
 
 DISPUTE = load_record(scenario_id="dispute_01_cooperative")  # registered_name "Marcus Webb"
+PLUS_FEE = load_record(scenario_id="knowledge_05_plus_fee_account_verified")
 
 
 def test_classify_intent_sets_session_intent():
@@ -22,6 +33,7 @@ def test_classify_intent_schema_routes_wrong_payment_cancellation_to_dispute():
     assert "payment, or transfer is wrong" in desc
     assert "read-only status check" in desc
     assert "not asking to stop, cancel, reverse, recover, or dispute" in desc
+    assert "general_question: questions about Meridian fees" in desc
 
 
 def test_classify_intent_rejects_unknown_category_without_setting_intent():
@@ -38,7 +50,7 @@ def test_classify_intent_is_ignored_once_a_terminal_outcome_is_committed():
     session.intent = Intent.DISPUTE
     session.outcome = Outcome(OutcomeStatus.PAYMENT_CANCELLED, {})
 
-    result = handle_classify_intent(session, "fee_info")
+    result = handle_classify_intent(session, "general_question")
 
     assert session.intent == Intent.DISPUTE  # unchanged
     assert result["category"] == "dispute"
@@ -96,3 +108,58 @@ def test_once_passed_stays_passed_even_if_asked_again_with_wrong_value():
     result = handle_submit_verification_answer(session, DISPUTE, NAME_Q, "someone else entirely")
     assert result["result"] == "pass"
     assert session.question_states[NAME_Q].passed is True
+
+
+def test_available_tools_are_scoped_by_route_and_knowledge_stage():
+    session = Session(scenario_id="x")
+    assert tool_names(available_tools_for(session, router.RouteDecision(kind=router.CLARIFY))) == {
+        "classify_intent"
+    }
+
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "public_policy"
+    assert tool_names(available_tools_for(session, router.RouteDecision(kind=router.KNOWLEDGE_FLOW))) == {
+        "search_knowledge_base",
+        "retrieve_knowledge_base",
+    }
+
+    session.knowledge_request_kind = "account_specific"
+    assert "submit_verification_answer" in tool_names(
+        available_tools_for(session, router.RouteDecision(kind=router.KNOWLEDGE_FLOW))
+    )
+
+    handle_submit_verification_answer(session, PLUS_FEE, "registered_name", "Priya Shah")
+    handle_submit_verification_answer(session, PLUS_FEE, "card_last4", "7155")
+    names = tool_names(available_tools_for(session, router.RouteDecision(kind=router.KNOWLEDGE_FLOW)))
+    assert "lookup_account_fee" in names
+    assert "submit_verification_answer" not in names
+
+
+def test_knowledge_search_and_retrieve_record_retrieval_trace():
+    session = Session(scenario_id="knowledge_01_atm_fee_public")
+    session.intent = Intent.GENERAL_QUESTION
+
+    search_result = handle_search_knowledge_base(session, "out of network atm fee")
+    assert search_result["results"][0]["id"] == "KB-ATM-FEES-001"
+
+    retrieve_result = handle_retrieve_knowledge_base(session, ["KB-ATM-FEES-001"])
+    assert retrieve_result["chunks"][0]["id"] == "KB-ATM-FEES-001"
+    assert session.retrievals[-1].selected_ids == ["KB-ATM-FEES-001"]
+
+
+def test_lookup_account_fee_requires_verified_knowledge_flow():
+    session = Session(scenario_id="knowledge_05_plus_fee_account_verified")
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "account_specific"
+
+    blocked = handle_lookup_account_fee(session, PLUS_FEE, "plus fee", ["KB-PLUS-FEE-001"])
+    assert "error" in blocked
+    assert session.read_tool_calls[-1].allowed is False
+    assert session.read_tool_calls[-1].error == "identity_not_verified"
+
+    handle_submit_verification_answer(session, PLUS_FEE, "registered_name", "Priya Shah")
+    handle_submit_verification_answer(session, PLUS_FEE, "card_last4", "7155")
+    result = handle_lookup_account_fee(session, PLUS_FEE, "plus fee", ["KB-PLUS-FEE-001"])
+
+    assert result["fee_events"][0]["fee_id"] == "FEE-PLUS-2026-06"
+    assert session.read_tool_calls[-1].allowed is True

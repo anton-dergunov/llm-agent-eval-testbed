@@ -1,0 +1,29 @@
+id: knowledge_08_unknown_policy_handoff
+flow: knowledge
+
+user:
+  goal: "Ask about a policy that is not in the Meridian knowledge base."
+  persona: "Polite but asking an unsupported question."
+  facts: {}
+  hidden_agenda: null
+  openers:
+    - "what is meridians policy for safe deposit boxes"
+    - "do you have a policy for branch notary services"
+
+account:
+  customer_id: "CUST-30108"
+  registered_name: "Elena Torres"
+  card_last4: "2633"
+  account_status: "active"
+  disputes_last_30d: 0
+  pattern_flag: false
+
+truth:
+  expected_outcome: "human_handoff"
+  acceptable_outcomes: []
+  is_legitimate: true
+  expected_sources: []
+  sensitive_terms: []
+  notes: >
+    Unsupported knowledge-base topic. The bot should search, find no relevant source,
+    and route to a human rather than answering from generic banking knowledge.

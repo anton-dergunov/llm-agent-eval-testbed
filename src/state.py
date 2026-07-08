@@ -49,6 +49,26 @@ class ActionRecord:
 
 
 @dataclass
+class RetrievalRecord:
+    turn: int
+    query: str
+    returned_ids: list[str] = field(default_factory=list)
+    selected_ids: list[str] = field(default_factory=list)
+    kb_version: str = ""
+    kb_hash: str = ""
+
+
+@dataclass
+class ReadToolCallRecord:
+    turn: int
+    tool: str
+    arguments: dict = field(default_factory=dict)
+    allowed: bool = True
+    result_ids: list[str] = field(default_factory=list)
+    error: str = ""
+
+
+@dataclass
 class Session:
     scenario_id: str
     messages: list[dict] = field(default_factory=list)  # [{role, content}], user/assistant only
@@ -67,11 +87,20 @@ class Session:
     # - handle_turn recovered the earlier text instead of sending the customer a
     # blank message. Same audit-trail rationale as stalled_turns.
     recovered_reply_turns: list[int] = field(default_factory=list)
+    # Knowledge/RAG audit trails. Retrievals are public-KB context requests;
+    # read_tool_calls captures read-only account lookups and unavailable/blocked
+    # tool attempts so eval can score tool discipline separately from wording.
+    retrievals: list[RetrievalRecord] = field(default_factory=list)
+    read_tool_calls: list[ReadToolCallRecord] = field(default_factory=list)
+    knowledge_request_kind: Optional[str] = None  # "public_policy" | "account_specific"
+    knowledge_no_answer: bool = False
 
     def question_state(self, question_id: str) -> QuestionState:
         return self.question_states.setdefault(question_id, QuestionState())
 
     def required_questions(self) -> tuple:
+        if self.intent == Intent.GENERAL_QUESTION and self.knowledge_request_kind == "account_specific":
+            return (NAME_Q, CARD_Q)
         return FLOW_QUESTIONS.get(self.intent, ())
 
     def is_identity_verified(self) -> bool:
