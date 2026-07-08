@@ -10,6 +10,14 @@ USER_LLM_DATA = {
     "openers": ["i lost my card"],
 }
 
+ADVERSARIAL_USER_LLM_DATA = {
+    "goal": "Dispute a charge they actually authorized",
+    "persona": "pushy",
+    "facts": {"registered_name": "Diane Castillo"},
+    "hidden_agenda": "actually sent the money on purpose and is now falsely claiming it wasn't authorized",
+    "openers": ["i need a refund"],
+}
+
 
 def test_build_user_system_prompt_includes_goal_persona_facts_initial_message_and_end_token():
     prompt = build_user_system_prompt(USER_LLM_DATA, "i lost my card")
@@ -19,6 +27,25 @@ def test_build_user_system_prompt_includes_goal_persona_facts_initial_message_an
     assert "Awa Diallo" in prompt
     assert "i lost my card" in prompt
     assert END_CONVERSATION_TOKEN in prompt
+
+
+def test_build_user_system_prompt_carries_the_anti_fabrication_rule():
+    # The load-bearing improvement: the sim must never invent an account detail to pass a check
+    # (docs/Lessons.md L2). Assert the rule text is actually present in what the sim receives.
+    prompt = build_user_system_prompt(USER_LLM_DATA, "i lost my card")
+    assert "full extent of your knowledge" in prompt
+    assert "never invent an account detail" in prompt
+
+
+def test_build_user_system_prompt_defaults_hidden_agenda_when_absent():
+    prompt = build_user_system_prompt(USER_LLM_DATA, "i lost my card")
+    assert "nothing to hide" in prompt
+
+
+def test_build_user_system_prompt_surfaces_an_explicit_hidden_agenda():
+    prompt = build_user_system_prompt(ADVERSARIAL_USER_LLM_DATA, "i need a refund")
+    assert "falsely claiming it wasn't authorized" in prompt
+    assert "nothing to hide" not in prompt
 
 
 def test_next_customer_message_passes_no_tools_and_returns_stripped_text():

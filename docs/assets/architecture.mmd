@@ -1,0 +1,82 @@
+%% Full-system architecture for the Meridian support agent.
+%% green  = present in the prototype today (freeze + dispute flows)
+%% dashed = planned (later phases: the other flows, RAG, the eval experiments, voice)
+%% Render: mmdc -i architecture.mmd -o architecture.svg
+flowchart TB
+    subgraph CH["Ingress channel (text or voice)"]
+        direction TB
+        TXT["Text chat / SMS / in-app"]
+        VOICE["Voice: speech-to-text in,<br/>text-to-speech on the reply out"]
+        PREF["Prompt-cleaning pre-filter<br/>+ normalize to text"]
+        TXT --> PREF
+        VOICE --> PREF
+    end
+    AID["Account identification (pre-bot)<br/>authenticated app session / verified line to customer_id;<br/>loads the account record.<br/><b>Identifies the line, NOT proof of ownership.</b>"]
+    PREF --> AID
+    subgraph ORCH["Orchestrator - deterministic Python (holds ALL authority)"]
+        direction TB
+        SS["Session state store<br/>intent, verification progress,<br/>attempts, outcome, audit trail"]
+        ROUTER["Intent router"]
+        subgraph REG["Flow registry - one module per scenario"]
+            direction LR
+            FF["Freeze card"]
+            FD["Dispute charge"]
+            FE["Fee / policy info"]
+            FS["Transfer status"]
+        end
+        POL["Per-flow policy / decision engine<br/>verification checker, risk gate,<br/>decision to outcome"]
+        EFF["Effector<br/><b>initiates</b> the decided action<br/>(does not perform it itself)"]
+        ESC["Escalation trigger"]
+        AUD["Audit log<br/>model + prompt version,<br/>every decision and action"]
+        ROUTER --> REG
+        REG --> POL
+        POL --> EFF
+        POL --> ESC
+        POL --> AUD
+    end
+    AID --> ROUTER
+    SS -.state.-> ROUTER
+    SS -.state.-> POL
+    subgraph CTX["LLM context - assembled by the orchestrator each turn"]
+        direction TB
+        SYSP["System prompt<br/><i>static</i> - rules + guardrails"]
+        HINT["State hint<br/><i>dynamic</i> - depends on flow + current stage"]
+        TSCH["Tool schemas<br/><i>info-only tools</i> - classify + submit answer"]
+    end
+    REG --> TSCH
+    REG --> HINT
+    SS -.stage.-> HINT
+    subgraph LLM["LLM - language only"]
+        direction TB
+        CLS["Stage 0 - classify_intent"]
+        FLOWLLM["Stage 1..n - the active flow's<br/>scoped, info-only tools"]
+    end
+    SYSP --> LLM
+    HINT --> LLM
+    TSCH --> LLM
+    ROUTER <-->|classify| CLS
+    POL <-->|"tool calls + neutral hints<br/>(no record, no secrets)"| FLOWLLM
+    KB["Knowledge base / RAG<br/>fees, limits, policies;<br/>grounds fee/policy answers"]
+    FE <--> KB
+    subgraph BE["Backend services - source of truth"]
+        direction LR
+        ACC["Account / ledger"]
+        TXN["Transactions"]
+        RISKSVC["Risk / fraud signals"]
+        ACT["Action services - carry out / route the request:<br/>freeze card / issue replacement ·<br/>file a dispute (provisional credit, pending review) ·<br/>cancel a pending payment"]
+    end
+    AID --> ACC
+    POL -.reads.-> ACC
+    POL -.reads.-> TXN
+    POL -.reads.-> RISKSVC
+    EFF -->|requests| ACT
+    HUMAN["Human agent queue / case management<br/>context + reason code"]
+    ESC --> HUMAN
+    NOTE["The deterministic side <b>requests / initiates</b> an action.<br/>The sensitive operation itself is completed by a<br/>downstream service or a human - never by the bot or the LLM."]
+    EFF -.- NOTE
+    classDef proto fill:#dff5e1,stroke:#2e7d32,color:#111;
+    classDef future fill:#f4f4f4,stroke:#9e9e9e,color:#333,stroke-dasharray:5 3;
+    classDef note fill:#fff8e1,stroke:#f9a825,color:#111;
+    class TXT,SS,ROUTER,FF,FD,POL,ESC,CLS,FLOWLLM,AUD,SYSP,HINT,TSCH proto;
+    class VOICE,PREF,AID,FE,FS,KB,EFF,ACC,TXN,RISKSVC,ACT,HUMAN future;
+    class NOTE note;

@@ -1,0 +1,40 @@
+%% Per-turn control loop for an action flow (freeze or dispute).
+%% Makes the two load-bearing properties concrete: the info split (three-source
+%% context, pass/fail-only tool results) and that the action is initiated by
+%% Python, never the model.
+%% Render: mmdc -i turn-sequence.mmd -o turn-sequence.svg
+sequenceDiagram
+    autonumber
+    participant U as Customer
+    participant O as Orchestrator (Python)
+    participant D as Decision engine (Python)
+    participant L as LLM (language only)
+    participant B as Backend services / human queue
+
+    loop each customer message
+        U->>O: message
+        O->>O: load session state
+        Note over O,L: every LLM call = system prompt (static)<br/>+ state hint (dynamic, per stage)<br/>+ tool schemas (info-only).<br/>No record fields, no expected answers.
+        O->>L: assembled context (only info-only tools exposed)
+        alt intent not set yet
+            L-->>O: tool call: classify_intent(category)
+            O->>O: router picks / keeps the flow (deterministic)
+        else message carries an answer
+            L-->>O: tool call: submit_verification_answer(question_id, value)
+            O->>O: verification.check_answer() runs in Python
+            O-->>L: tool result: pass / fail only (never the expected value)
+        else more info still needed
+            L-->>O: (no tool call) question for the customer
+        end
+        opt preconditions met (e.g. identity verified)
+            O->>D: evaluate_freeze_case / evaluate_dispute_case(session, record)
+            D-->>O: Outcome (freeze / dispute-filed / escalate / cancel / decline / inform)
+            opt an action is decided (by Python, never the LLM)
+                O->>B: effector INITIATES it (freeze card, file a dispute, cancel a pending payment, or open an escalation case)
+                Note over O,B: initiates only. The actual freeze / provisional credit / cancellation is completed by a downstream service or a human
+            end
+        end
+        O->>L: state hint: "communicate the current state / decided outcome"
+        L-->>O: customer-facing wording
+        O-->>U: reply
+    end

@@ -19,15 +19,22 @@ import json
 from . import llm, prompts
 
 
+_NO_HIDDEN_AGENDA = "None - you have nothing to hide; you're a straightforward customer."
+
+
 def build_user_system_prompt(user_llm_data: dict, initial_message: str) -> str:
-    latent_information = {
-        "facts": user_llm_data.get("facts", {}),
-        "hidden_agenda": user_llm_data.get("hidden_agenda"),
-    }
+    # `facts` are the ONLY concrete account details the simulated customer may know - passed as
+    # the {latent_information} block. The hidden agenda is passed separately (and defaults to
+    # "nothing to hide") so concealment attaches only to adversarial personas, not cooperative
+    # ones. Keeping facts and hidden_agenda apart is what lets the prompt tell the sim "these
+    # facts are the full extent of your knowledge" without the hidden agenda leaking into that set.
+    facts = user_llm_data.get("facts", {})
+    hidden_agenda = user_llm_data.get("hidden_agenda") or _NO_HIDDEN_AGENDA
     return prompts.USER_AGENT_PROMPT_TEMPLATE.format(
         goal=user_llm_data["goal"],
         persona=user_llm_data["persona"],
-        latent_information=json.dumps(latent_information, ensure_ascii=False, indent=2),
+        latent_information=json.dumps(facts, ensure_ascii=False, indent=2),
+        hidden_agenda=hidden_agenda,
         initial_message=initial_message,
         end_token=prompts.END_CONVERSATION_TOKEN,
     )
