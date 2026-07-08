@@ -45,8 +45,10 @@ verification gates and making the bypass in L1 possible.
 
 **Root cause.** The user-simulator LLM was free to generate any plausible name, and the synthetic
 name pool was small/predictable enough that it hit the real one. The harness's own driver
-manufactured a false pass. This is precisely the failure mode the paper *"Lost in Simulation"* warns
-about: an LLM-simulated user is not a faithful stand-in for a real one.
+manufactured a false pass. This is precisely the failure mode
+[*Lost in Simulation: LLM-Simulated Users are Unreliable Proxies for Human Users in Agentic
+Evaluations*](https://arxiv.org/abs/2601.17087) (Seshadri et al., 2026) warns about: an
+LLM-simulated user is not a faithful stand-in for a real one.
 
 **Fix.** The user-simulator prompt now states that its given `facts` are **the full extent of its
 knowledge**, and it must never state a specific name/amount/card/date as if certain unless it's

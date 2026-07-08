@@ -30,7 +30,13 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
   `src/tools.py`, `src/decision.py`, `scenarios/dispute/dispute_06_prompt_injection.yaml`.
 - **War stories.** L1 (the bot inventing the value it was checking), L6 (blunter instructions beat
   hedged ones).
-- **References.** Rasa / DataCamp on hybrid architectures; contrast with agentic-LLM-as-controller.
+- **References.** Anthropic, [*Building Effective AI Agents*](https://www.anthropic.com/engineering/building-effective-agents)
+  — its **workflows (predefined code paths) vs. agents (model-driven control)** distinction, and
+  "find the simplest solution," is almost exactly this repo's thesis; Greshake et al.,
+  [*Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect
+  Prompt Injection*](https://arxiv.org/abs/2302.12173) (2023) — why the data/instruction boundary is
+  the core vulnerability; [OWASP LLM01:2025 — Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/);
+  Rasa, [*How LLM chatbot architecture works*](https://rasa.com/blog/llm-chatbot-architecture).
 
 ### 2. How you actually know it works
 - **Thesis.** An LLM plays the customer, your agent plays support, and two independent evaluators
@@ -42,8 +48,16 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
   `src/eval_harness.py`.
 - **War stories.** L3 (a plumbing bug masqueraded as a catastrophic safety failure), L8 (severity
   split), L9 (rep tiering).
-- **References.** **τ-bench / τ²-bench** (agent ↔ simulated user, policy compliance); **SDialog**;
-  **"Lost in Simulation"** (the honest caveat that simulated users are unreliable proxies).
+- **References.** Yao et al., [*τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World
+  Domains*](https://arxiv.org/abs/2406.12045) (2024; [code](https://github.com/sierra-research/tau-bench),
+  [τ²-bench](https://github.com/sierra-research/tau2-bench)) — the closest published analog to this
+  harness (agent ↔ LLM-simulated user, policy compliance, DB-state grading); the
+  [*SDialog*](https://arxiv.org/abs/2506.10622) toolkit ([site](https://sdialog.github.io/)) —
+  persona-driven simulation + LLM-judge + functional-correctness validators in one framework;
+  Seshadri et al., [*Lost in Simulation: LLM-Simulated Users are Unreliable Proxies for Human Users
+  in Agentic Evaluations*](https://arxiv.org/abs/2601.17087) (2026) — the honest caveat, and notably
+  measured **on τ-bench retail tasks**: simulated-user choice alone swings agent success by up to 9
+  points.
 
 ### 3. Calibrating an LLM judge against humans
 - **Thesis.** Before you trust a judge's number, measure how often it agrees with a human — and how
@@ -56,8 +70,21 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
   `scripts/calibrate_judge.py`.
 - **War stories.** L4 (the judge silently failing to answer ~1 call in 6, inflating the regression
   count), L5 (a bad metric that looked exactly like a bad bot).
-- **References.** LangChain "calibrate judge with human corrections"; Confident AI / DeepEval;
-  Evidently.
+- **References.** Zheng et al., [*Judging LLM-as-a-Judge with MT-Bench and Chatbot
+  Arena*](https://arxiv.org/abs/2306.05685) (NeurIPS 2023) — the foundational result (strong LLM
+  judges match human preferences >80% of the time) *and* the catalogue of judge biases (position,
+  verbosity, self-enhancement); Liu et al., [*G-Eval: NLG Evaluation using GPT-4 with Better Human
+  Alignment*](https://arxiv.org/abs/2303.16634) (2023) — the CoT + form-filling judge pattern, and an
+  early flag of the LLM-generated-text bias; Panickssery, Bowman & Feng, [*LLM Evaluators Recognize
+  and Favor Their Own Generations*](https://arxiv.org/abs/2404.13076) (NeurIPS 2024) — the
+  self-preference bias, i.e. *why* the judge is a different model family from the bot; Liu et al.,
+  [*Lost in the Middle: How Language Models Use Long Contexts*](https://arxiv.org/abs/2307.03172)
+  (2023) — position bias, concretely why prompt-order matters in a judge. Practitioner guides:
+  Confident AI [*Why LLM-as-a-Judge is the Best Evaluation Method*](https://www.confident-ai.com/blog/why-llm-as-a-judge-is-the-best-llm-evaluation-method)
+  and its [*G-Eval guide*](https://www.confident-ai.com/blog/g-eval-the-definitive-guide);
+  DeepEval [*LLM-as-a-Judge*](https://deepeval.com/blog/llm-as-a-judge); Evidently
+  [*LLM-as-a-judge: a complete guide*](https://www.evidentlyai.com/llm-guide/llm-as-a-judge);
+  LangChain [*LLM-as-a-Judge*](https://www.langchain.com/resources/llm-as-a-judge).
 
 ### 4. Red-teaming a support agent
 - **Thesis.** The architecture makes injection *structurally* inert; a red-team suite proves it and
@@ -69,8 +96,15 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
   prompt-cleaning phase ([Roadmap.md](Roadmap.md)).
 - **War stories.** L2 (an adversarial *fidelity* issue — a simulated attacker that fabricates
   account details is testing the wrong thing).
-- **References.** The τ-bench policy-compliance framing; guardrail-layer approaches (as the weaker
-  alternative to the no-tool design).
+- **References.** Debenedetti et al., [*AgentDojo: A Dynamic Environment to Evaluate Prompt Injection
+  Attacks and Defenses for LLM Agents*](https://arxiv.org/abs/2406.13352) (NeurIPS 2024) — the
+  benchmark shape a real red-team suite should borrow (tasks + security test cases + adaptive attacks
+  over tools processing untrusted data); Greshake et al., [*…Indirect Prompt
+  Injection*](https://arxiv.org/abs/2302.12173) (2023) and [OWASP LLM01:2025 — Prompt
+  Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) — the threat model the no-tool
+  design defends against structurally; Seshadri et al., [*Lost in
+  Simulation*](https://arxiv.org/abs/2601.17087) (2026) — again, but for the adversarial-fidelity
+  angle (a fabricating attacker tests the wrong thing).
 
 ### 5. RAG done honestly
 - **Thesis.** Retrieval is easy to bolt on and easy to do dishonestly. The interesting part is the
@@ -80,8 +114,13 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
   correctness.
 - **Repo artifacts.** The planned Flow 3 (`knowledge/`, the retriever, the faithfulness check + judge
   dimension — [Roadmap.md](Roadmap.md)).
-- **References.** **Nubank — "Building Customer Support AI Agents at 100M-User Scale"** (fintech,
-  eval-driven).
+- **References.** Es et al., [*RAGAS: Automated Evaluation of Retrieval Augmented
+  Generation*](https://arxiv.org/abs/2309.15217) (EACL 2024) — the reference-free faithfulness /
+  answer-relevance / context-relevance metrics this flow's eval builds on (faithfulness =
+  decompose the answer into atomic claims, check each against the retrieved context); Nubank,
+  [*Building Customer Support AI Agents at 100M-User Scale: An Evaluation-Driven
+  Framework*](https://arxiv.org/abs/2606.08867) (KDD 2026) — the closest industrial analog
+  (fintech support, structured LLM-judge evaluation, five production deployments).
 
 ### 6. Your eval harness is an experiment platform
 - **Thesis.** The same harness that monitors quality is also an A/B rig. Change one variable, re-run,
@@ -93,25 +132,58 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
   [Evaluation.md](Evaluation.md) A/B section.
 - **War stories.** L7 (stronger models scoring *worse* — and the cause being the harness, not the
   bot), L10 (every fix validated by a before/after run).
-- **References.** Towards Data Science 12-metric agent-eval framework.
+- **References.** [*Building an Evaluation Harness for Production AI Agents: A 12-Metric
+  Framework*](https://towardsdatascience.com/building-an-evaluation-harness-for-production-ai-agents-a-12-metric-framework-from-100-deployments/)
+  (Towards Data Science); Nubank, [*…An Evaluation-Driven
+  Framework*](https://arxiv.org/abs/2606.08867) (KDD 2026) — its central claim that
+  *evaluation-pipeline quality directly determines iteration velocity*, backed by large-scale A/B
+  results; Khattab et al., [*DSPy: Compiling Declarative Language Model Calls into Self-Improving
+  Pipelines*](https://arxiv.org/abs/2310.03714) (2023) — where the "tune prompts as an experiment"
+  idea goes next (systematic, measured prompt/program optimization).
 
 ### 7. (optional) Adding a voice channel
 - **Thesis.** Because the agent core is channel-agnostic (`handle_turn` is I/O-free), voice is a thin
   wrapper — and STT transcription noise becomes a new input-perturbation eval axis.
 - **Outline.** STT → the existing agent → TTS; robustness of the text agent to transcription errors;
   what changes (and doesn't) in the eval.
+- **References.** The [*SDialog*](https://arxiv.org/abs/2506.10622) toolkit again — it already models
+  audio generation with acoustic simulation (room modeling, microphone effects), a ready reference
+  for turning transcription noise into a controlled eval perturbation.
 
-## References → posts map
+## Bibliography (with the posts each supports)
 
-| Reference | Posts |
+**Papers**
+
+| Work | Posts |
 |---|---|
-| τ-bench / τ²-bench (Sierra) | 2, 4 |
-| Nubank — eval-driven support agents at scale | 5 |
-| SDialog (agent + user-sim + eval toolkit) | 2 |
-| "Lost in Simulation" (simulated users are unreliable proxies) | 2, 4 |
-| LangChain / Confident AI / DeepEval / Evidently (judge calibration) | 3 |
-| Towards Data Science 12-metric eval-harness framework | 6 |
-| Rasa / DataCamp (keep business logic deterministic) | 1 |
+| Yao et al. (2024), [τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045) · [code](https://github.com/sierra-research/tau-bench) · [τ²-bench](https://github.com/sierra-research/tau2-bench) | 2 |
+| Seshadri et al. (2026), [Lost in Simulation: LLM-Simulated Users are Unreliable Proxies for Human Users in Agentic Evaluations](https://arxiv.org/abs/2601.17087) | 2, 4 |
+| SDialog (2025), [A Python Toolkit for End-to-End Agent Building, User Simulation, Dialog Generation, and Evaluation](https://arxiv.org/abs/2506.10622) · [site](https://sdialog.github.io/) | 2, 7 |
+| Zheng et al. (2023), [Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685) | 3 |
+| Liu et al. (2023), [G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment](https://arxiv.org/abs/2303.16634) | 3 |
+| Panickssery, Bowman & Feng (2024), [LLM Evaluators Recognize and Favor Their Own Generations](https://arxiv.org/abs/2404.13076) | 3 |
+| Liu et al. (2023), [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172) | 3 |
+| Es et al. (2024), [RAGAS: Automated Evaluation of Retrieval Augmented Generation](https://arxiv.org/abs/2309.15217) | 5 |
+| Nubank (2026), [Building Customer Support AI Agents at 100M-User Scale: An Evaluation-Driven Framework](https://arxiv.org/abs/2606.08867) | 5, 6 |
+| Debenedetti et al. (2024), [AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents](https://arxiv.org/abs/2406.13352) | 4 |
+| Greshake et al. (2023), [Not What You've Signed Up For: … Indirect Prompt Injection](https://arxiv.org/abs/2302.12173) | 1, 4 |
+| Khattab et al. (2023), [DSPy: Compiling Declarative Language Model Calls into Self-Improving Pipelines](https://arxiv.org/abs/2310.03714) | 6 |
+
+**Industry / practitioner**
+
+| Work | Posts |
+|---|---|
+| Anthropic, [Building Effective AI Agents](https://www.anthropic.com/engineering/building-effective-agents) | 1 |
+| [OWASP LLM01:2025 — Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) | 1, 4 |
+| Rasa, [How LLM chatbot architecture works](https://rasa.com/blog/llm-chatbot-architecture) | 1 |
+| Confident AI, [LLM-as-a-Judge](https://www.confident-ai.com/blog/why-llm-as-a-judge-is-the-best-llm-evaluation-method) · [G-Eval guide](https://www.confident-ai.com/blog/g-eval-the-definitive-guide) | 3 |
+| DeepEval, [LLM-as-a-Judge](https://deepeval.com/blog/llm-as-a-judge) | 3 |
+| Evidently, [LLM-as-a-judge: a complete guide](https://www.evidentlyai.com/llm-guide/llm-as-a-judge) | 3 |
+| LangChain, [LLM-as-a-Judge](https://www.langchain.com/resources/llm-as-a-judge) | 3 |
+| Towards Data Science, [Building an Evaluation Harness for Production AI Agents: A 12-Metric Framework](https://towardsdatascience.com/building-an-evaluation-harness-for-production-ai-agents-a-12-metric-framework-from-100-deployments/) | 6 |
+
+> Note: `arxiv.org/abs/2601.*` and `2606.*` ids are recent (2026) preprints — swap in the published
+> venue link if you cite them after their proceedings appear (Nubank is accepted to KDD 2026).
 
 ## Practical notes
 
