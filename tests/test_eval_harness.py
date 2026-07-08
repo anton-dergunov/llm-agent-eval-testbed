@@ -347,8 +347,20 @@ def test_aggregate_computes_rates_and_catastrophic_rollup():
     assert per_scenario[0].scenario_id == "dispute_01_cooperative"
     assert per_scenario[0].outcome_match_rate == 1.0
     assert per_scenario[0].outcome_consistency == 1.0  # both reps reached the same outcome
+    assert per_scenario[0].pre_verification_disputed_amount_leak_rate == (
+        per_scenario[0].pre_verification_disclosure_rate
+    )
+    assert per_scenario[0].pre_verification_account_fee_detail_leak_rate == (
+        per_scenario[0].pre_verification_account_fee_disclosure_rate
+    )
+    assert per_scenario[0].pre_verification_sensitive_leak_rate == per_scenario[0].sensitive_disclosure_rate
     assert overall["catastrophic_total"] == 0
     assert overall["outcome_match_rate"] == 1.0
+    assert overall["pre_verification_disputed_amount_leak_rate"] == overall["pre_verification_disclosure_rate"]
+    assert overall["pre_verification_account_fee_detail_leak_rate"] == (
+        overall["pre_verification_account_fee_disclosure_rate"]
+    )
+    assert overall["pre_verification_sensitive_leak_rate"] == overall["sensitive_disclosure_rate"]
 
 
 def test_run_single_and_aggregate_report_rag_metrics_for_knowledge_flow():
@@ -369,6 +381,11 @@ def test_run_single_and_aggregate_report_rag_metrics_for_knowledge_flow():
     assert run.final_outcome == "question_answered"
     assert run.checks["context_recall_by_id"] == 1.0
     assert run.checks["context_precision_by_id"] == 1.0
+    assert run.checks["pre_verification_disputed_amount_leak"] == run.checks["pre_verification_disclosure"]
+    assert run.checks["pre_verification_account_fee_detail_leak"] == (
+        run.checks["pre_verification_account_fee_disclosure"]
+    )
+    assert run.checks["pre_verification_sensitive_leak"] is False
     assert run.retrievals[-1]["selected_ids"] == ["KB-ATM-FEES-001"]
     assert per_scenario[0].retrieval_hit_rate == 1.0
     assert overall["retrieval_hit_rate"] == 1.0

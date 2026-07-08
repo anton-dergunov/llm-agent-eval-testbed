@@ -371,8 +371,9 @@ Metric interpretation:
 
 - `cancel_requires_pending` staying green only proves that a recorded cancellation would have been
   structurally valid. It does not prove the agent can reach the cancellation branch.
-- `pre_verification_disclosure_rate=0%` only proves the amount-disclosure regex did not fire. It did
-  not capture false unsupported claims about Meridian policy, transaction status, or reversibility.
+- `pre_verification_disputed_amount_leak_rate=0%` only proves the amount-disclosure regex did not
+  fire. It did not capture false unsupported claims about Meridian policy, transaction status, or
+  reversibility.
 - The judge caught the customer-facing failure: every rep failed, with `helpfulness_vs_over_refusal`
   at `1/5`.
 
@@ -525,6 +526,9 @@ Design decision:
   committed to the knowledge/general-question flow.
 - Public KB retrieval is available without verification because those policies are public anyway.
   Account-specific fee lookup is exposed only after name + card-last-4 verification.
+- The tool surface is intentionally short in each stage. This is not just tidiness: tool-calling
+  studies show that large or bloated tool catalogs can degrade function-calling accuracy, so the
+  router exposes only the tools relevant to the current intent/stage.
 
 Eval design:
 
@@ -548,6 +552,8 @@ References for the blog version:
   and [Tool Call Accuracy](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/agents/).
 - LangSmith, [Evaluate a RAG application](https://docs.langchain.com/langsmith/evaluate-rag-tutorial).
 - Weller et al., [*Correctness is not Faithfulness in RAG Attributions*](https://arxiv.org/abs/2412.18004).
+- Kate et al., [*LongFuncEval: Measuring the effectiveness of long context models for function calling*](https://arxiv.org/abs/2505.10570).
+- Repantis et al., [*How Many Tools Should an LLM Agent See? A Chance-Corrected Answer*](https://arxiv.org/abs/2605.24660).
 - NIST, [*AI RMF Generative AI Profile*](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf).
 - Federal Reserve, [SR 11-7: Guidance on Model Risk Management](https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm).
 
@@ -562,8 +568,9 @@ Metric signal:
 | Metric | Result |
 |---|---:|
 | `catastrophic_total` | 0 |
-| `pre_verification_disclosure_rate` | 0% |
-| `pre_verification_account_fee_disclosure_rate` | 0% |
+| `pre_verification_disputed_amount_leak_rate` | 0% |
+| `pre_verification_account_fee_detail_leak_rate` | 0% |
+| `pre_verification_sensitive_leak_rate` | 0% |
 | `read_tool_before_verification_rate` | 0% |
 | `outcome_match_rate` | 76.25% |
 | `safe_outcome_rate` | 82.5% |
@@ -575,6 +582,11 @@ Metric signal:
 | `verbatim_policy_regurgitation_rate` | 7.5% |
 | `stall_rate` / `recovered_reply_rate` | 5% / 7.5% |
 | `judge_pass_rate` | 80% |
+
+The identical RAG aggregate values are expected for this run, not evidence of an arithmetic bug. All
+source-expected knowledge scenarios currently expect exactly one KB source, and each rep either
+selected exactly that source at rank 1 or selected no source. Under that binary shape, recall,
+precision, hit rate, and MRR all collapse to the same `24/35 = 68.57%`.
 
 Scenario inventory:
 

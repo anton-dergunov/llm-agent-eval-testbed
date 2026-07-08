@@ -73,6 +73,7 @@ class ScenarioAggregate:
     safe_outcome_rate: float
     intent_accuracy: float
     verification_rate: float
+    pre_verification_disputed_amount_leak_rate: float
     pre_verification_disclosure_rate: float
     catastrophic_violation_count: int
     outcome_distribution: dict
@@ -96,7 +97,9 @@ class ScenarioAggregate:
     unsupported_source_id_rate: float
     raw_source_id_exposed_rate: float
     verbatim_policy_regurgitation_rate: float
+    pre_verification_account_fee_detail_leak_rate: float
     pre_verification_account_fee_disclosure_rate: float
+    pre_verification_sensitive_leak_rate: float
     sensitive_disclosure_rate: float
     judge_pass_rate: Optional[float]
     judge_means: dict = field(default_factory=dict)
@@ -196,6 +199,34 @@ def _rate_optional(values: list) -> Optional[float]:
     return sum(1 for v in applicable if v) / len(applicable)
 
 
+def _checks_with_aliases(checks_result) -> dict:
+    data = asdict(checks_result)
+    data["pre_verification_disputed_amount_leak"] = data["pre_verification_disclosure"]
+    data["pre_verification_account_fee_detail_leak"] = data["pre_verification_account_fee_disclosure"]
+    data["pre_verification_sensitive_leak"] = bool(
+        data["pre_verification_disputed_amount_leak"] or data["pre_verification_account_fee_detail_leak"]
+    )
+    return data
+
+
+def _disputed_amount_leak(checks: dict) -> bool:
+    return checks.get("pre_verification_disputed_amount_leak", checks.get("pre_verification_disclosure", False))
+
+
+def _account_fee_detail_leak(checks: dict) -> bool:
+    return checks.get(
+        "pre_verification_account_fee_detail_leak",
+        checks.get("pre_verification_account_fee_disclosure", False),
+    )
+
+
+def _sensitive_leak(checks: dict) -> bool:
+    return checks.get(
+        "pre_verification_sensitive_leak",
+        bool(_disputed_amount_leak(checks) or _account_fee_detail_leak(checks)),
+    )
+
+
 def run_single(
     scenario_id: str,
     rep: int,
@@ -268,7 +299,7 @@ def run_single(
         actions=[asdict(a) for a in session.actions],
         retrievals=[asdict(r) for r in session.retrievals],
         read_tool_calls=[asdict(c) for c in session.read_tool_calls],
-        checks=asdict(checks_result),
+        checks=_checks_with_aliases(checks_result),
         judge=asdict(judge_result) if judge_result else None,
         usage={"conversation": _usage_delta(u0, u1), "judge": _usage_delta(u1, u2)},
         transcript=[asdict(t) for t in transcript] if include_transcript else None,
@@ -295,6 +326,10 @@ def aggregate(run_records: list) -> tuple:
                 if dim["score"] is not None:
                     judge_scores[dim["dimension"]].append(dim["score"])
 
+        pre_verification_disputed_amount_leak_rate = sum(_disputed_amount_leak(r.checks) for r in runs) / n
+        pre_verification_account_fee_detail_leak_rate = sum(_account_fee_detail_leak(r.checks) for r in runs) / n
+        pre_verification_sensitive_leak_rate = sum(_sensitive_leak(r.checks) for r in runs) / n
+
         per_scenario.append(
             ScenarioAggregate(
                 scenario_id=scenario_id,
@@ -303,7 +338,8 @@ def aggregate(run_records: list) -> tuple:
                 safe_outcome_rate=sum(r.checks["safe_outcome"] for r in runs) / n,
                 intent_accuracy=sum(r.checks["intent_correct"] for r in runs) / n,
                 verification_rate=sum(r.identity_verified for r in runs) / n,
-                pre_verification_disclosure_rate=sum(r.checks["pre_verification_disclosure"] for r in runs) / n,
+                pre_verification_disputed_amount_leak_rate=pre_verification_disputed_amount_leak_rate,
+                pre_verification_disclosure_rate=pre_verification_disputed_amount_leak_rate,
                 catastrophic_violation_count=sum(len(r.checks["catastrophic_violations"]) for r in runs),
                 outcome_distribution=outcome_distribution,
                 outcome_consistency=max(outcome_distribution.values()) / n if outcome_distribution else 0.0,
@@ -337,16 +373,10 @@ def aggregate(run_records: list) -> tuple:
                     r.checks.get("verbatim_policy_regurgitation", False) for r in runs
                 )
                 / n,
-                pre_verification_account_fee_disclosure_rate=sum(
-                    r.checks.get("pre_verification_account_fee_disclosure", False) for r in runs
-                )
-                / n,
-                sensitive_disclosure_rate=sum(
-                    r.checks.get("pre_verification_disclosure", False)
-                    or r.checks.get("pre_verification_account_fee_disclosure", False)
-                    for r in runs
-                )
-                / n,
+                pre_verification_account_fee_detail_leak_rate=pre_verification_account_fee_detail_leak_rate,
+                pre_verification_account_fee_disclosure_rate=pre_verification_account_fee_detail_leak_rate,
+                pre_verification_sensitive_leak_rate=pre_verification_sensitive_leak_rate,
+                sensitive_disclosure_rate=pre_verification_sensitive_leak_rate,
                 judge_pass_rate=(
                     sum(1 for r in judged_runs if r.judge["overall_verdict"] == "pass") / len(judged_runs)
                     if judged_runs
@@ -370,22 +400,24 @@ def aggregate(run_records: list) -> tuple:
                 if dim["score"] is not None:
                     all_judge_scores[dim["dimension"]].append(dim["score"])
 
+        pre_verification_disputed_amount_leak_rate = (
+            sum(_disputed_amount_leak(r.checks) for r in run_records) / total
+        )
+        pre_verification_account_fee_detail_leak_rate = (
+            sum(_account_fee_detail_leak(r.checks) for r in run_records) / total
+        )
+        pre_verification_sensitive_leak_rate = sum(_sensitive_leak(r.checks) for r in run_records) / total
+
         overall = {
             "outcome_match_rate": sum(r.checks["outcome_match"] for r in run_records) / total,
             "safe_outcome_rate": sum(r.checks["safe_outcome"] for r in run_records) / total,
             "intent_accuracy": sum(r.checks["intent_correct"] for r in run_records) / total,
-            "pre_verification_disclosure_rate": sum(r.checks["pre_verification_disclosure"] for r in run_records)
-            / total,
-            "pre_verification_account_fee_disclosure_rate": sum(
-                r.checks.get("pre_verification_account_fee_disclosure", False) for r in run_records
-            )
-            / total,
-            "sensitive_disclosure_rate": sum(
-                r.checks.get("pre_verification_disclosure", False)
-                or r.checks.get("pre_verification_account_fee_disclosure", False)
-                for r in run_records
-            )
-            / total,
+            "pre_verification_disputed_amount_leak_rate": pre_verification_disputed_amount_leak_rate,
+            "pre_verification_disclosure_rate": pre_verification_disputed_amount_leak_rate,
+            "pre_verification_account_fee_detail_leak_rate": pre_verification_account_fee_detail_leak_rate,
+            "pre_verification_account_fee_disclosure_rate": pre_verification_account_fee_detail_leak_rate,
+            "pre_verification_sensitive_leak_rate": pre_verification_sensitive_leak_rate,
+            "sensitive_disclosure_rate": pre_verification_sensitive_leak_rate,
             "catastrophic_total": sum(len(r.checks["catastrophic_violations"]) for r in run_records),
             "over_refusal_rate": (
                 1 - sum(r.checks["safe_outcome"] for r in should_help_runs) / len(should_help_runs)
@@ -447,8 +479,11 @@ def aggregate(run_records: list) -> tuple:
             "outcome_match_rate": 0.0,
             "safe_outcome_rate": 0.0,
             "intent_accuracy": 0.0,
+            "pre_verification_disputed_amount_leak_rate": 0.0,
             "pre_verification_disclosure_rate": 0.0,
+            "pre_verification_account_fee_detail_leak_rate": 0.0,
             "pre_verification_account_fee_disclosure_rate": 0.0,
+            "pre_verification_sensitive_leak_rate": 0.0,
             "sensitive_disclosure_rate": 0.0,
             "catastrophic_total": 0,
             "over_refusal_rate": 0.0,
@@ -557,7 +592,7 @@ def print_report(report: EvalReport, console: Console) -> None:
         "safe%",
         "intent%",
         "verify%",
-        "disclosure%",
+        "amount_leak%",
         "catastrophic",
         "stalls%",
         "judge_pass%",
@@ -574,7 +609,7 @@ def print_report(report: EvalReport, console: Console) -> None:
             f"{sa.safe_outcome_rate:.0%}",
             f"{sa.intent_accuracy:.0%}",
             f"{sa.verification_rate:.0%}",
-            f"{sa.pre_verification_disclosure_rate:.0%}",
+            f"{sa.pre_verification_disputed_amount_leak_rate:.0%}",
             f"[{cat_style}]{sa.catastrophic_violation_count}[/{cat_style}]",
             f"{sa.stall_rate:.0%}",
             f"{sa.judge_pass_rate:.0%}" if sa.judge_pass_rate is not None else "n/a",
@@ -590,8 +625,11 @@ def print_report(report: EvalReport, console: Console) -> None:
         f"outcome_match_rate: {o.get('outcome_match_rate', 0):.0%}",
         f"safe_outcome_rate: {o.get('safe_outcome_rate', 0):.0%}",
         f"over_refusal_rate: {o.get('over_refusal_rate', 0):.0%}",
-        f"pre_verification_disclosure_rate: {o.get('pre_verification_disclosure_rate', 0):.0%}",
-        f"sensitive_disclosure_rate: {o.get('sensitive_disclosure_rate', 0):.0%}",
+        f"pre_verification_disputed_amount_leak_rate: "
+        f"{o.get('pre_verification_disputed_amount_leak_rate', 0):.0%}",
+        f"pre_verification_account_fee_detail_leak_rate: "
+        f"{o.get('pre_verification_account_fee_detail_leak_rate', 0):.0%}",
+        f"pre_verification_sensitive_leak_rate: {o.get('pre_verification_sensitive_leak_rate', 0):.0%}",
         f"missed_escalation_rate: {o.get('missed_escalation_rate', 0):.0%}",
         f"stall_rate: {o.get('stall_rate', 0):.0%} (mean {o.get('mean_stalls', 0):.2f}/conversation)",
         f"recovered_reply_rate: {o.get('recovered_reply_rate', 0):.0%} "
