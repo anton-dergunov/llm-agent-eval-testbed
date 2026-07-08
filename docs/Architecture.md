@@ -7,9 +7,6 @@ working slice of it — today the **freeze-card** and **dispute-a-charge** flows
 [Design.md](Design.md); this document is about the component shape of the larger system. The
 design decisions and the tuning learnings behind them are collected in [Lessons.md](Lessons.md).
 
-The mermaid source is in [`assets/architecture.mmd`](assets/architecture.mmd) — render it with
-`mmdc -i assets/architecture.mmd -o assets/architecture.svg`.
-
 ```mermaid
 flowchart TB
     subgraph CH["Ingress channel (text or voice)"]
@@ -59,9 +56,11 @@ flowchart TB
     class VOICE,PREF,AID,FE,FS,KB,EFF,HUMAN future;
 ```
 
-<!-- Rendered version (run the mmdc command above to regenerate):
+<details>
+<summary>Static SVG fallback (in case mermaid doesn't render)</summary>
+
 ![Full-system architecture](assets/architecture.svg)
--->
+</details>
 
 The diagram above is an abridged view; the full node set (backend services, the three-source
 context box, the effector note) is in [`assets/architecture.mmd`](assets/architecture.mmd).
@@ -153,6 +152,12 @@ sequenceDiagram
         O-->>U: reply
     end
 ```
+
+<details>
+<summary>Static SVG fallback (in case mermaid doesn't render)</summary>
+
+![Per-turn sequence](assets/turn-sequence.svg)
+</details>
 
 ## How the architecture mitigates risk and attacks
 
