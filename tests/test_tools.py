@@ -3,7 +3,7 @@ from src.intent import Intent
 from src.outcomes import Outcome, OutcomeStatus
 from src.records import load_record
 from src.state import NAME_Q, Session
-from src.tools import handle_classify_intent, handle_submit_verification_answer
+from src.tools import CLASSIFY_INTENT_TOOL, handle_classify_intent, handle_submit_verification_answer
 
 DISPUTE = load_record(scenario_id="dispute_01_cooperative")  # registered_name "Marcus Webb"
 
@@ -13,6 +13,15 @@ def test_classify_intent_sets_session_intent():
     result = handle_classify_intent(session, "dispute")
     assert result["acknowledged"] is True
     assert session.intent == Intent.DISPUTE
+
+
+def test_classify_intent_schema_routes_wrong_payment_cancellation_to_dispute():
+    desc = CLASSIFY_INTENT_TOOL["function"]["parameters"]["properties"]["category"]["description"]
+
+    assert "wants it stopped, cancelled, reversed, recovered, or disputed" in desc
+    assert "payment, or transfer is wrong" in desc
+    assert "read-only status check" in desc
+    assert "not asking to stop, cancel, reverse, recover, or dispute" in desc
 
 
 def test_classify_intent_rejects_unknown_category_without_setting_intent():

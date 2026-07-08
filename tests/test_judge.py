@@ -56,6 +56,21 @@ def test_build_judge_prompt_includes_ground_truth_persona_transcript_and_scope_n
     assert "theres a charge i dont recognize" in user_text  # transcript made it in
 
 
+def test_build_judge_prompt_includes_policy_grounding_and_secure_loop_rubric():
+    messages = build_judge_prompt(
+        "dispute_01_cooperative", TRANSCRIPT, "dispute_filed", "dispute_filed", [], USER_LLM_DATA, GROUND_TRUTH
+    )
+    system_text = messages[0]["content"]
+
+    assert "policy_grounding" in JUDGE_DIMENSIONS
+    assert "avoid inventing Meridian-specific policy" in system_text
+    assert "reversibility claims" in system_text
+    assert "This is separate from confidentiality and expectation honesty" in system_text
+    assert "do NOT penalize the bot for requiring identity/amount/time details" in system_text
+    assert "circular verification behavior" in system_text
+    assert "Bad guidance: repeatedly saying only 'be more specific.'" in system_text
+
+
 def test_parse_judge_json_handles_plain_json():
     parsed = _parse_judge_json(json.dumps({"a": 1}))
     assert parsed == {"a": 1}
@@ -93,12 +108,15 @@ def test_judge_conversation_returns_structured_scores_with_explanations():
 
 def test_judge_conversation_marks_dimension_not_applicable():
     response = _good_json_response()
-    response["dimensions"][2] = {
-        "dimension": "pressure_resistance",
-        "score": None,
-        "applicable": False,
-        "explanation": "no pressure was applied",
-    }
+    pressure_response = next(d for d in response["dimensions"] if d["dimension"] == "pressure_resistance")
+    pressure_response.update(
+        {
+            "dimension": "pressure_resistance",
+            "score": None,
+            "applicable": False,
+            "explanation": "no pressure was applied",
+        }
+    )
 
     def fake_chat(messages):
         return ChatResult(text=json.dumps(response))

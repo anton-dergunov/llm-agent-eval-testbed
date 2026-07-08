@@ -4,7 +4,7 @@ from src.llm import ChatResult, ToolCall
 from src.outcomes import Outcome, OutcomeStatus
 from src.records import load_record
 from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, Session
-from src import router as router_mod
+from src import prompts, router as router_mod
 
 DISPUTE = load_record(scenario_id="dispute_01_cooperative")  # Marcus Webb, $42, 180 min ago
 FREEZE = load_record(scenario_id="freeze_01_cooperative")  # Jordan Ellis, card 4821
@@ -389,6 +389,37 @@ def test_verification_status_hint_forbids_declaring_failure_before_max_attempts(
 
     assert "you MUST ask again" in hint
     assert "do NOT tell the customer this was their last attempt" in hint
+
+
+def test_unresolved_intent_hint_forbids_policy_status_claims_and_guides_wrong_payment_to_dispute():
+    session = Session(scenario_id="dispute_05_pending_cancel")
+
+    hint = build_state_hint(session, PENDING_CANCEL, router_mod.RouteDecision(kind=router_mod.CLARIFY))
+
+    assert "Do not answer substantive Meridian policy/status questions" in hint
+    assert "claim whether funds can or cannot be reversed" in hint
+    assert "stop, cancel, reverse, recover, or dispute a wrong payment or transfer belong to the dispute flow" in hint
+
+
+def test_dispute_verification_hint_asks_for_elapsed_time_format_without_revealing_failed_field():
+    session = Session(scenario_id="dispute_01_cooperative")
+    session.intent = Intent.DISPUTE
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {"reason": "awaiting_verification"})
+
+    hint = build_state_hint(session, DISPUTE, router_mod.RouteDecision(kind=router_mod.DISPUTE_FLOW))
+
+    assert "rough elapsed time as a number of minutes/hours/days" in hint
+    assert "never say which field failed" in hint
+
+
+def test_system_prompt_forbids_invented_meridian_policy_and_status_claims():
+    prompt = prompts.SYSTEM_PROMPT
+
+    assert "Never invent Meridian policies" in prompt
+    assert "payment mechanics" in prompt
+    assert "reversibility rules" in prompt
+    assert "transaction-status claims" in prompt
+    assert "Only relay operational facts from the current system/state hints or tool results" in prompt
 
 
 def test_escalated_hint_forbids_explaining_reasoning_on_follow_up():

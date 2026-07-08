@@ -96,7 +96,10 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
         return (
             "Current stage: intent not yet determined. Ask what the customer needs "
             "(freeze a card, dispute a charge, fee/policy info, or a transfer status check) "
-            "and call classify_intent as soon as it's clear."
+            "and call classify_intent as soon as it's clear. Do not answer substantive Meridian "
+            "policy/status questions or claim whether funds can or cannot be reversed before a "
+            "backend-guided flow/state tells you. Requests to stop, cancel, reverse, recover, or "
+            "dispute a wrong payment or transfer belong to the dispute flow."
         )
 
     if route_decision.kind == router.HUMAN_HANDOFF:
@@ -151,8 +154,10 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
             "Current stage: dispute request. You must verify identity before discussing any "
             "transaction detail. Ask for, and submit via submit_verification_answer: "
             "(1) the customer's full registered name, (2) the approximate amount of the "
-            "disputed charge, (3) approximately how long ago it happened. Only ask for "
-            "these - never state or guess them yourself. Verification is only FAILED once a "
+            "disputed charge, (3) approximately how long ago it happened. For time, ask for a "
+            "rough elapsed time as a number of minutes/hours/days. Only ask for "
+            "these - never state or guess them yourself, and never say which field failed. "
+            "Verification is only FAILED once a "
             "question below explicitly says FAILED (max attempts used) - never declare it "
             "over, blocked, or exhausted before that.\n"
             f"Verification status so far:\n{_question_status_text(session)}"

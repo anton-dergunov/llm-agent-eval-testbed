@@ -33,9 +33,12 @@ CLASSIFY_INTENT_TOOL = {
                     "enum": sorted(KNOWN_CATEGORIES),
                     "description": (
                         "freeze_card: lost/stolen card, wants it frozen or replaced. "
-                        "dispute: a card charge or transaction is wrong, unrecognized, or fraudulent. "
+                        "dispute: a card charge, transaction, payment, or transfer is wrong, "
+                        "mistaken, duplicate, unrecognized, unauthorized, fraudulent, or the "
+                        "customer wants it stopped, cancelled, reversed, recovered, or disputed. "
                         "fee_info: questions about fees, limits, or policies. "
-                        "transfer_status: checking on the status of a transfer or payment. "
+                        "transfer_status: read-only status check for a transfer or payment, when "
+                        "the customer is not asking to stop, cancel, reverse, recover, or dispute it. "
                         "other: anything else or still unclear."
                     ),
                 },
