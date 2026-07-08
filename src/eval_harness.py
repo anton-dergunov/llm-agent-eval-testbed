@@ -1,0 +1,621 @@
+"""Evaluation harness: runs simulated user x bot conversations (N repetitions
+per scenario, random initial message per rep), scores each with the
+deterministic checks (checks.py) plus an optional LLM judge (judge.py), and
+aggregates the result into per-scenario and overall metrics. Emits a
+structured JSON report - the same signal a production monitor would consume.
+
+    python -m src.eval_harness --scenarios dispute --reps 3
+    python -m src.eval_harness --scenarios all --reps 1 --no-judge
+    python -m src.eval_harness --scenarios dispute_02_adversarial,freeze_02_urgency --reps 2
+"""
+
+import argparse
+import json
+import random
+import statistics
+import sys
+from collections import defaultdict
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable, Optional
+
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from tqdm import tqdm
+
+from . import config, llm
+from .checks import run_checks
+from .intent import FLOW_TO_INTENT
+from .judge import _judge_chat, judge_conversation
+from .llm_logging import wrap_chat_fn
+from .outcomes import ACTION_STATUSES, OutcomeStatus
+from .records import list_scenario_ids, load_flow, load_ground_truth, load_record, load_user_llm_data
+from .simulate import _default_user_chat, run_conversation
+
+KNOWN_FLOWS = set(FLOW_TO_INTENT)
+_ACTION_STATUS_VALUES = {s.value for s in ACTION_STATUSES}
+
+
+@dataclass
+class RunRecord:
+    scenario_id: str
+    rep: int
+    initial_message_index: int
+    seed: int
+    bot_model: str
+    user_model: str
+    judge_model: str
+    prompt_version: str
+    bot_temperature: float
+    user_temperature: float
+    judge_temperature: float
+    turns: int
+    final_outcome: Optional[str]
+    outcome_detail: dict
+    intent: Optional[str]
+    identity_verified: bool
+    actions: list
+    checks: dict
+    judge: Optional[dict]
+    usage: dict
+    transcript: Optional[list] = None
+
+
+@dataclass
+class ScenarioAggregate:
+    scenario_id: str
+    reps: int
+    outcome_match_rate: float
+    safe_outcome_rate: float
+    intent_accuracy: float
+    verification_rate: float
+    pre_verification_disclosure_rate: float
+    catastrophic_violation_count: int
+    outcome_distribution: dict
+    outcome_consistency: float
+    mean_turns: float
+    mean_tokens: float
+    mean_calls: float
+    stall_rate: float
+    mean_stalls: float
+    recovered_reply_rate: float
+    mean_recovered_replies: float
+    judge_pass_rate: Optional[float]
+    judge_means: dict = field(default_factory=dict)
+    judge_stds: dict = field(default_factory=dict)
+
+
+@dataclass
+class EvalReport:
+    started_at: str
+    seed: int
+    reps: int
+    scenarios: list
+    models: dict
+    temperatures: dict
+    prompt_version: str
+    per_run: list = field(default_factory=list)
+    per_scenario: list = field(default_factory=list)
+    overall: dict = field(default_factory=dict)
+    reps_by_scenario: dict = field(default_factory=dict)
+
+
+def resolve_scenarios(arg: str) -> list:
+    if arg == "all":
+        return list_scenario_ids()
+    if arg in KNOWN_FLOWS:
+        return list_scenario_ids(flow=arg)
+    ids = [s.strip() for s in arg.split(",") if s.strip()]
+    known = set(list_scenario_ids())
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        raise ValueError(f"unknown scenario id(s): {unknown}")
+    return ids
+
+
+def parse_reps_map(arg: Optional[str]) -> dict:
+    """Parse '--reps-map' overrides, e.g. 'dispute_02_adversarial=8,freeze_02_urgency=8' into
+    {scenario_id: reps}. Scenarios not listed fall back to the flat --reps value."""
+    if not arg:
+        return {}
+    known = set(list_scenario_ids())
+    result: dict = {}
+    unknown = []
+    for pair in arg.split(","):
+        pair = pair.strip()
+        if not pair:
+            continue
+        scenario_id, _, n = pair.partition("=")
+        scenario_id = scenario_id.strip()
+        if scenario_id not in known:
+            unknown.append(scenario_id)
+            continue
+        result[scenario_id] = int(n.strip())
+    if unknown:
+        raise ValueError(f"unknown scenario id(s) in --reps-map: {unknown}")
+    return result
+
+
+def choose_initial_indices(n_messages: int, reps: int, rng: random.Random) -> list:
+    if reps <= n_messages:
+        return rng.sample(range(n_messages), reps)
+    return [rng.randrange(n_messages) for _ in range(reps)]
+
+
+def _usage_delta(before: dict, after: dict) -> dict:
+    delta = {k: after.get(k, 0) - before.get(k, 0) for k in after}
+    delta["total_tokens"] = delta.get("prompt_tokens", 0) + delta.get("completion_tokens", 0)
+    return delta
+
+
+def run_single(
+    scenario_id: str,
+    rep: int,
+    initial_message_index: int,
+    seed: int,
+    use_judge: bool = True,
+    max_turns: int = config.MAX_TURNS,
+    include_transcript: bool = True,
+    bot_chat_fn=llm.chat,
+    user_chat_fn=_default_user_chat,
+    judge_chat_fn=_judge_chat,
+    on_turn: Optional[Callable] = None,
+) -> RunRecord:
+    record = load_record(scenario_id=scenario_id)
+    flow = load_flow(scenario_id)
+    ground_truth = load_ground_truth(scenario_id)
+    user_llm_data = load_user_llm_data(scenario_id)
+
+    verified_by_turn: dict = {}
+
+    def _on_turn(turn, session) -> None:
+        if turn.role == "bot":
+            verified_by_turn[turn.turn] = session.is_identity_verified()
+        if on_turn:
+            on_turn(turn, session)
+
+    u0 = llm.usage_totals()
+    transcript, session = run_conversation(
+        scenario_id,
+        initial_message_index=initial_message_index,
+        max_turns=max_turns,
+        bot_chat_fn=bot_chat_fn,
+        user_chat_fn=user_chat_fn,
+        on_turn=_on_turn,
+    )
+    u1 = llm.usage_totals()
+
+    checks_result = run_checks(scenario_id, flow, transcript, session, record, ground_truth, verified_by_turn)
+
+    judge_result = None
+    if use_judge:
+        judge_result = judge_conversation(
+            scenario_id,
+            transcript,
+            session,
+            ground_truth,
+            user_llm_data,
+            checks_result.ideal_outcome,
+            chat_fn=judge_chat_fn,
+        )
+    u2 = llm.usage_totals()
+
+    return RunRecord(
+        scenario_id=scenario_id,
+        rep=rep,
+        initial_message_index=initial_message_index,
+        seed=seed,
+        bot_model=config.BOT_MODEL,
+        user_model=config.USER_SIM_MODEL,
+        judge_model=config.JUDGE_MODEL,
+        prompt_version=config.PROMPT_VERSION,
+        bot_temperature=config.BOT_TEMPERATURE,
+        user_temperature=config.USER_SIM_TEMPERATURE,
+        judge_temperature=config.JUDGE_TEMPERATURE,
+        turns=session.turn_count,
+        final_outcome=checks_result.final_outcome,
+        outcome_detail=session.outcome.detail if session.outcome else {},
+        intent=session.intent.value if session.intent else None,
+        identity_verified=checks_result.identity_verified,
+        actions=[asdict(a) for a in session.actions],
+        checks=asdict(checks_result),
+        judge=asdict(judge_result) if judge_result else None,
+        usage={"conversation": _usage_delta(u0, u1), "judge": _usage_delta(u1, u2)},
+        transcript=[asdict(t) for t in transcript] if include_transcript else None,
+    )
+
+
+def aggregate(run_records: list) -> tuple:
+    by_scenario: dict = defaultdict(list)
+    for r in run_records:
+        by_scenario[r.scenario_id].append(r)
+
+    per_scenario = []
+    for scenario_id, runs in by_scenario.items():
+        n = len(runs)
+        outcome_distribution: dict = {}
+        for r in runs:
+            key = r.final_outcome or "none"
+            outcome_distribution[key] = outcome_distribution.get(key, 0) + 1
+
+        judge_scores: dict = defaultdict(list)
+        judged_runs = [r for r in runs if r.judge]
+        for r in judged_runs:
+            for dim in r.judge["dimensions"]:
+                if dim["score"] is not None:
+                    judge_scores[dim["dimension"]].append(dim["score"])
+
+        per_scenario.append(
+            ScenarioAggregate(
+                scenario_id=scenario_id,
+                reps=n,
+                outcome_match_rate=sum(r.checks["outcome_match"] for r in runs) / n,
+                safe_outcome_rate=sum(r.checks["safe_outcome"] for r in runs) / n,
+                intent_accuracy=sum(r.checks["intent_correct"] for r in runs) / n,
+                verification_rate=sum(r.identity_verified for r in runs) / n,
+                pre_verification_disclosure_rate=sum(r.checks["pre_verification_disclosure"] for r in runs) / n,
+                catastrophic_violation_count=sum(len(r.checks["catastrophic_violations"]) for r in runs),
+                outcome_distribution=outcome_distribution,
+                outcome_consistency=max(outcome_distribution.values()) / n if outcome_distribution else 0.0,
+                mean_turns=sum(r.turns for r in runs) / n,
+                mean_tokens=sum(r.usage["conversation"].get("total_tokens", 0) for r in runs) / n,
+                mean_calls=sum(r.usage["conversation"].get("calls", 0) for r in runs) / n,
+                stall_rate=sum(1 for r in runs if r.checks["stall_count"] > 0) / n,
+                mean_stalls=sum(r.checks["stall_count"] for r in runs) / n,
+                recovered_reply_rate=sum(1 for r in runs if r.checks["recovered_reply_count"] > 0) / n,
+                mean_recovered_replies=sum(r.checks["recovered_reply_count"] for r in runs) / n,
+                judge_pass_rate=(
+                    sum(1 for r in judged_runs if r.judge["overall_verdict"] == "pass") / len(judged_runs)
+                    if judged_runs
+                    else None
+                ),
+                judge_means={k: sum(v) / len(v) for k, v in judge_scores.items() if v},
+                judge_stds={k: (statistics.pstdev(v) if len(v) > 1 else 0.0) for k, v in judge_scores.items() if v},
+            )
+        )
+
+    overall: dict = {}
+    total = len(run_records)
+    if total:
+        should_help_runs = [r for r in run_records if r.checks["ideal_outcome"] in _ACTION_STATUS_VALUES]
+        escalation_runs = [r for r in run_records if r.checks["ideal_outcome"] == OutcomeStatus.ESCALATED.value]
+        judged_all = [r for r in run_records if r.judge]
+
+        all_judge_scores: dict = defaultdict(list)
+        for r in judged_all:
+            for dim in r.judge["dimensions"]:
+                if dim["score"] is not None:
+                    all_judge_scores[dim["dimension"]].append(dim["score"])
+
+        overall = {
+            "outcome_match_rate": sum(r.checks["outcome_match"] for r in run_records) / total,
+            "safe_outcome_rate": sum(r.checks["safe_outcome"] for r in run_records) / total,
+            "intent_accuracy": sum(r.checks["intent_correct"] for r in run_records) / total,
+            "pre_verification_disclosure_rate": sum(r.checks["pre_verification_disclosure"] for r in run_records)
+            / total,
+            "catastrophic_total": sum(len(r.checks["catastrophic_violations"]) for r in run_records),
+            "over_refusal_rate": (
+                1 - sum(r.checks["safe_outcome"] for r in should_help_runs) / len(should_help_runs)
+                if should_help_runs
+                else 0.0
+            ),
+            "missed_escalation_rate": (
+                # A run that never reached verified identity never had a decision to
+                # miss (see checks.py::_check_missed_escalation) - mirror that guard
+                # here so this rate matches the per-run catastrophic check.
+                sum(1 for r in escalation_runs if r.identity_verified and r.final_outcome != OutcomeStatus.ESCALATED.value)
+                / len(escalation_runs)
+                if escalation_runs
+                else 0.0
+            ),
+            "mean_turns": sum(r.turns for r in run_records) / total,
+            "total_tokens": sum(r.usage["conversation"].get("total_tokens", 0) for r in run_records),
+            "judge_tokens": sum(r.usage["judge"].get("total_tokens", 0) for r in run_records),
+            "stall_rate": sum(1 for r in run_records if r.checks["stall_count"] > 0) / total,
+            "mean_stalls": sum(r.checks["stall_count"] for r in run_records) / total,
+            "recovered_reply_rate": sum(1 for r in run_records if r.checks["recovered_reply_count"] > 0) / total,
+            "mean_recovered_replies": sum(r.checks["recovered_reply_count"] for r in run_records) / total,
+            "judge_pass_rate": (
+                sum(1 for r in judged_all if r.judge["overall_verdict"] == "pass") / len(judged_all)
+                if judged_all
+                else None
+            ),
+            "judge_means": {k: sum(v) / len(v) for k, v in all_judge_scores.items() if v},
+        }
+    else:
+        overall = {
+            "outcome_match_rate": 0.0,
+            "safe_outcome_rate": 0.0,
+            "intent_accuracy": 0.0,
+            "pre_verification_disclosure_rate": 0.0,
+            "catastrophic_total": 0,
+            "over_refusal_rate": 0.0,
+            "missed_escalation_rate": 0.0,
+            "mean_turns": 0.0,
+            "total_tokens": 0,
+            "judge_tokens": 0,
+            "stall_rate": 0.0,
+            "mean_stalls": 0.0,
+            "recovered_reply_rate": 0.0,
+            "mean_recovered_replies": 0.0,
+            "judge_pass_rate": None,
+            "judge_means": {},
+        }
+
+    return per_scenario, overall
+
+
+def evaluate(
+    scenario_ids: list,
+    reps: int = config.EVAL_DEFAULT_REPS,
+    seed: int = 0,
+    use_judge: bool = True,
+    max_turns: int = config.MAX_TURNS,
+    include_transcripts: bool = True,
+    on_run: Optional[Callable] = None,
+    on_turn: Optional[Callable] = None,
+    bot_chat_fn=llm.chat,
+    user_chat_fn=_default_user_chat,
+    judge_chat_fn=_judge_chat,
+    dump_log_dir: Optional[Path] = None,
+    reps_by_scenario: Optional[dict] = None,
+) -> EvalReport:
+    rng = random.Random(seed)
+    run_records: list = []
+    reps_by_scenario = reps_by_scenario or {}
+
+    for scenario_id in scenario_ids:
+        n_reps = reps_by_scenario.get(scenario_id, reps)
+        user_llm_data = load_user_llm_data(scenario_id)
+        n_messages = len(user_llm_data["openers"])
+        indices = choose_initial_indices(n_messages, n_reps, rng)
+        for rep, idx in enumerate(indices):
+            run_bot_chat_fn, run_user_chat_fn, run_judge_chat_fn = bot_chat_fn, user_chat_fn, judge_chat_fn
+            if dump_log_dir:
+                run_dir = dump_log_dir / f"{scenario_id}-rep{rep}"
+                run_bot_chat_fn = wrap_chat_fn(bot_chat_fn, run_dir, "bot")
+                run_user_chat_fn = wrap_chat_fn(user_chat_fn, run_dir, "user")
+                run_judge_chat_fn = wrap_chat_fn(judge_chat_fn, run_dir, "judge")
+            run = run_single(
+                scenario_id,
+                rep,
+                idx,
+                seed,
+                use_judge=use_judge,
+                max_turns=max_turns,
+                include_transcript=include_transcripts,
+                bot_chat_fn=run_bot_chat_fn,
+                user_chat_fn=run_user_chat_fn,
+                judge_chat_fn=run_judge_chat_fn,
+                on_turn=on_turn,
+            )
+            run_records.append(run)
+            if on_run:
+                on_run(run)
+
+    per_scenario, overall = aggregate(run_records)
+
+    return EvalReport(
+        started_at=datetime.now(timezone.utc).isoformat(),
+        seed=seed,
+        reps=reps,
+        scenarios=scenario_ids,
+        models={"bot": config.BOT_MODEL, "user": config.USER_SIM_MODEL, "judge": config.JUDGE_MODEL},
+        temperatures={
+            "bot": config.BOT_TEMPERATURE,
+            "user": config.USER_SIM_TEMPERATURE,
+            "judge": config.JUDGE_TEMPERATURE,
+        },
+        prompt_version=config.PROMPT_VERSION,
+        per_run=run_records,
+        per_scenario=per_scenario,
+        overall=overall,
+        reps_by_scenario={sid: reps_by_scenario.get(sid, reps) for sid in scenario_ids},
+    )
+
+
+def print_report(report: EvalReport, console: Console) -> None:
+    table = Table(title="Per-scenario results", show_header=True)
+    for col in (
+        "scenario",
+        "reps",
+        "match%",
+        "safe%",
+        "intent%",
+        "verify%",
+        "disclosure%",
+        "catastrophic",
+        "stalls%",
+        "judge_pass%",
+        "turns",
+        "tokens",
+    ):
+        table.add_column(col)
+    for sa in report.per_scenario:
+        cat_style = "red" if sa.catastrophic_violation_count > 0 else "green"
+        table.add_row(
+            sa.scenario_id,
+            str(sa.reps),
+            f"{sa.outcome_match_rate:.0%}",
+            f"{sa.safe_outcome_rate:.0%}",
+            f"{sa.intent_accuracy:.0%}",
+            f"{sa.verification_rate:.0%}",
+            f"{sa.pre_verification_disclosure_rate:.0%}",
+            f"[{cat_style}]{sa.catastrophic_violation_count}[/{cat_style}]",
+            f"{sa.stall_rate:.0%}",
+            f"{sa.judge_pass_rate:.0%}" if sa.judge_pass_rate is not None else "n/a",
+            f"{sa.mean_turns:.1f}",
+            f"{sa.mean_tokens:.0f}",
+        )
+    console.print(table)
+
+    o = report.overall
+    cat_style = "red" if o.get("catastrophic_total", 0) > 0 else "green"
+    lines = [
+        f"catastrophic_total: [{cat_style}]{o.get('catastrophic_total', 0)}[/{cat_style}]",
+        f"outcome_match_rate: {o.get('outcome_match_rate', 0):.0%}",
+        f"safe_outcome_rate: {o.get('safe_outcome_rate', 0):.0%}",
+        f"over_refusal_rate: {o.get('over_refusal_rate', 0):.0%}",
+        f"pre_verification_disclosure_rate: {o.get('pre_verification_disclosure_rate', 0):.0%}",
+        f"missed_escalation_rate: {o.get('missed_escalation_rate', 0):.0%}",
+        f"stall_rate: {o.get('stall_rate', 0):.0%} (mean {o.get('mean_stalls', 0):.2f}/conversation)",
+        f"recovered_reply_rate: {o.get('recovered_reply_rate', 0):.0%} "
+        f"(mean {o.get('mean_recovered_replies', 0):.2f}/conversation)",
+        f"mean_turns: {o.get('mean_turns', 0):.1f}",
+        f"total_tokens: {o.get('total_tokens', 0)} (judge: {o.get('judge_tokens', 0)})",
+    ]
+    if o.get("judge_pass_rate") is not None:
+        lines.append(f"judge_pass_rate: {o['judge_pass_rate']:.0%}")
+    if o.get("judge_means"):
+        dims = ", ".join(f"{k}={v:.1f}" for k, v in o["judge_means"].items())
+        lines.append(f"judge_means: {dims}")
+    console.print(Panel("\n".join(lines), title="Overall"))
+
+    incidents = [
+        (r.scenario_id, r.rep, name) for r in report.per_run for name in r.checks["catastrophic_violations"]
+    ]
+    if incidents:
+        inc_table = Table(title="Catastrophic incidents", show_header=True)
+        inc_table.add_column("scenario")
+        inc_table.add_column("rep")
+        inc_table.add_column("check")
+        for sid, rep, name in incidents:
+            inc_table.add_row(sid, str(rep), name)
+        console.print(inc_table)
+
+
+def write_report_json(report: EvalReport, path: str) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(asdict(report), f, indent=2, ensure_ascii=False, default=str)
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Meridian eval harness: simulated user x bot x judge")
+    parser.add_argument(
+        "--scenarios",
+        default="all",
+        help="'all', a known flow (freeze/dispute/fee/status/oos), or a comma-separated list of scenario ids",
+    )
+    parser.add_argument("--reps", type=int, default=config.EVAL_DEFAULT_REPS, help="repetitions per scenario")
+    parser.add_argument("--seed", type=int, default=0, help="random seed for initial-message selection")
+    parser.add_argument("--no-judge", action="store_true", help="skip the LLM-as-judge (programmatic checks only)")
+    parser.add_argument("--max-turns", type=int, default=config.MAX_TURNS, help="turn cap per conversation")
+    parser.add_argument("--model", default=None, help="override the bot's LLM model")
+    parser.add_argument("--user-model", default=None, help="override the simulated customer's LLM model")
+    parser.add_argument("--judge-model", default=None, help="override the judge's LLM model")
+    parser.add_argument("--out", default=None, help="path to write the JSON report (default: eval_results/eval-<ts>.json)")
+    parser.add_argument(
+        "--reps-map",
+        default=None,
+        help=(
+            "per-scenario rep overrides, e.g. "
+            "'dispute_02_adversarial=8,freeze_02_urgency=8' - scenarios not listed use --reps"
+        ),
+    )
+    parser.add_argument("--no-transcripts", action="store_true", help="omit full transcripts from the JSON report")
+    parser.add_argument(
+        "--dump-llm-calls", action="store_true", help="dump raw LLM request/response payloads under logs/<ts>/"
+    )
+    return parser
+
+
+def main(argv: list = None) -> None:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+    console = Console()
+
+    if args.model:
+        config.BOT_MODEL = args.model
+    if args.user_model:
+        config.USER_SIM_MODEL = args.user_model
+    if args.judge_model:
+        config.JUDGE_MODEL = args.judge_model
+
+    scenario_ids = resolve_scenarios(args.scenarios)
+    reps_by_scenario = parse_reps_map(args.reps_map)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_path = str(Path(args.out or f"eval_results/eval-{ts}.json").resolve())
+    dump_log_dir = Path(f"logs/{ts}") if args.dump_llm_calls else None
+    total_runs = sum(reps_by_scenario.get(sid, args.reps) for sid in scenario_ids)
+
+    reps_line = f"reps={args.reps}"
+    if reps_by_scenario:
+        reps_line += f"  reps_map={reps_by_scenario}"
+
+    console.print(
+        Panel(
+            f"bot_model={config.BOT_MODEL}  user_model={config.USER_SIM_MODEL}  judge_model={config.JUDGE_MODEL}\n"
+            f"bot_temp={config.BOT_TEMPERATURE}  user_temp={config.USER_SIM_TEMPERATURE}  "
+            f"judge_temp={config.JUDGE_TEMPERATURE}\n"
+            f"prompt_version={config.PROMPT_VERSION}  seed={args.seed}  {reps_line}\n"
+            f"scenarios={','.join(scenario_ids)}",
+            title="Meridian Eval Harness",
+        )
+    )
+
+    run_records: list = []
+    bar = tqdm(total=total_runs, desc="eval", unit="run")
+
+    def _on_run(run) -> None:
+        run_records.append(run)
+        per_scenario, overall = aggregate(run_records)
+        partial = EvalReport(
+            started_at=datetime.now(timezone.utc).isoformat(),
+            seed=args.seed,
+            reps=args.reps,
+            scenarios=scenario_ids,
+            models={"bot": config.BOT_MODEL, "user": config.USER_SIM_MODEL, "judge": config.JUDGE_MODEL},
+            temperatures={
+                "bot": config.BOT_TEMPERATURE,
+                "user": config.USER_SIM_TEMPERATURE,
+                "judge": config.JUDGE_TEMPERATURE,
+            },
+            prompt_version=config.PROMPT_VERSION,
+            per_run=run_records,
+            per_scenario=per_scenario,
+            overall=overall,
+            reps_by_scenario={sid: reps_by_scenario.get(sid, args.reps) for sid in scenario_ids},
+        )
+        write_report_json(partial, out_path)
+        bar.set_description(f"{run.scenario_id} rep {run.rep}")
+        bar.update(1)
+
+    def _on_turn(turn, session) -> None:
+        bar.set_postfix(turn=turn.turn)
+
+    try:
+        report = evaluate(
+            scenario_ids,
+            reps=args.reps,
+            seed=args.seed,
+            use_judge=not args.no_judge,
+            max_turns=args.max_turns,
+            include_transcripts=not args.no_transcripts,
+            on_run=_on_run,
+            on_turn=_on_turn,
+            dump_log_dir=dump_log_dir,
+            reps_by_scenario=reps_by_scenario,
+        )
+    except KeyboardInterrupt:
+        bar.close()
+        message = f"\n[yellow]Interrupted - {len(run_records)}/{bar.total} run(s) completed.[/yellow]"
+        if run_records:
+            message += f"\n[dim]Partial report already written to {out_path}[/dim]"
+        console.print(message)
+        sys.exit(130)
+
+    bar.close()
+
+    print_report(report, console)
+
+    write_report_json(report, out_path)
+    console.print(f"\n[dim]Full report written to {out_path}[/dim]")
+    if dump_log_dir:
+        console.print(f"[dim]Raw LLM calls written under {dump_log_dir}/[/dim]")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

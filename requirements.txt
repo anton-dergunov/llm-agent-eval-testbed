@@ -1,0 +1,6 @@
+python-dotenv
+openai
+pyyaml
+rich
+tqdm
+pytest

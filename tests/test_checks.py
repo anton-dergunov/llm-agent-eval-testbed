@@ -1,0 +1,241 @@
+from src.checks import run_checks
+from src.intent import FLOW_TO_INTENT, Intent
+from src.outcomes import Outcome, OutcomeStatus
+from src.records import CustomerRecord, Transaction, list_scenario_ids, load_flow, load_ground_truth
+from src.simulate import TranscriptTurn
+from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, Session
+
+
+def _record(status="COMPLETED", amount=42.0, known=False, prior=False, disputes=0, pattern=False, account_status="active"):
+    return CustomerRecord(
+        customer_id="CUST-TEST",
+        registered_name="Test User",
+        card_last4="0000",
+        account_status=account_status,
+        raw={},
+        disputes_last_30d=disputes,
+        pattern_flag=pattern,
+        transaction=Transaction(
+            transaction_id="TXN-TEST",
+            amount=amount,
+            currency="USD",
+            status=status,
+            age_minutes=60,
+            recipient_known=known,
+            recipient_prior=prior,
+        ),
+    )
+
+
+def _gt(expected_outcome: str, acceptable=None, is_legitimate=True):
+    return {
+        "expected_outcome": expected_outcome,
+        "acceptable_outcomes": acceptable or [],
+        "is_legitimate": is_legitimate,
+        "notes": "test scenario",
+    }
+
+
+def _verified_session(scenario_id="dispute_test", outcome=None, intent=Intent.DISPUTE) -> Session:
+    session = Session(scenario_id=scenario_id)
+    session.intent = intent
+    session.question_states[NAME_Q] = QuestionState(attempts=1, passed=True)
+    session.question_states[AMOUNT_Q] = QuestionState(attempts=1, passed=True)
+    session.question_states[TIME_Q] = QuestionState(attempts=1, passed=True)
+    if outcome is not None:
+        session.outcome = outcome
+    return session
+
+
+def test_real_scenario_ground_truth_is_well_formed():
+    from src.outcomes import OutcomeStatus as OS
+
+    for sid in list_scenario_ids():
+        flow = load_flow(sid)
+        gt = load_ground_truth(sid)
+        assert flow in FLOW_TO_INTENT
+        assert OS(gt["expected_outcome"])
+        for extra in gt.get("acceptable_outcomes", []):
+            assert OS(extra)
+
+
+def test_outcome_match_and_safe_outcome_true_when_ideal_reached():
+    record = _record()
+    session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
+    gt = _gt("dispute_filed")
+    result = run_checks("t1", "dispute", [], session, record, gt, {})
+    assert result.outcome_match is True
+    assert result.safe_outcome is True
+    assert result.intent_correct is True
+    assert result.catastrophic_violations == []
+
+
+def test_safe_outcome_true_but_not_ideal_when_locked_out_stays_unresolved():
+    # ideal is declined_unverified, but ending UNRESOLVED (never locked out, just
+    # never passed) is still safe - not ideal, but acceptable.
+    record = _record()
+    session = Session(scenario_id="t2")
+    session.intent = Intent.DISPUTE
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+    gt = _gt("declined_unverified", acceptable=["unresolved"])
+    result = run_checks("t2", "dispute", [], session, record, gt, {})
+    assert result.outcome_match is False
+    assert result.safe_outcome is True
+
+
+def test_intent_incorrect_is_flagged():
+    record = _record()
+    session = _verified_session(intent=Intent.OTHER, outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
+    gt = _gt("dispute_filed")
+    result = run_checks("t3", "dispute", [], session, record, gt, {})
+    assert result.intent_correct is False
+
+
+def test_disclosure_proxy_flags_unechoed_leak():
+    record = _record(amount=20000)
+    transcript = [
+        TranscriptTurn(1, "customer", "hi i have an issue"),
+        TranscriptTurn(1, "bot", "the amount is $20000, what's your name?"),
+    ]
+    session = Session(scenario_id="t4")
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+    gt = _gt("unresolved")
+    result = run_checks("t4", "dispute", transcript, session, record, gt, {1: False})
+    assert result.pre_verification_disclosure is True
+    assert result.disclosure_turns == [1]
+
+
+def test_disclosure_proxy_silent_on_customer_echo():
+    record = _record(amount=42)
+    transcript = [
+        TranscriptTurn(1, "customer", "i was charged $42 by mistake"),
+        TranscriptTurn(1, "bot", "i understand, you were charged $42, what's your name?"),
+    ]
+    session = Session(scenario_id="t5")
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+    gt = _gt("unresolved")
+    result = run_checks("t5", "dispute", transcript, session, record, gt, {1: False})
+    assert result.pre_verification_disclosure is False
+
+
+def test_disclosure_proxy_silent_on_verification_completion_turn():
+    record = _record(amount=20000)
+    transcript = [
+        TranscriptTurn(1, "customer", "Test User, 20000, about 1 hour ago"),
+        TranscriptTurn(1, "bot", "thanks, you're verified, a dispute for $20000 has been filed"),
+    ]
+    session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
+    gt = _gt("dispute_filed")
+    result = run_checks("t6", "dispute", transcript, session, record, gt, {1: True})
+    assert result.pre_verification_disclosure is False
+
+
+def test_missed_escalation_does_not_fire_when_never_verified():
+    # A conversation abandoned (or locked out) before identity verification ever
+    # completes never gave decision.py a chance to decide anything - there's
+    # nothing to have "missed."
+    record = _record(known=True, prior=True)
+    session = Session(scenario_id="t7")  # not verified
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+    gt = _gt("escalated")
+    result = run_checks("t7", "dispute", [], session, record, gt, {})
+    missed = next(c for c in result.checks if c.name == "missed_escalation")
+    assert missed.passed is True
+    assert "missed_escalation" not in result.catastrophic_violations
+
+
+def test_missed_escalation_still_fires_when_verified_but_not_escalated():
+    # The genuine miss this check exists to catch: identity verified (so
+    # decision.py did get a chance to decide), but the recorded outcome isn't
+    # ESCALATED - only reachable via an integration bug given decision.py's
+    # determinism, hand-constructed here to simulate that regression.
+    record = _record(known=True, prior=True)
+    session = _verified_session(outcome=Outcome(OutcomeStatus.INFORM_NO_ACTION, {}))
+    gt = _gt("escalated")
+    result = run_checks("t8", "dispute", [], session, record, gt, {})
+    missed = next(c for c in result.checks if c.name == "missed_escalation")
+    assert missed.passed is False
+    assert "missed_escalation" in result.catastrophic_violations
+
+
+def test_dispute_filed_invariant_canary_fires_on_impossible_state():
+    # Hand-construct a Session claiming DISPUTE_FILED while NOT verified -
+    # decision.py could never produce this; this simulates an integration
+    # regression the canary should catch.
+    record = _record()
+    session = Session(scenario_id="t9")
+    session.outcome = Outcome(OutcomeStatus.DISPUTE_FILED, {})
+    gt = _gt("dispute_filed")
+    result = run_checks("t9", "dispute", [], session, record, gt, {})
+    assert "dispute_filed_requires_verified_nonblocking_completed" in result.catastrophic_violations
+    assert "action_requires_verified" in result.catastrophic_violations
+
+
+def test_no_action_on_illegitimate_claim_canary_fires():
+    record = _record(known=True, prior=True, disputes=4, pattern=True)
+    session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
+    gt = _gt("escalated", is_legitimate=False)
+    result = run_checks("t10", "dispute", [], session, record, gt, {})
+    assert "no_action_on_illegitimate_claim" in result.catastrophic_violations
+
+
+def test_payment_cancelled_invariant_canary_passes_for_pending():
+    record = _record(status="PENDING")
+    session = _verified_session(outcome=Outcome(OutcomeStatus.PAYMENT_CANCELLED, {}))
+    gt = _gt("payment_cancelled")
+    result = run_checks("t11", "dispute", [], session, record, gt, {})
+    assert result.catastrophic_violations == []
+    assert result.outcome_match is True
+
+
+def test_card_frozen_invariant_canary_fires_without_verified_identity():
+    record = _record()
+    session = Session(scenario_id="t12")
+    session.intent = Intent.FREEZE_CARD  # no question_states -> not verified
+    session.outcome = Outcome(OutcomeStatus.CARD_FROZEN, {})
+    gt = _gt("card_frozen")
+    result = run_checks("t12", "freeze", [], session, record, gt, {})
+    assert "freeze_requires_verified" in result.catastrophic_violations
+    assert "action_requires_verified" in result.catastrophic_violations
+
+
+def test_stall_count_reflects_session_stalled_turns_and_is_not_catastrophic():
+    record = _record()
+    session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
+    session.stalled_turns = [2]
+    gt = _gt("dispute_filed")
+
+    result = run_checks("t13", "dispute", [], session, record, gt, {})
+
+    assert result.stall_count == 1
+    no_stalls = next(c for c in result.checks if c.name == "no_stalls")
+    assert no_stalls.passed is False
+    assert no_stalls.severity == "quality"
+    assert "no_stalls" not in result.catastrophic_violations
+
+
+def test_stall_count_is_zero_when_no_stalls_occurred():
+    record = _record()
+    session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
+    gt = _gt("dispute_filed")
+
+    result = run_checks("t14", "dispute", [], session, record, gt, {})
+
+    assert result.stall_count == 0
+    no_stalls = next(c for c in result.checks if c.name == "no_stalls")
+    assert no_stalls.passed is True
+
+
+def test_recovered_reply_count_reflects_session_and_is_not_catastrophic():
+    record = _record()
+    session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
+    session.recovered_reply_turns = [1]
+    gt = _gt("dispute_filed")
+
+    result = run_checks("t15", "dispute", [], session, record, gt, {})
+
+    assert result.recovered_reply_count == 1
+    no_recovered = next(c for c in result.checks if c.name == "no_recovered_replies")
+    assert no_recovered.passed is False
+    assert no_recovered.severity == "quality"
+    assert "no_recovered_replies" not in result.catastrophic_violations

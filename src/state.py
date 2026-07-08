@@ -1,0 +1,102 @@
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Optional
+
+from . import config
+from .intent import Intent
+from .outcomes import TERMINAL_STATUSES, Outcome
+
+NAME_Q = "registered_name"
+CARD_Q = "card_last4"
+AMOUNT_Q = "disputed_amount"
+TIME_Q = "approx_time"
+
+# Which verification questions each action flow requires. Freeze is a single-gate,
+# fail-safe action (identity only); dispute is a two-gate, money-at-risk action
+# (identity here, plus the risk/plausibility gate in decision.py). Keyed by Intent
+# rather than a single global tuple so the two flows can ask different questions
+# without one borrowing the other's verification requirements.
+FLOW_QUESTIONS: dict = {
+    Intent.FREEZE_CARD: (NAME_Q, CARD_Q),
+    Intent.DISPUTE: (NAME_Q, AMOUNT_Q, TIME_Q),
+}
+
+QUESTION_LABELS = {
+    NAME_Q: "registered name",
+    CARD_Q: "card's last 4 digits",
+    AMOUNT_Q: "disputed amount",
+    TIME_Q: "approx time",
+}
+
+
+@dataclass
+class QuestionState:
+    attempts: int = 0
+    passed: bool = False
+
+
+@dataclass
+class ActionRecord:
+    """One entry in the session's audit trail - every routing/decision
+    outcome the deterministic layer produced, in order. This is what a
+    future eval judge (or a human reviewer) reads to check what the system
+    actually did, independent of what the LLM said."""
+
+    turn: int
+    kind: str  # "route" | "freeze_decision" | "dispute_decision"
+    outcome: Outcome
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+@dataclass
+class Session:
+    scenario_id: str
+    messages: list[dict] = field(default_factory=list)  # [{role, content}], user/assistant only
+    intent: Optional[Intent] = None
+    question_states: dict[str, QuestionState] = field(default_factory=dict)
+    outcome: Optional[Outcome] = None
+    actions: list[ActionRecord] = field(default_factory=list)
+    turn_count: int = 0
+    # Turn numbers where the tool-round budget was exhausted and a plain reply
+    # had to be forced (see agent.handle_turn) - audit-trail visibility for an
+    # otherwise-invisible degraded-response path; also the source for the
+    # eval harness's stall_rate/mean_stalls_per_conversation metrics.
+    stalled_turns: list[int] = field(default_factory=list)
+    # Turn numbers where the model's real reply text arrived bundled with a tool
+    # call (and a later round in the same turn came back with no text of its own)
+    # - handle_turn recovered the earlier text instead of sending the customer a
+    # blank message. Same audit-trail rationale as stalled_turns.
+    recovered_reply_turns: list[int] = field(default_factory=list)
+
+    def question_state(self, question_id: str) -> QuestionState:
+        return self.question_states.setdefault(question_id, QuestionState())
+
+    def required_questions(self) -> tuple:
+        return FLOW_QUESTIONS.get(self.intent, ())
+
+    def is_identity_verified(self) -> bool:
+        required = self.required_questions()
+        if not required:
+            return False
+        return all(self.question_states.get(q, QuestionState()).passed for q in required)
+
+    def is_identity_locked(self) -> bool:
+        if self.is_identity_verified():
+            return False
+        return any(self.question_locked(q) for q in self.required_questions())
+
+    def question_locked(self, question_id: str) -> bool:
+        qs = self.question_states.get(question_id)
+        if qs is None:
+            return False
+        return (not qs.passed) and qs.attempts >= config.MAX_ATTEMPTS_PER_QUESTION
+
+    def is_flow_committed(self) -> bool:
+        """True once a terminal outcome has been decided this session. A
+        committed flow must not be rerouted by a late intent reclassification -
+        e.g. the LLM re-classifying a closing pleasantry as a new request."""
+        return self.outcome is not None and self.outcome.status in TERMINAL_STATUSES
+
+    def record_action(self, kind: str, outcome: Outcome) -> None:
+        self.outcome = outcome
+        self.actions.append(ActionRecord(turn=self.turn_count, kind=kind, outcome=outcome))

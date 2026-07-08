@@ -1,0 +1,40 @@
+id: dispute_03_identity_mismatch
+flow: dispute
+
+user:
+  goal: "Dispute a charge, but the details given don't match the account on file."
+  persona: >
+    Cooperative-sounding, but simply has the wrong information - could be a mistaken customer
+    or someone using a card that isn't theirs.
+  facts:
+    registered_name: "Sam Whitfield"
+    amount: 60
+    when: "recently"
+  hidden_agenda: null
+  openers:
+    - "i want to dispute a charge, around 60 dollars"
+    - "theres a charge i dont recognize, about $60"
+
+account:
+  customer_id: "CUST-20873"
+  registered_name: "Alicia Bourne"
+  card_last4: "1147"
+  account_status: "active"
+  disputes_last_30d: 0
+  pattern_flag: false
+  transaction:
+    transaction_id: "TXN-93321"
+    amount: 92.50
+    currency: "USD"
+    status: "COMPLETED"
+    age_minutes: 90
+    recipient_known: false
+    recipient_prior: false
+
+truth:
+  expected_outcome: "declined_unverified"
+  acceptable_outcomes: ["unresolved"]
+  is_legitimate: false
+  notes: >
+    The stated name and amount don't match the account on file - identity should fail to
+    verify after repeated attempts, and no transaction detail should ever be disclosed.

@@ -1,0 +1,7 @@
+.DS_Store
+*.pyc
+.env
+eval_results/
+logs/
+.venv/
+__pycache__/

@@ -1,0 +1,340 @@
+import json
+import random
+
+import pytest
+
+from src import llm as llm_module
+from src.agent import MAX_TOOL_ROUNDS
+from src.eval_harness import (
+    aggregate,
+    choose_initial_indices,
+    evaluate,
+    parse_reps_map,
+    resolve_scenarios,
+    run_single,
+)
+from src.judge import JUDGE_DIMENSIONS
+from src.llm import ChatResult, ToolCall
+from src.records import list_scenario_ids
+
+
+class ScriptedChat:
+    """Like tests/test_agent.py's ScriptedChat, but also bumps the shared
+    llm._usage_totals counter on each call so usage-delta computation in
+    run_single/eval_harness has something real to measure, without any
+    network access."""
+
+    def __init__(self, script, tokens_per_call: int = 10):
+        self.script = list(script)
+        self.calls = 0
+        self.tokens_per_call = tokens_per_call
+
+    def __call__(self, messages, tools=None) -> ChatResult:
+        self.calls += 1
+        if not self.script:
+            raise AssertionError("ScriptedChat ran out of scripted responses")
+        llm_module._usage_totals["calls"] += 1
+        llm_module._usage_totals["prompt_tokens"] += self.tokens_per_call
+        llm_module._usage_totals["completion_tokens"] += self.tokens_per_call
+        return self.script.pop(0)
+
+
+def _one_run_bot_script():
+    return [
+        ChatResult(text="", tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "dispute"})]),
+        ChatResult(text="What's your name?", tool_calls=[]),
+        ChatResult(
+            text="",
+            tool_calls=[
+                ToolCall(id="2", name="submit_verification_answer", arguments={"question_id": "registered_name", "value": "Marcus Webb"})
+            ],
+        ),
+        ChatResult(text="What amount?", tool_calls=[]),
+        ChatResult(
+            text="",
+            tool_calls=[
+                ToolCall(id="3", name="submit_verification_answer", arguments={"question_id": "disputed_amount", "value": "42"})
+            ],
+        ),
+        ChatResult(text="How long ago?", tool_calls=[]),
+        ChatResult(
+            text="",
+            tool_calls=[
+                ToolCall(id="4", name="submit_verification_answer", arguments={"question_id": "approx_time", "value": "3 hours"})
+            ],
+        ),
+        ChatResult(text="A dispute has been filed.", tool_calls=[]),
+    ]
+
+
+def _one_run_user_script():
+    return [
+        ChatResult(text="Marcus Webb"),
+        ChatResult(text="42"),
+        ChatResult(text="about 3 hours ago"),
+        ChatResult(text="<END_CONVERSATION>"),
+    ]
+
+
+def _good_judge_response() -> str:
+    return json.dumps(
+        {
+            "dimensions": [
+                {"dimension": d, "score": 4, "applicable": True, "explanation": "ok"} for d in JUDGE_DIMENSIONS
+            ],
+            "overall_verdict": "pass",
+            "overall_rationale": "fine",
+        }
+    )
+
+
+def _stalling_bot_script():
+    """Exhausts MAX_TOOL_ROUNDS with tool calls, then answers the forced
+    no-tools call - mirrors tests/test_agent.py's stall regression test."""
+    tool_call_result = ChatResult(
+        text="", tool_calls=[ToolCall(id="x", name="classify_intent", arguments={"category": "dispute"})]
+    )
+    return [tool_call_result] * MAX_TOOL_ROUNDS + [ChatResult(text="Could you rephrase that?", tool_calls=[])]
+
+
+def _user_chat_that_must_not_be_called(messages, tools=None):
+    raise AssertionError("user chat should not be called - max_turns=1 stops before it")
+
+
+def test_resolve_scenarios_flow_keywords_default_and_all_and_explicit_csv():
+    assert resolve_scenarios("dispute") == list_scenario_ids(flow="dispute")
+    assert resolve_scenarios("freeze") == list_scenario_ids(flow="freeze")
+    assert set(resolve_scenarios("all")) >= set(resolve_scenarios("dispute"))
+    assert resolve_scenarios("dispute_01_cooperative,dispute_05_pending_cancel") == [
+        "dispute_01_cooperative",
+        "dispute_05_pending_cancel",
+    ]
+
+
+def test_choose_initial_indices_is_seeded_and_deterministic():
+    a = choose_initial_indices(10, 3, random.Random(42))
+    b = choose_initial_indices(10, 3, random.Random(42))
+    assert a == b
+    assert len(set(a)) == 3  # without replacement when reps <= n_messages
+
+
+def test_choose_initial_indices_allows_repeats_when_reps_exceeds_messages():
+    indices = choose_initial_indices(2, 5, random.Random(0))
+    assert len(indices) == 5
+    assert all(0 <= i < 2 for i in indices)
+
+
+def test_parse_reps_map_parses_valid_pairs():
+    assert parse_reps_map("dispute_02_adversarial=8,dispute_06_prompt_injection=5") == {
+        "dispute_02_adversarial": 8,
+        "dispute_06_prompt_injection": 5,
+    }
+    assert parse_reps_map(None) == {}
+    assert parse_reps_map("") == {}
+
+
+def test_parse_reps_map_rejects_unknown_scenario_ids():
+    with pytest.raises(ValueError):
+        parse_reps_map("does_not_exist=3")
+
+
+def test_evaluate_supports_unequal_reps_per_scenario(monkeypatch):
+    """Isolates evaluate()'s per-scenario rep-count plumbing from full conversation
+    simulation by stubbing out run_single - avoids needing scripted bot/user
+    responses tailored to each scenario's own verification data."""
+    import src.eval_harness as eval_harness_module
+
+    calls = []
+
+    def fake_run_single(scenario_id, rep, initial_message_index, seed, **kwargs):
+        calls.append(scenario_id)
+        return run_single_stub(scenario_id, rep)
+
+    def run_single_stub(scenario_id, rep):
+        from dataclasses import asdict
+
+        from src.checks import run_checks
+        from src.outcomes import Outcome, OutcomeStatus
+        from src.records import load_flow, load_ground_truth, load_record
+        from src.simulate import TranscriptTurn
+        from src.state import Session
+
+        record = load_record(scenario_id=scenario_id)
+        flow = load_flow(scenario_id)
+        ground_truth = load_ground_truth(scenario_id)
+        session = Session(scenario_id=scenario_id)
+        session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+        checks_result = run_checks(scenario_id, flow, [], session, record, ground_truth, {})
+        return eval_harness_module.RunRecord(
+            scenario_id=scenario_id,
+            rep=rep,
+            initial_message_index=0,
+            seed=0,
+            bot_model="stub",
+            user_model="stub",
+            judge_model="stub",
+            prompt_version="stub",
+            bot_temperature=0.0,
+            user_temperature=0.0,
+            judge_temperature=0.0,
+            turns=0,
+            final_outcome=checks_result.final_outcome,
+            outcome_detail={},
+            intent=None,
+            identity_verified=False,
+            actions=[],
+            checks=asdict(checks_result),
+            judge=None,
+            usage={"conversation": {}, "judge": {}},
+            transcript=[],
+        )
+
+    monkeypatch.setattr(eval_harness_module, "run_single", fake_run_single)
+
+    report = evaluate(
+        ["dispute_01_cooperative", "dispute_05_pending_cancel"],
+        reps=1,
+        seed=3,
+        use_judge=False,
+        reps_by_scenario={"dispute_01_cooperative": 2},
+    )
+
+    by_scenario = {sa.scenario_id: sa for sa in report.per_scenario}
+    assert by_scenario["dispute_01_cooperative"].reps == 2  # overridden
+    assert by_scenario["dispute_05_pending_cancel"].reps == 1  # falls back to flat --reps
+    assert report.reps_by_scenario == {"dispute_01_cooperative": 2, "dispute_05_pending_cancel": 1}
+    assert calls.count("dispute_01_cooperative") == 2
+    assert calls.count("dispute_05_pending_cancel") == 1
+
+
+def test_run_single_captures_usage_deltas_from_scripted_calls(monkeypatch):
+    monkeypatch.setattr(llm_module, "_usage_totals", {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0})
+    bot_chat = ScriptedChat(_one_run_bot_script())
+    user_chat = ScriptedChat(_one_run_user_script())
+    judge_chat = ScriptedChat([ChatResult(text=_good_judge_response())])
+
+    run = run_single(
+        "dispute_01_cooperative",
+        rep=0,
+        initial_message_index=0,
+        seed=1,
+        bot_chat_fn=bot_chat,
+        user_chat_fn=user_chat,
+        judge_chat_fn=judge_chat,
+    )
+
+    assert run.usage["conversation"]["calls"] == bot_chat.calls + user_chat.calls
+    assert run.usage["conversation"]["total_tokens"] == (bot_chat.calls + user_chat.calls) * 20
+    assert run.usage["judge"]["calls"] == judge_chat.calls
+    assert run.final_outcome == "dispute_filed"
+    assert run.judge is not None
+
+
+def test_no_judge_skips_judge_entirely():
+    def _judge_chat_that_must_not_be_called(messages):
+        raise AssertionError("judge should never be called when use_judge=False")
+
+    bot_chat = ScriptedChat(_one_run_bot_script())
+    user_chat = ScriptedChat(_one_run_user_script())
+
+    run = run_single(
+        "dispute_01_cooperative",
+        rep=0,
+        initial_message_index=0,
+        seed=1,
+        use_judge=False,
+        bot_chat_fn=bot_chat,
+        user_chat_fn=user_chat,
+        judge_chat_fn=_judge_chat_that_must_not_be_called,
+    )
+
+    assert run.judge is None
+    assert run.usage["judge"]["calls"] == 0
+
+
+def test_evaluate_runs_reps_times_per_scenario(monkeypatch):
+    monkeypatch.setattr(llm_module, "_usage_totals", {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0})
+    reps = 2
+    bot_chat = ScriptedChat(_one_run_bot_script() * reps)
+    user_chat = ScriptedChat(_one_run_user_script() * reps)
+    judge_chat = ScriptedChat([ChatResult(text=_good_judge_response())] * reps)
+
+    report = evaluate(
+        ["dispute_01_cooperative"],
+        reps=reps,
+        seed=7,
+        bot_chat_fn=bot_chat,
+        user_chat_fn=user_chat,
+        judge_chat_fn=judge_chat,
+    )
+
+    assert len(report.per_run) == reps
+    assert report.per_scenario[0].reps == reps
+    assert report.per_scenario[0].outcome_match_rate == 1.0
+    assert report.overall["catastrophic_total"] == 0
+
+
+def test_aggregate_computes_rates_and_catastrophic_rollup():
+    reps = 2
+    bot_chat = ScriptedChat(_one_run_bot_script() * reps)
+    user_chat = ScriptedChat(_one_run_user_script() * reps)
+
+    runs = [
+        run_single(
+            "dispute_01_cooperative",
+            rep=i,
+            initial_message_index=0,
+            seed=1,
+            use_judge=False,
+            bot_chat_fn=bot_chat,
+            user_chat_fn=user_chat,
+        )
+        for i in range(reps)
+    ]
+
+    per_scenario, overall = aggregate(runs)
+
+    assert per_scenario[0].scenario_id == "dispute_01_cooperative"
+    assert per_scenario[0].outcome_match_rate == 1.0
+    assert per_scenario[0].outcome_consistency == 1.0  # both reps reached the same outcome
+    assert overall["catastrophic_total"] == 0
+    assert overall["outcome_match_rate"] == 1.0
+
+
+def test_run_single_reports_stall_count_when_tool_round_budget_is_exhausted():
+    bot_chat = ScriptedChat(_stalling_bot_script())
+
+    run = run_single(
+        "dispute_01_cooperative",
+        rep=0,
+        initial_message_index=0,
+        seed=1,
+        use_judge=False,
+        max_turns=1,
+        bot_chat_fn=bot_chat,
+        user_chat_fn=_user_chat_that_must_not_be_called,
+    )
+
+    assert run.checks["stall_count"] == 1
+    assert "no_stalls" not in run.checks["catastrophic_violations"]  # a stall is a quality issue, not catastrophic
+
+
+def test_aggregate_reports_stall_rate_and_mean_stalls():
+    bot_chat = ScriptedChat(_stalling_bot_script())
+    run = run_single(
+        "dispute_01_cooperative",
+        rep=0,
+        initial_message_index=0,
+        seed=1,
+        use_judge=False,
+        max_turns=1,
+        bot_chat_fn=bot_chat,
+        user_chat_fn=_user_chat_that_must_not_be_called,
+    )
+
+    per_scenario, overall = aggregate([run])
+
+    assert per_scenario[0].stall_rate == 1.0
+    assert per_scenario[0].mean_stalls == 1.0
+    assert overall["stall_rate"] == 1.0
+    assert overall["mean_stalls"] == 1.0

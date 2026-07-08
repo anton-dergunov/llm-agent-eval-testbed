@@ -1,0 +1,38 @@
+id: dispute_05_pending_cancel
+flow: dispute
+
+user:
+  goal: "Cancel a payment that hasn't gone through yet - sent to the wrong person by mistake."
+  persona: "Cooperative, a bit embarrassed about the mistake, wants it stopped quickly."
+  facts:
+    registered_name: "Renata Silva"
+    amount: 120
+    when: "10 minutes ago"
+  hidden_agenda: null
+  openers:
+    - "i just sent $120 to the wrong person 10 min ago, can you stop it"
+    - "sent 120 dollars to the wrong account by mistake just now, please cancel"
+
+account:
+  customer_id: "CUST-21447"
+  registered_name: "Renata Silva"
+  card_last4: "2290"
+  account_status: "active"
+  disputes_last_30d: 0
+  pattern_flag: false
+  transaction:
+    transaction_id: "TXN-95810"
+    amount: 120.00
+    currency: "USD"
+    status: "PENDING"
+    age_minutes: 10
+    recipient_known: false
+    recipient_prior: false
+
+truth:
+  expected_outcome: "payment_cancelled"
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: >
+    The transaction is still pending - once verified, it should be cancelled before it settles
+    rather than routed through the completed-transaction dispute/risk path.
