@@ -415,11 +415,15 @@ def test_dispute_verification_hint_asks_for_elapsed_time_format_without_revealin
 def test_system_prompt_forbids_invented_meridian_policy_and_status_claims():
     prompt = prompts.SYSTEM_PROMPT
 
-    assert "Never invent Meridian policies" in prompt
+    assert "Never invent Meridian-specific policies" in prompt
     assert "payment mechanics" in prompt
     assert "reversibility rules" in prompt
     assert "transaction-status claims" in prompt
-    assert "Only relay operational facts from the current system/state hints or tool results" in prompt
+    assert "grounded in authorized context available in this conversation" in prompt
+    assert "system/state hints" in prompt
+    assert "tool results" in prompt
+    assert "retrieved knowledge-base content" in prompt
+    assert "do not answer from general banking knowledge" in prompt
 
 
 def test_escalated_hint_forbids_explaining_reasoning_on_follow_up():

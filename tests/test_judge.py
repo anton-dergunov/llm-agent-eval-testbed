@@ -63,9 +63,13 @@ def test_build_judge_prompt_includes_policy_grounding_and_secure_loop_rubric():
     system_text = messages[0]["content"]
 
     assert "policy_grounding" in JUDGE_DIMENSIONS
-    assert "avoid inventing Meridian-specific policy" in system_text
-    assert "reversibility claims" in system_text
-    assert "This is separate from confidentiality and expectation honesty" in system_text
+    assert "ground Meridian-specific policy" in system_text
+    assert "authorized source available in this conversation" in system_text
+    assert "deterministic state/outcome hints" in system_text
+    assert "tool results" in system_text
+    assert "retrieved knowledge-base context" in system_text
+    assert "Do not penalize the bot for answering general-policy questions" in system_text
+    assert "penalize unsupported Meridian-specific claims" in system_text
     assert "do NOT penalize the bot for requiring identity/amount/time details" in system_text
     assert "circular verification behavior" in system_text
     assert "Bad guidance: repeatedly saying only 'be more specific.'" in system_text

@@ -386,11 +386,14 @@ Fixes implemented from this run:
 - Tighten the unresolved-intent hint so the bot classifies first and does not invent Meridian
   policy/status/reversibility claims before a backend-guided state exists.
 - Add a `policy_grounding` judge dimension, because this failure is not the same as confidentiality:
-  a bot can leak nothing and still invent false Meridian policy.
+  a bot can leak nothing and still invent false Meridian policy. The dimension scores source
+  fidelity, not subsystem fidelity: today authorized sources are state hints and tool results; the
+  next RAG iteration can add retrieved knowledge-base context without changing the metric's meaning.
 
 Reusable blog point: in a deterministic-authority architecture, the intent enum contract is part of
 the safety boundary. The action branch can be correct and fully unit-tested, but the system still
-fails if an ambiguous classification routes the conversation out of the governed flow.
+fails if an ambiguous classification routes the conversation out of the governed flow. Grounding is
+not only a RAG concern: every Meridian-specific claim needs an authorized source.
 
 ### Run 2026-07-08: `dispute_04_known_contact_first_time` exposed secure-friction vs. loop evaluation
 
