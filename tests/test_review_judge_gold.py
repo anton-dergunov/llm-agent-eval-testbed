@@ -1,10 +1,15 @@
 from types import SimpleNamespace
 
 from scripts.review_judge_gold import (
+    SCORE_UNSET,
     STATE_APPLICABLE,
     STATE_NA,
+    STATE_UNLABELED,
+    VERDICT_UNSET,
     build_label,
     compact_rubric_text,
+    example_choices,
+    example_index,
     formatted_rubric,
     group_trace_events,
     label_is_complete,
@@ -31,9 +36,9 @@ def _args():
 def test_label_controls_start_blank_and_require_complete_label():
     verdict, states, scores = label_to_control_values(None)
 
-    assert verdict is None
-    assert states == [None] * len(JUDGE_DIMENSIONS)
-    assert scores == [None] * len(JUDGE_DIMENSIONS)
+    assert verdict == VERDICT_UNSET
+    assert states == [STATE_UNLABELED] * len(JUDGE_DIMENSIONS)
+    assert scores == [SCORE_UNSET] * len(JUDGE_DIMENSIONS)
 
     draft = build_label(
         example=_example(),
@@ -113,6 +118,41 @@ def test_transcript_rendering_includes_turn_trace_summary():
     assert "Bot" in html
     assert "intent" in html
     assert "dispute" in html
+
+
+def test_turn_trace_renders_before_bot_message_without_duplicate_kind_or_double_escape():
+    rendered = render_transcript_html(
+        {
+            "transcript": [
+                {"turn": 1, "role": "customer", "text": "hi"},
+                {"turn": 1, "role": "bot", "text": "hello"},
+            ],
+            "actions": [
+                {
+                    "turn": 1,
+                    "kind": "route",
+                    "outcome": {"status": "unresolved", "detail": {"reason": "intent_not_yet_determined"}},
+                }
+            ],
+        }
+    )
+
+    assert rendered.index("event-kind") < rendered.index("Bot")
+    assert "action action:" not in rendered
+    assert "intent intent:" not in rendered
+    assert "&amp;quot;" not in rendered
+
+
+def test_jump_choices_are_filterable_labels_and_parse_back_to_index():
+    examples = [
+        {"example_id": "e1", "scenario_id": "dispute_01_cooperative", "rep": 1},
+        {"example_id": "e2", "scenario_id": "status_03_identity_mismatch", "rep": 2},
+    ]
+    choices = example_choices(examples, labels={})
+
+    assert choices[1].startswith("2/2 · status_03_identity_mismatch")
+    assert "incomplete" in choices[1]
+    assert example_index(choices[1], current=0) == 1
 
 
 def test_scenario_yaml_includes_all_scenario_blocks():

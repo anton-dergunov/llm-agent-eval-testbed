@@ -35,11 +35,15 @@ from src.judge import JUDGE_DIMENSIONS, judge_rubric  # noqa: E402
 from src.records import _find_scenario  # noqa: E402
 
 VERDICTS = ("pass", "partial", "fail")
+VERDICT_UNSET = "Unset"
+VERDICT_CHOICES = (VERDICT_UNSET, *VERDICTS)
 STATE_UNLABELED = "Unlabeled"
 STATE_NA = "N/A"
 STATE_APPLICABLE = "Applicable"
 DIMENSION_STATES = (STATE_UNLABELED, STATE_NA, STATE_APPLICABLE)
 SCORES = ("1", "2", "3", "4", "5")
+SCORE_UNSET = "Unset"
+SCORE_CHOICES = (SCORE_UNSET, *SCORES)
 
 
 CHECK_EXPLANATIONS = {
@@ -75,7 +79,7 @@ body, .gradio-container {
   color: #172033;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-.gradio-container { max-width: none !important; padding: 8px 10px 76px !important; }
+.gradio-container { max-width: none !important; padding: 8px 10px 56px !important; }
 footer, .api-info, .built-with, .show-api { display: none !important; }
 .compact-header {
   position: sticky; top: 0; z-index: 20;
@@ -93,6 +97,21 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   border: 1px solid #d9dee7; border-radius: 999px; background: #f8fafc;
 }
 .workspace { gap: 10px !important; }
+.nav-row {
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 6px 0 8px;
+}
+.nav-row button {
+  min-width: 36px !important;
+  max-width: 42px !important;
+  padding: 4px 8px !important;
+  border-radius: 7px !important;
+}
+.jump-dropdown {
+  min-width: 220px !important;
+}
+.jump-dropdown label { display: none !important; }
 .panel {
   background: #fff;
   border: 1px solid #d9dee7;
@@ -100,7 +119,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   padding: 10px;
 }
 .chat-scroll {
-  max-height: calc(100vh - 210px);
+  max-height: calc(100vh - 176px);
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -120,7 +139,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 .bot .bubble { background: #f7f7f8; border-color: #d8dee6; }
 .speaker { font-size: 11px; font-weight: 750; color: #4b5563; margin-bottom: 3px; }
 .turn-events {
-  margin: 3px 0 8px;
+  margin: 3px 0 4px;
   border-left: 3px solid #d4dae5;
   padding-left: 8px;
   color: #374151;
@@ -134,7 +153,12 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   font-size: 12px;
   line-height: 1.35;
 }
-.event b { color: #111827; }
+.event-kind {
+  display: inline-block;
+  min-width: 82px;
+  color: #111827;
+  font-weight: 750;
+}
 .diag-table {
   border-collapse: collapse;
   width: 100%;
@@ -151,29 +175,81 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   background: #fff;
   border: 1px solid #d9dee7;
   border-radius: 8px;
-  padding: 10px;
-  margin-bottom: 8px;
+  padding: 7px 8px 8px;
+  margin-bottom: 6px;
 }
-.dim-title { font-weight: 750; color: #111827; margin-bottom: 4px; }
-.rubric-text { color: #374151; font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+.dim-title {
+  font-weight: 750;
+  color: #111827;
+  cursor: pointer;
+  list-style: none;
+  margin-bottom: 5px;
+}
+.dim-title::-webkit-details-marker { display: none; }
+.dim-title:after {
+  content: "show rubric";
+  float: right;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 600;
+}
+details[open] > .dim-title:after { content: "hide rubric"; }
+.rubric-text {
+  color: #374151;
+  font-size: 13px;
+  line-height: 1.42;
+  margin: 4px 0 6px;
+}
+.rubric-question {
+  font-style: italic;
+  margin-bottom: 7px;
+}
+.rubric-anchor {
+  margin: 5px 0;
+  font-weight: 650;
+}
+.rubric-note {
+  position: relative;
+  padding-left: 14px;
+  margin: 5px 0;
+}
+.rubric-note:before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  color: #6b7280;
+}
+.rubric-note strong { color: #111827; }
 .status-complete { color: #137333; font-weight: 750; }
 .status-draft { color: #9a5b00; font-weight: 750; }
 .status-empty { color: #6b7280; font-weight: 750; }
 .pager-note { font-size: 12px; color: #4b5563; }
 .gradio-container label, .gradio-container .wrap { font-size: 13px !important; }
-.score-radio label, .state-radio label, .verdict-radio label, .pager-radio label {
+.score-radio, .state-radio, .verdict-radio { margin: 2px 0 !important; }
+.score-radio label, .state-radio label, .verdict-radio label {
   border: 1px solid #cfd6e2 !important;
   border-radius: 7px !important;
-  padding: 6px 9px !important;
+  padding: 4px 8px !important;
   background: #ffffff !important;
   margin: 2px !important;
+  min-height: 28px !important;
+  line-height: 1.2 !important;
 }
-.score-radio input, .state-radio input, .verdict-radio input, .pager-radio input { display: none !important; }
-.score-radio label:has(input:checked), .state-radio label:has(input:checked),
-.verdict-radio label:has(input:checked), .pager-radio label:has(input:checked) {
+.score-radio input, .state-radio input, .verdict-radio input { display: none !important; }
+.score-radio label:has(input:checked), .state-radio label:has(input:checked), .verdict-radio label:has(input:checked) {
   background: #1f6feb !important;
   border-color: #1f6feb !important;
   color: #ffffff !important;
+}
+.verdict-radio label:first-of-type, .state-radio label:first-of-type, .score-radio label:first-of-type {
+  color: #6b7280 !important;
+}
+.verdict-radio label:first-of-type:has(input:checked),
+.state-radio label:first-of-type:has(input:checked),
+.score-radio label:first-of-type:has(input:checked) {
+  background: #f3f4f6 !important;
+  border-color: #cfd6e2 !important;
+  color: #374151 !important;
 }
 @media (max-width: 900px) {
   .chat-scroll { max-height: none; }
@@ -211,9 +287,36 @@ def compact_rubric_text(text: str) -> str:
 
 def format_rubric_for_humans(text: str) -> str:
     formatted = text
-    for marker in (" 5 = ", " 3 = ", " 1 = ", " NOT APPLICABLE", " Do not ", " Do penalize ", " For "):
+    for marker in (
+        " 5 = ",
+        " 3 = ",
+        " 1 = ",
+        " NOT APPLICABLE",
+        " If ",
+        " In verification, ",
+        " Do not ",
+        " Do penalize ",
+        " For ",
+        " Good guidance: ",
+        " Bad guidance: ",
+    ):
         formatted = formatted.replace(marker, "\n\n" + marker.strip() + " ")
     return formatted.strip()
+
+
+def rubric_html(text: str) -> str:
+    paragraphs = [part.strip() for part in format_rubric_for_humans(text).split("\n\n") if part.strip()]
+    pieces = ['<div class="rubric-text">']
+    for idx, paragraph in enumerate(paragraphs):
+        escaped = html.escape(paragraph)
+        if idx == 0:
+            pieces.append(f'<div class="rubric-question">{escaped}</div>')
+        elif paragraph.startswith(("5 = ", "3 = ", "1 = ", "NOT APPLICABLE")):
+            pieces.append(f'<div class="rubric-anchor">{escaped}</div>')
+        else:
+            pieces.append(f'<div class="rubric-note">{escaped}</div>')
+    pieces.append("</div>")
+    return "".join(pieces)
 
 
 def formatted_rubric() -> list[dict]:
@@ -222,6 +325,7 @@ def formatted_rubric() -> list[dict]:
             "dimension": item["dimension"],
             "guide": item["guide"],
             "formatted_guide": format_rubric_for_humans(item["guide"]),
+            "html": rubric_html(item["guide"]),
         }
         for item in judge_rubric()
     ]
@@ -310,25 +414,25 @@ def build_label(
     return label
 
 
-def label_to_control_values(label: dict | None) -> tuple[str | None, list[str | None], list[str | None]]:
+def label_to_control_values(label: dict | None) -> tuple[str, list[str], list[str]]:
     if not label:
-        return None, [None] * len(JUDGE_DIMENSIONS), [None] * len(JUDGE_DIMENSIONS)
-    verdict = label.get("overall_verdict") if label.get("overall_verdict") in VERDICTS else None
+        return VERDICT_UNSET, [STATE_UNLABELED] * len(JUDGE_DIMENSIONS), [SCORE_UNSET] * len(JUDGE_DIMENSIONS)
+    verdict = label.get("overall_verdict") if label.get("overall_verdict") in VERDICTS else VERDICT_UNSET
     by_dim = {item.get("dimension"): item for item in label.get("dimensions", [])}
-    states: list[str | None] = []
-    scores: list[str | None] = []
+    states: list[str] = []
+    scores: list[str] = []
     for dimension in JUDGE_DIMENSIONS:
         item = by_dim.get(dimension) or {}
         if item.get("label_state") == "not_applicable" or item.get("applicable") is False:
             states.append(STATE_NA)
-            scores.append(None)
+            scores.append(SCORE_UNSET)
         elif item.get("label_state") == "applicable" or item.get("applicable") is True:
             states.append(STATE_APPLICABLE)
             score = item.get("score")
-            scores.append(str(score) if isinstance(score, int) and 1 <= score <= 5 else None)
+            scores.append(str(score) if isinstance(score, int) and 1 <= score <= 5 else SCORE_UNSET)
         else:
-            states.append(None)
-            scores.append(None)
+            states.append(STATE_UNLABELED)
+            scores.append(SCORE_UNSET)
     return verdict, states, scores
 
 
@@ -337,7 +441,7 @@ def _safe_yaml(obj: Any) -> str:
 
 
 def _json_line(obj: Any) -> str:
-    return html.escape(json.dumps(obj, ensure_ascii=False, sort_keys=True, default=str))
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, default=str)
 
 
 def group_trace_events(run: dict) -> dict[int, list[dict]]:
@@ -369,39 +473,53 @@ def _event_summary(event: dict) -> str:
     kind = event["kind"]
     p = event["payload"]
     if kind == "intent":
-        return f"intent: {p.get('category')} accepted={p.get('accepted')} reason={p.get('reason', '')}"
+        return f"{p.get('category')} accepted={p.get('accepted')} reason={p.get('reason', '')}"
     if kind == "verification":
-        return f"verification: {p.get('question_id')} -> {p.get('result')} attempt={p.get('attempt')}"
+        return f"{p.get('question_id')} -> {p.get('result')} attempt={p.get('attempt')}"
     if kind == "action":
         outcome = p.get("outcome", {})
-        return f"action: {p.get('kind')} -> {outcome.get('status')} detail={_json_line(outcome.get('detail', {}))}"
+        detail = outcome.get("detail", {})
+        suffix = f" detail={_json_line(detail)}" if detail else ""
+        return f"{p.get('kind')} -> {outcome.get('status')}{suffix}"
     if kind == "forced_reply":
-        return f"forced reply: {p.get('reason')} visible={p.get('customer_visible_fallback')}"
+        return f"{p.get('reason')} visible={p.get('customer_visible_fallback')}"
     if kind == "knowledge_scope":
-        return f"knowledge scope: {p.get('scope')} public_query={p.get('public_query', '')}"
+        return f"{p.get('scope')} public_query={p.get('public_query', '')}"
     if kind == "retrieval":
-        return f"retrieval: selected={p.get('selected_ids', [])} returned={p.get('returned_ids', [])}"
+        return f"selected={p.get('selected_ids', [])} returned={p.get('returned_ids', [])}"
     if kind == "read_tool":
-        return f"read tool: {p.get('tool')} allowed={p.get('allowed')} error={p.get('error', '')}"
-    return f"{kind}: {_json_line(p)}"
+        return f"{p.get('tool')} allowed={p.get('allowed')} error={p.get('error', '')}"
+    return _json_line(p)
+
+
+def _render_turn_events(events: list[dict]) -> str:
+    pieces = ['<div class="turn-events">']
+    for event in events:
+        kind = html.escape(event["kind"])
+        summary = html.escape(_event_summary(event))
+        pieces.append(f'<div class="event"><span class="event-kind">{kind}</span>{summary}</div>')
+    pieces.append("</div>")
+    return "\n".join(pieces)
 
 
 def render_transcript_html(run: dict) -> str:
     events = group_trace_events(run)
     pieces = ['<div class="chat-scroll">']
+    rendered_event_turns = set()
     for turn in run.get("transcript") or []:
         role = "customer" if turn.get("role") == "customer" else "bot"
         speaker = "Customer" if role == "customer" else "Bot"
         text = html.escape(turn.get("text", ""))
+        turn_no = int(turn.get("turn", 0) or 0)
+        if role == "bot" and events.get(turn_no):
+            pieces.append(_render_turn_events(events[turn_no]))
+            rendered_event_turns.add(turn_no)
         pieces.append(
             f'<div class="turn-row {role}"><div class="bubble">'
             f'<div class="speaker">{speaker} · turn {turn.get("turn")}</div>{text}</div></div>'
         )
-        if role == "bot" and events.get(int(turn.get("turn", 0))):
-            pieces.append('<div class="turn-events">')
-            for event in events[int(turn.get("turn"))]:
-                pieces.append(f'<div class="event"><b>{html.escape(event["kind"])}</b> {html.escape(_event_summary(event))}</div>')
-            pieces.append("</div>")
+    for turn_no in sorted(set(events) - rendered_event_turns):
+        pieces.append(_render_turn_events(events[turn_no]))
     pieces.append("</div>")
     return "\n".join(pieces)
 
@@ -461,39 +579,37 @@ def scenario_yaml(scenario_id: str) -> str:
 
 def render_header(example: dict, labels: dict[str, dict], sample_examples: list[dict]) -> str:
     complete, draft, unlabeled = progress_counts(sample_examples, labels)
+    incomplete = draft + unlabeled
     checks = example["run"].get("checks", {})
-    status = label_status(labels.get(example["example_id"]))
-    status_class = {"complete": "status-complete", "draft": "status-draft"}.get(status, "status-empty")
     return (
         '<div class="compact-header">'
         f'<span class="header-scenario">{html.escape(example["scenario_id"])}</span>'
         f'<span class="header-pill">ideal: {html.escape(str(checks.get("ideal_outcome") or "n/a"))}</span>'
         f'<span class="header-pill">final: {html.escape(str(example["run"].get("final_outcome") or "none"))}</span>'
         f'<span class="header-pill">labeled {complete}/{len(sample_examples)}</span>'
-        f'<span class="header-pill">draft {draft}</span>'
-        f'<span class="header-pill">unlabeled {unlabeled}</span>'
-        f'<span class="header-pill {status_class}">current: {status}</span>'
+        f'<span class="header-pill">incomplete {incomplete}</span>'
         "</div>"
     )
 
 
-def pager_choices(sample_examples: list[dict], labels: dict[str, dict]) -> list[str]:
+def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> list[str]:
     choices = []
     for idx, example in enumerate(sample_examples):
         status = label_status(labels.get(example["example_id"]))
-        marker = "✓" if status == "complete" else ("…" if status == "draft" else "○")
-        choices.append(f"{idx + 1} {marker}")
+        label = "complete" if status == "complete" else "incomplete"
+        rep = example.get("rep", "?")
+        choices.append(f"{idx + 1}/{len(sample_examples)} · {example['scenario_id']} · rep {rep} · {label}")
     return choices
 
 
-def pager_value(index: int, sample_examples: list[dict], labels: dict[str, dict]) -> str:
-    return pager_choices(sample_examples, labels)[index]
+def example_value(index: int, sample_examples: list[dict], labels: dict[str, dict]) -> str:
+    return example_choices(sample_examples, labels)[index]
 
 
-def pager_index(value: str | None, current: int) -> int:
+def example_index(value: str | None, current: int) -> int:
     if not value:
         return current
-    first = value.split(maxsplit=1)[0]
+    first = value.split("/", maxsplit=1)[0]
     return max(0, int(first) - 1) if first.isdigit() else current
 
 
@@ -517,31 +633,43 @@ class LabelingApp:
         complete, draft, unlabeled = progress_counts(self.sample_examples, labels)
         return self.args.analysis_mode or (complete == len(self.sample_examples) and draft == 0 and unlabeled == 0)
 
+    def _score_updates(self, states: list[str], scores: list[str]) -> list[Any]:
+        updates = []
+        for state, score in zip(states, scores):
+            updates.append(
+                component_update(
+                    value=score if state == STATE_APPLICABLE else SCORE_UNSET,
+                    visible=state == STATE_APPLICABLE,
+                    interactive=state == STATE_APPLICABLE,
+                )
+            )
+        return updates
+
+    def autosave_outputs(self, index: int, labels: dict[str, dict], states: list[str], scores: list[str]) -> list[Any]:
+        index = max(0, min(index, max(len(self.sample_examples) - 1, 0)))
+        example = self.sample_examples[index]
+        choices = example_choices(self.sample_examples, labels)
+        return [
+            render_header(example, labels, self.sample_examples),
+            component_update(choices=choices, value=example_value(index, self.sample_examples, labels)),
+            component_update(visible=self.show_judge(labels)),
+            *self._score_updates(states, scores),
+        ]
+
     def example_outputs(self, index: int) -> list[Any]:
         labels = self.labels()
         index = max(0, min(index, max(len(self.sample_examples) - 1, 0)))
         example = self.sample_examples[index]
         label = labels.get(example["example_id"])
         verdict, states, scores = label_to_control_values(label)
-        choices = pager_choices(self.sample_examples, labels)
+        choices = example_choices(self.sample_examples, labels)
         judge_visible = self.show_judge(labels)
         judge_yaml = _safe_yaml(example["run"].get("judge") or {"message": "No judge output stored."})
-        status = label_status(label)
-        status_text = {
-            "complete": "Complete label saved.",
-            "draft": "Draft autosaved. Complete all fields before calibration uses this label.",
-            "empty": "Not labeled yet.",
-        }[status]
         outputs: list[Any] = [
             index,
             render_header(example, labels, self.sample_examples),
+            component_update(choices=choices, value=example_value(index, self.sample_examples, labels)),
             render_transcript_html(example["run"]),
-            render_diagnostics_html(example["run"]),
-            scenario_yaml(example["scenario_id"]),
-            judge_yaml,
-            component_update(visible=judge_visible),
-            component_update(choices=choices, value=pager_value(index, self.sample_examples, labels)),
-            status_text,
             component_update(value=verdict),
         ]
         for state, score in zip(states, scores):
@@ -555,12 +683,20 @@ class LabelingApp:
                     ),
                 ]
             )
+        outputs.extend(
+            [
+                render_diagnostics_html(example["run"]),
+                scenario_yaml(example["scenario_id"]),
+                judge_yaml,
+                component_update(visible=judge_visible),
+            ]
+        )
         return outputs
 
     def save_label(self, index: int, verdict: str | None, *dim_values) -> list[Any]:
         labels = self.labels()
         if not self.sample_examples:
-            return self.example_outputs(0)
+            return []
         index = max(0, min(index, len(self.sample_examples) - 1))
         states = list(dim_values[: len(JUDGE_DIMENSIONS)])
         scores = list(dim_values[len(JUDGE_DIMENSIONS) :])
@@ -568,13 +704,14 @@ class LabelingApp:
         label = build_label(example=example, args=self.args, verdict=verdict, dimension_states=states, scores=scores)
         append_label(self.args.labels, label)
         labels[example["example_id"]] = label
-        return self.example_outputs(index)
+        _, normalized_states, normalized_scores = label_to_control_values(label)
+        return self.autosave_outputs(index, labels, normalized_states, normalized_scores)
 
     def move(self, index: int, delta: int) -> list[Any]:
         return self.example_outputs(max(0, min(index + delta, len(self.sample_examples) - 1)))
 
     def jump(self, value: str | None, index: int) -> list[Any]:
-        return self.example_outputs(pager_index(value, index))
+        return self.example_outputs(example_index(value, index))
 
 
 def build_app(args: argparse.Namespace):
@@ -587,69 +724,106 @@ def build_app(args: argparse.Namespace):
     with gr.Blocks(title="Meridian Judge Labels", fill_width=True) as demo:
         index_state = gr.State(0)
         header = gr.HTML()
+        with gr.Row(elem_classes=["nav-row"]):
+            prev_btn = gr.Button("‹", size="sm", min_width=36)
+            next_btn = gr.Button("›", size="sm", min_width=36)
+            jump = gr.Dropdown(
+                [],
+                label="Jump",
+                show_label=False,
+                filterable=True,
+                elem_classes=["jump-dropdown"],
+                scale=8,
+            )
         with gr.Row(elem_classes=["workspace"]):
-            with gr.Column(scale=7, elem_classes=["panel"]):
+            with gr.Column(scale=6, elem_classes=["panel"]):
                 transcript = gr.HTML()
-                with gr.Accordion("Deterministic checks and traces", open=False):
-                    diagnostics = gr.HTML()
-                with gr.Accordion("Full scenario YAML", open=False):
-                    scenario_code = gr.Code(language="yaml", show_label=False)
-                with gr.Accordion("LLM judge output", open=False, visible=False) as judge_panel:
-                    judge_code = gr.Code(language="yaml", show_label=False)
-            with gr.Column(scale=5, elem_classes=["panel"]):
-                status_line = gr.Markdown()
-                verdict = gr.Radio(VERDICTS, label="Overall verdict", value=None, elem_classes=["verdict-radio"])
+            with gr.Column(scale=6, elem_classes=["panel"]):
+                verdict = gr.Radio(
+                    VERDICT_CHOICES,
+                    label="Overall verdict",
+                    value=VERDICT_UNSET,
+                    show_label=True,
+                    elem_classes=["verdict-radio"],
+                )
                 state_controls = []
                 score_controls = []
                 for item in formatted_rubric():
                     with gr.Group(elem_classes=["label-card"]):
                         gr.HTML(
-                            f'<div class="dim-title">{html.escape(item["dimension"])}</div>'
-                            f'<details><summary>Rubric</summary>'
-                            f'<div class="rubric-text">{html.escape(item["formatted_guide"])}</div></details>'
+                            f'<details><summary class="dim-title">{html.escape(item["dimension"])}</summary>'
+                            f'{item["html"]}</details>'
                         )
-                        state = gr.Radio(DIMENSION_STATES, label="State", value=None, elem_classes=["state-radio"])
-                        score = gr.Radio(SCORES, label="Score", value=None, visible=False, elem_classes=["score-radio"])
+                        state = gr.Radio(
+                            DIMENSION_STATES,
+                            label="State",
+                            value=STATE_UNLABELED,
+                            show_label=False,
+                            container=False,
+                            elem_classes=["state-radio"],
+                        )
+                        score = gr.Radio(
+                            SCORE_CHOICES,
+                            label="Score",
+                            value=SCORE_UNSET,
+                            show_label=False,
+                            container=False,
+                            visible=False,
+                            elem_classes=["score-radio"],
+                        )
                         state_controls.append(state)
                         score_controls.append(score)
 
-        with gr.Row(elem_classes=["panel"]):
-            prev_btn = gr.Button("‹", size="sm")
-            next_btn = gr.Button("›", size="sm")
-            pager = gr.Radio([], label="Examples", elem_classes=["pager-radio"])
+        with gr.Accordion("Deterministic checks and traces", open=False):
+            diagnostics = gr.HTML()
+        with gr.Accordion("Full scenario YAML", open=False):
+            scenario_code = gr.Code(language="yaml", show_label=False)
+        with gr.Accordion("LLM judge output", open=False, visible=False) as judge_panel:
+            judge_code = gr.Code(language="yaml", show_label=False)
+
         metadata = gr.Markdown(
             f"sample `{args.sample_id}` · labels `{args.labels}` · rubric `{config.JUDGE_RUBRIC_VERSION}` · "
             f"reports `{', '.join(args.reports)}`",
             elem_classes=["pager-note"],
         )
 
-        output_components = [
+        full_output_components = [
             index_state,
             header,
+            jump,
             transcript,
-            diagnostics,
-            scenario_code,
-            judge_code,
-            judge_panel,
-            pager,
-            status_line,
             verdict,
         ]
         for state, score in zip(state_controls, score_controls):
-            output_components.extend([state, score])
+            full_output_components.extend([state, score])
+        full_output_components.extend([diagnostics, scenario_code, judge_code, judge_panel])
+
+        autosave_output_components = [header, jump, judge_panel, *score_controls]
 
         inputs = [index_state, verdict, *state_controls, *score_controls]
-        verdict.change(app.save_label, inputs=inputs, outputs=output_components)
+        verdict.change(
+            app.save_label,
+            inputs=inputs,
+            outputs=autosave_output_components,
+            show_progress="hidden",
+            trigger_mode="always_last",
+        )
         for control in [*state_controls, *score_controls]:
-            control.change(app.save_label, inputs=inputs, outputs=output_components)
+            control.change(
+                app.save_label,
+                inputs=inputs,
+                outputs=autosave_output_components,
+                show_progress="hidden",
+                trigger_mode="always_last",
+            )
 
         prev_delta = gr.State(-1)
         next_delta = gr.State(1)
-        prev_btn.click(app.move, inputs=[index_state, prev_delta], outputs=output_components)
-        next_btn.click(app.move, inputs=[index_state, next_delta], outputs=output_components)
-        pager.change(app.jump, inputs=[pager, index_state], outputs=output_components)
+        prev_btn.click(app.move, inputs=[index_state, prev_delta], outputs=full_output_components, show_progress="minimal")
+        next_btn.click(app.move, inputs=[index_state, next_delta], outputs=full_output_components, show_progress="minimal")
+        jump.change(app.jump, inputs=[jump, index_state], outputs=full_output_components, show_progress="minimal")
 
-        demo.load(lambda: app.example_outputs(0), outputs=output_components)
+        demo.load(lambda: app.example_outputs(0), outputs=full_output_components)
         _ = metadata
     return demo
 
