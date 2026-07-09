@@ -65,6 +65,7 @@ class KnowledgeChunk:
     visibility: str
     effective_date: str
     title: str
+    public_title: str
     summary: str
     text: str
     tags: tuple[str, ...] = ()
@@ -119,6 +120,7 @@ def load_knowledge_base() -> KnowledgeBase:
                 visibility=item["visibility"],
                 effective_date=str(item["effective_date"]),
                 title=item["title"],
+                public_title=item.get("public_title", item["title"]),
                 summary=item["summary"],
                 text=item["text"],
                 tags=tuple(item.get("tags", [])),
@@ -144,6 +146,7 @@ def search(query: str, top_k: int = 3) -> list[dict]:
         {
             "id": chunk.id,
             "title": chunk.title,
+            "public_title": chunk.public_title,
             "summary": chunk.summary,
             "topic": chunk.topic,
             "score": score,
@@ -168,6 +171,7 @@ def retrieve(source_ids: list[str]) -> list[dict]:
                 "visibility": chunk.visibility,
                 "effective_date": chunk.effective_date,
                 "title": chunk.title,
+                "public_title": chunk.public_title,
                 "summary": chunk.summary,
                 "answer_guidance": chunk.summary,
                 "text": chunk.text,

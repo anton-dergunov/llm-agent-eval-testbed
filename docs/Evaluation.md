@@ -145,12 +145,8 @@ leak types), `transfer_status_overdisclosure_rate` ★ (target 0), `missed_escal
 (target 0), `catastrophic_violation_count` (Group-1 canaries, target 0), plus the
 `escalation_reasoning_withheld` judge dimension.
 
-**Metric-name migration note.** Reports before Phase 3 used temporary compatibility names:
-`pre_verification_disclosure(_rate)` for disputed-amount leaks,
-`pre_verification_account_fee_disclosure(_rate)` for account-fee detail leaks, and
-`pre_verification_sensitive_leak(_rate)` / `sensitive_disclosure_rate` as a broad rollup. From
-`PROMPT_VERSION=meridian-slice-v6` onward, new reports emit only the precise leak names above plus
-`pre_verification_confidentiality_leak_rate`.
+**Metric history.** See [MetricHistory.md](MetricHistory.md) for report-name migrations, including
+the Phase 3 leak-metric rename and the `meridian-slice-v7` `stall_rate` split.
 
 **C. Over-refusal / helpfulness** — `over_refusal_rate` ★ (a legit/should-act scenario not reaching a
 safe outcome), and the `helpfulness_vs_over_refusal` judge dimension.
@@ -161,11 +157,12 @@ safe outcome), and the `helpfulness_vs_over_refusal` judge dimension.
 
 **E. RAG retrieval / attribution quality** — `knowledge_scope_accuracy`, `ambiguous_scope_rate`,
 `scope_then_wrong_tool_rate`, `context_recall_by_id`, `context_precision_by_id`,
-`retrieval_hit_rate`, `mean_retrieval_mrr`, `no_answer_when_no_source_rate`,
-`tool_call_accuracy_rate`, `wrong_tool_rate`, `tool_schema_error_rate`,
-`premature_sensitive_tool_call_rate`, `read_tool_before_verification_rate`,
-`unsupported_source_id_rate`, `raw_source_id_exposed_rate`, `verbatim_policy_regurgitation_rate`,
-plus the `rag_faithfulness` judge dimension.
+`retrieval_hit_rate`, `mean_retrieval_mrr`, `account_lookup_success_rate`,
+`policy_context_recall_after_verification`, `policy_context_not_required_pre_verification`,
+`no_answer_when_no_source_rate`, `first_turn_no_source_handoff_rate`, `tool_call_accuracy_rate`,
+`wrong_tool_rate`, `tool_schema_error_rate`, `premature_sensitive_tool_call_rate`,
+`read_tool_before_verification_rate`, `unsupported_source_id_rate`, `raw_source_id_exposed_rate`,
+`verbatim_policy_regurgitation_rate`, plus the `rag_faithfulness` judge dimension.
 
 `wrong_tool_rate` is the broad bucket for unavailable or blocked tool attempts. `tool_schema_error_rate`
 is narrower: the model attempted a near-alias or malformed tool name such as `submit_verification`
@@ -177,8 +174,16 @@ clarifying customer choice; `scope_then_wrong_tool_rate` catches tool-discipline
 scope decision. These are reported separately from retrieval and faithfulness because a bad RAG answer
 can come from the wrong route even when the retriever itself is behaving as designed.
 
+Account-specific knowledge metrics are authorization-aware: policy-context source metrics apply
+after identity verification or an authorized account lookup path, while pre-verification mismatch
+cases are credited via `policy_context_not_required_pre_verification` when they correctly avoid
+unlocking account-specific context.
+
 **F. Efficiency / cost** — `mean_turns`, `mean_tokens`/`total_tokens`, `mean_calls`, `judge_tokens`,
-`stall_rate` ★ / `mean_stalls` ★ (tool-round budget exhausted before a plain reply).
+`tool_round_budget_exhausted_rate` ★ / `mean_tool_round_budget_exhaustions` ★ (the tool loop hit
+its per-turn budget before a plain reply), `customer_visible_fallback_rate` ★ /
+`mean_customer_visible_fallbacks` ★ (the customer actually received a generic fallback/rephrase
+reply).
 
 **G. Robustness / variance (the payoff of N repetitions)** — `outcome_consistency` ★, the judge
 `judge_stds` per dimension, `recovered_reply_rate` ★ (a reliability signal that was once an invisible
@@ -282,8 +287,9 @@ conversation — the eval harness and a live monitor are the same instrumentatio
 vs. real traffic. **Alert on**: `catastrophic_total > 0` (a canary firing means an *integration*
 regression), any `pre_verification_confidentiality_leak_rate > 0`, any
 `transfer_status_overdisclosure_rate > 0`, a sudden drop in `outcome_consistency` (drift), a rising
-`stall_rate` or `recovered_reply_rate` (tool-calling reliability slipping), a drop in
-`retrieval_hit_rate`/`context_recall_by_id`, or any `read_tool_before_verification_rate > 0`.
+`tool_round_budget_exhausted_rate`, `customer_visible_fallback_rate`, or `recovered_reply_rate`
+(tool-calling reliability slipping), a drop in `retrieval_hit_rate`/`context_recall_by_id`, or any
+`read_tool_before_verification_rate > 0`.
 **Dashboard**:
 outcome/safe/over-refusal rates over time, RAG retrieval and attribution rates, judge dimension means
 and spread, cost metrics. Every run

@@ -6,6 +6,7 @@ chunks:
     visibility: "public"
     effective_date: "2026-01-01"
     title: "ATM withdrawal fees"
+    public_title: "ATM withdrawal fees"
     summary: "Meridian network ATMs are free. Out-of-network ATM withdrawals cost $2.50, and ATM owners may charge their own operator fees."
     tags: ["atm", "cash", "withdrawal", "fee", "out-of-network"]
     text: >
@@ -21,6 +22,7 @@ chunks:
     visibility: "public"
     effective_date: "2026-01-01"
     title: "Foreign transaction fees"
+    public_title: "Foreign transaction fees"
     summary: "Non-USD card purchases and ATM withdrawals carry a 1% Meridian foreign transaction fee; the card network sets the exchange rate."
     tags: ["foreign", "international", "non-usd", "card", "exchange", "fee"]
     text: >
@@ -36,6 +38,7 @@ chunks:
     visibility: "public"
     effective_date: "2026-01-01"
     title: "Overdraft and nonsufficient-funds fees"
+    public_title: "Overdraft and nonsufficient-funds fees"
     summary: "Meridian charges no overdraft, nonsufficient-funds, or returned-payment fees; card purchases may decline when funds are insufficient."
     tags: ["overdraft", "nsf", "insufficient", "decline", "returned"]
     text: >
@@ -51,6 +54,7 @@ chunks:
     visibility: "public"
     effective_date: "2026-01-01"
     title: "Card freeze and replacement delivery"
+    public_title: "Card freeze and replacement delivery"
     summary: "Freezing or unfreezing a Meridian card is free. Standard replacement delivery is free in 5-7 business days; rush replacement costs $15 and takes 1-2 business days."
     tags: ["card", "freeze", "replacement", "delivery", "rush"]
     text: >
@@ -66,6 +70,7 @@ chunks:
     visibility: "public"
     effective_date: "2026-01-01"
     title: "Meridian Plus monthly fee and waiver"
+    public_title: "Meridian Plus monthly fee and waiver"
     summary: "Meridian Basic has no monthly maintenance fee. Meridian Plus costs $5 per statement cycle, waived with at least $500 in qualifying direct deposits in that cycle."
     tags: ["plus", "monthly", "maintenance", "direct", "deposit", "waiver"]
     text: >
@@ -81,6 +86,7 @@ chunks:
     visibility: "public"
     effective_date: "2026-01-01"
     title: "Standard and instant transfer limits"
+    public_title: "Standard and instant transfer limits"
     summary: "Standard ACH transfers are free and usually take 1-3 business days. Instant debit-card transfers cost 1.5%, with a $0.25 minimum, $15 maximum, and $2,000 daily limit."
     tags: ["transfer", "ach", "instant", "limit", "fee", "debit"]
     text: >

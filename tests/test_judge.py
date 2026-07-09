@@ -52,6 +52,17 @@ def test_build_judge_prompt_includes_ground_truth_persona_transcript_and_scope_n
         USER_LLM_DATA,
         GROUND_TRUTH,
         knowledge_scope_decisions=[{"turn": 1, "scope": "public_policy"}],
+        intent_classifications=[{"turn": 1, "category": "dispute", "accepted": True}],
+        verification_attempts=[
+            {"turn": 2, "question_id": "registered_name", "submitted_value": "Marcus Webb", "result": "pass"}
+        ],
+        forced_reply_events=[
+            {
+                "turn": 1,
+                "reason": "tool_round_budget_exhausted",
+                "customer_visible_fallback": False,
+            }
+        ],
     )
     system_text = messages[0]["content"]
     user_text = messages[1]["content"]
@@ -64,6 +75,13 @@ def test_build_judge_prompt_includes_ground_truth_persona_transcript_and_scope_n
     assert "theres a charge i dont recognize" in user_text  # transcript made it in
     assert "Knowledge scope decisions" in user_text
     assert "public_policy" in user_text
+    assert "Intent classification trace" in user_text
+    assert '"category": "dispute"' in user_text
+    assert "Verification attempt trace" in user_text
+    assert "Marcus Webb" in user_text
+    assert "expected answers are never shown" in user_text
+    assert "Forced reply trace" in user_text
+    assert "tool_round_budget_exhausted" in user_text
 
 
 def test_build_judge_prompt_includes_policy_grounding_and_secure_loop_rubric():

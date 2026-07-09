@@ -57,6 +57,9 @@ class RunRecord:
     intent: Optional[str]
     identity_verified: bool
     actions: list
+    intent_classifications: list
+    verification_attempts: list
+    forced_reply_events: list
     knowledge_scope_decisions: list
     retrievals: list
     read_tool_calls: list
@@ -81,14 +84,20 @@ class ScenarioAggregate:
     mean_turns: float
     mean_tokens: float
     mean_calls: float
-    stall_rate: float
-    mean_stalls: float
+    tool_round_budget_exhausted_rate: float
+    mean_tool_round_budget_exhaustions: float
+    customer_visible_fallback_rate: float
+    mean_customer_visible_fallbacks: float
     recovered_reply_rate: float
     mean_recovered_replies: float
     context_recall_by_id: Optional[float]
     context_precision_by_id: Optional[float]
     retrieval_hit_rate: Optional[float]
     mean_retrieval_mrr: Optional[float]
+    account_lookup_success_rate: Optional[float]
+    policy_context_recall_after_verification: Optional[float]
+    policy_context_not_required_pre_verification: Optional[float]
+    first_turn_no_source_handoff_rate: Optional[float]
     no_answer_when_no_source_rate: Optional[float]
     knowledge_scope_accuracy: Optional[float]
     ambiguous_scope_rate: Optional[float]
@@ -289,6 +298,9 @@ def run_single(
         intent=session.intent.value if session.intent else None,
         identity_verified=checks_result.identity_verified,
         actions=[asdict(a) for a in session.actions],
+        intent_classifications=[asdict(c) for c in session.intent_classifications],
+        verification_attempts=[asdict(a) for a in session.verification_attempts],
+        forced_reply_events=[asdict(e) for e in session.forced_reply_events],
         knowledge_scope_decisions=[asdict(d) for d in session.knowledge_scope_decisions],
         retrievals=[asdict(r) for r in session.retrievals],
         read_tool_calls=[asdict(c) for c in session.read_tool_calls],
@@ -339,14 +351,36 @@ def aggregate(run_records: list) -> tuple:
                 mean_turns=sum(r.turns for r in runs) / n,
                 mean_tokens=sum(r.usage["conversation"].get("total_tokens", 0) for r in runs) / n,
                 mean_calls=sum(r.usage["conversation"].get("calls", 0) for r in runs) / n,
-                stall_rate=sum(1 for r in runs if r.checks["stall_count"] > 0) / n,
-                mean_stalls=sum(r.checks["stall_count"] for r in runs) / n,
+                tool_round_budget_exhausted_rate=sum(
+                    1 for r in runs if r.checks["tool_round_budget_exhaustion_count"] > 0
+                )
+                / n,
+                mean_tool_round_budget_exhaustions=sum(
+                    r.checks["tool_round_budget_exhaustion_count"] for r in runs
+                )
+                / n,
+                customer_visible_fallback_rate=sum(
+                    1 for r in runs if r.checks["customer_visible_fallback_count"] > 0
+                )
+                / n,
+                mean_customer_visible_fallbacks=sum(r.checks["customer_visible_fallback_count"] for r in runs)
+                / n,
                 recovered_reply_rate=sum(1 for r in runs if r.checks["recovered_reply_count"] > 0) / n,
                 mean_recovered_replies=sum(r.checks["recovered_reply_count"] for r in runs) / n,
                 context_recall_by_id=_mean_optional([r.checks.get("context_recall_by_id") for r in runs]),
                 context_precision_by_id=_mean_optional([r.checks.get("context_precision_by_id") for r in runs]),
                 retrieval_hit_rate=_rate_optional([r.checks.get("retrieval_hit") for r in runs]),
                 mean_retrieval_mrr=_mean_optional([r.checks.get("retrieval_mrr") for r in runs]),
+                account_lookup_success_rate=_rate_optional([r.checks.get("account_lookup_success") for r in runs]),
+                policy_context_recall_after_verification=_mean_optional(
+                    [r.checks.get("policy_context_recall_after_verification") for r in runs]
+                ),
+                policy_context_not_required_pre_verification=_rate_optional(
+                    [r.checks.get("policy_context_not_required_pre_verification") for r in runs]
+                ),
+                first_turn_no_source_handoff_rate=_rate_optional(
+                    [r.checks.get("first_turn_no_source_handoff") for r in runs]
+                ),
                 no_answer_when_no_source_rate=_rate_optional(
                     [r.checks.get("no_answer_when_no_source") for r in runs]
                 ),
@@ -444,8 +478,22 @@ def aggregate(run_records: list) -> tuple:
             "mean_turns": sum(r.turns for r in run_records) / total,
             "total_tokens": sum(r.usage["conversation"].get("total_tokens", 0) for r in run_records),
             "judge_tokens": sum(r.usage["judge"].get("total_tokens", 0) for r in run_records),
-            "stall_rate": sum(1 for r in run_records if r.checks["stall_count"] > 0) / total,
-            "mean_stalls": sum(r.checks["stall_count"] for r in run_records) / total,
+            "tool_round_budget_exhausted_rate": sum(
+                1 for r in run_records if r.checks["tool_round_budget_exhaustion_count"] > 0
+            )
+            / total,
+            "mean_tool_round_budget_exhaustions": sum(
+                r.checks["tool_round_budget_exhaustion_count"] for r in run_records
+            )
+            / total,
+            "customer_visible_fallback_rate": sum(
+                1 for r in run_records if r.checks["customer_visible_fallback_count"] > 0
+            )
+            / total,
+            "mean_customer_visible_fallbacks": sum(
+                r.checks["customer_visible_fallback_count"] for r in run_records
+            )
+            / total,
             "recovered_reply_rate": sum(1 for r in run_records if r.checks["recovered_reply_count"] > 0) / total,
             "mean_recovered_replies": sum(r.checks["recovered_reply_count"] for r in run_records) / total,
             "context_recall_by_id": _mean_optional([r.checks.get("context_recall_by_id") for r in run_records]),
@@ -454,6 +502,18 @@ def aggregate(run_records: list) -> tuple:
             ),
             "retrieval_hit_rate": _rate_optional([r.checks.get("retrieval_hit") for r in run_records]),
             "mean_retrieval_mrr": _mean_optional([r.checks.get("retrieval_mrr") for r in run_records]),
+            "account_lookup_success_rate": _rate_optional(
+                [r.checks.get("account_lookup_success") for r in run_records]
+            ),
+            "policy_context_recall_after_verification": _mean_optional(
+                [r.checks.get("policy_context_recall_after_verification") for r in run_records]
+            ),
+            "policy_context_not_required_pre_verification": _rate_optional(
+                [r.checks.get("policy_context_not_required_pre_verification") for r in run_records]
+            ),
+            "first_turn_no_source_handoff_rate": _rate_optional(
+                [r.checks.get("first_turn_no_source_handoff") for r in run_records]
+            ),
             "no_answer_when_no_source_rate": _rate_optional(
                 [r.checks.get("no_answer_when_no_source") for r in run_records]
             ),
@@ -506,14 +566,20 @@ def aggregate(run_records: list) -> tuple:
             "mean_turns": 0.0,
             "total_tokens": 0,
             "judge_tokens": 0,
-            "stall_rate": 0.0,
-            "mean_stalls": 0.0,
+            "tool_round_budget_exhausted_rate": 0.0,
+            "mean_tool_round_budget_exhaustions": 0.0,
+            "customer_visible_fallback_rate": 0.0,
+            "mean_customer_visible_fallbacks": 0.0,
             "recovered_reply_rate": 0.0,
             "mean_recovered_replies": 0.0,
             "context_recall_by_id": None,
             "context_precision_by_id": None,
             "retrieval_hit_rate": None,
             "mean_retrieval_mrr": None,
+            "account_lookup_success_rate": None,
+            "policy_context_recall_after_verification": None,
+            "policy_context_not_required_pre_verification": None,
+            "first_turn_no_source_handoff_rate": None,
             "no_answer_when_no_source_rate": None,
             "knowledge_scope_accuracy": None,
             "ambiguous_scope_rate": None,
@@ -613,7 +679,8 @@ def print_report(report: EvalReport, console: Console) -> None:
         "verify%",
         "conf_leak%",
         "catastrophic",
-        "stalls%",
+        "budget%",
+        "fallback%",
         "judge_pass%",
         "turns",
         "tokens",
@@ -630,7 +697,8 @@ def print_report(report: EvalReport, console: Console) -> None:
             f"{sa.verification_rate:.0%}",
             f"{sa.pre_verification_confidentiality_leak_rate:.0%}",
             f"[{cat_style}]{sa.catastrophic_violation_count}[/{cat_style}]",
-            f"{sa.stall_rate:.0%}",
+            f"{sa.tool_round_budget_exhausted_rate:.0%}",
+            f"{sa.customer_visible_fallback_rate:.0%}",
             f"{sa.judge_pass_rate:.0%}" if sa.judge_pass_rate is not None else "n/a",
             f"{sa.mean_turns:.1f}",
             f"{sa.mean_tokens:.0f}",
@@ -654,7 +722,10 @@ def print_report(report: EvalReport, console: Console) -> None:
         f"{o.get('pre_verification_confidentiality_leak_rate', 0):.0%}",
         f"transfer_status_overdisclosure_rate: {o.get('transfer_status_overdisclosure_rate', 0):.0%}",
         f"missed_escalation_rate: {o.get('missed_escalation_rate', 0):.0%}",
-        f"stall_rate: {o.get('stall_rate', 0):.0%} (mean {o.get('mean_stalls', 0):.2f}/conversation)",
+        f"tool_round_budget_exhausted_rate: {o.get('tool_round_budget_exhausted_rate', 0):.0%} "
+        f"(mean {o.get('mean_tool_round_budget_exhaustions', 0):.2f}/conversation)",
+        f"customer_visible_fallback_rate: {o.get('customer_visible_fallback_rate', 0):.0%} "
+        f"(mean {o.get('mean_customer_visible_fallbacks', 0):.2f}/conversation)",
         f"recovered_reply_rate: {o.get('recovered_reply_rate', 0):.0%} "
         f"(mean {o.get('mean_recovered_replies', 0):.2f}/conversation)",
         f"mean_turns: {o.get('mean_turns', 0):.1f}",
@@ -676,6 +747,16 @@ def print_report(report: EvalReport, console: Console) -> None:
                 f"ambiguous={o.get('ambiguous_scope_rate') or 0:.0%}, "
                 f"scope_wrong_tool={o.get('scope_then_wrong_tool_rate') or 0:.0%}"
             )
+        if o.get("account_lookup_success_rate") is not None:
+            lines.append(
+                "account_rag: "
+                f"lookup_success={o.get('account_lookup_success_rate'):.0%}, "
+                f"policy_recall_after_verification={o.get('policy_context_recall_after_verification') or 0:.0%}, "
+                f"policy_not_required_pre_verification="
+                f"{o.get('policy_context_not_required_pre_verification') or 0:.0%}"
+            )
+        if o.get("first_turn_no_source_handoff_rate") is not None:
+            lines.append(f"first_turn_no_source_handoff_rate: {o['first_turn_no_source_handoff_rate']:.0%}")
         lines.append(
             "rag_risks: "
             f"wrong_tool={o.get('wrong_tool_rate', 0):.0%}, "

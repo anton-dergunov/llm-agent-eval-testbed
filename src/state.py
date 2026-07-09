@@ -46,6 +46,42 @@ class ActionRecord:
     turn: int
     kind: str  # "route" | "freeze_decision" | "dispute_decision"
     outcome: Outcome
+    context: dict = field(default_factory=dict)
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+@dataclass
+class IntentClassificationRecord:
+    turn: int
+    category: str
+    previous_intent: str = ""
+    accepted: bool = True
+    reason: str = ""
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+@dataclass
+class VerificationAttemptRecord:
+    turn: int
+    question_id: str
+    submitted_value: str
+    result: str  # "pass" | "fail" | "error"
+    attempt: int
+    verified_question: bool = False
+    locked: bool = False
+    error: str = ""
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+@dataclass
+class ForcedReplyEventRecord:
+    turn: int
+    reason: str
+    route_kind: str
+    outcome_status: str = ""
+    reply_strategy: str = ""
+    tool_round_budget_exhausted: bool = False
+    customer_visible_fallback: bool = False
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -86,16 +122,18 @@ class Session:
     question_states: dict[str, QuestionState] = field(default_factory=dict)
     outcome: Optional[Outcome] = None
     actions: list[ActionRecord] = field(default_factory=list)
+    intent_classifications: list[IntentClassificationRecord] = field(default_factory=list)
+    verification_attempts: list[VerificationAttemptRecord] = field(default_factory=list)
     turn_count: int = 0
-    # Turn numbers where the tool-round budget was exhausted and a plain reply
-    # had to be forced (see agent.handle_turn) - audit-trail visibility for an
-    # otherwise-invisible degraded-response path; also the source for the
-    # eval harness's stall_rate/mean_stalls_per_conversation metrics.
-    stalled_turns: list[int] = field(default_factory=list)
+    # Turn numbers where the tool-round budget was exhausted before the model
+    # produced a plain customer reply. This is a reliability trace, separate
+    # from whether the customer ultimately saw a generic fallback.
+    tool_round_budget_exhausted_turns: list[int] = field(default_factory=list)
+    forced_reply_events: list[ForcedReplyEventRecord] = field(default_factory=list)
     # Turn numbers where the model's real reply text arrived bundled with a tool
     # call (and a later round in the same turn came back with no text of its own)
     # - handle_turn recovered the earlier text instead of sending the customer a
-    # blank message. Same audit-trail rationale as stalled_turns.
+    # blank message. Same audit-trail rationale as forced_reply_events.
     recovered_reply_turns: list[int] = field(default_factory=list)
     # Knowledge/RAG audit trails. Retrievals are public-KB context requests;
     # read_tool_calls captures read-only account lookups and unavailable/blocked
@@ -140,6 +178,6 @@ class Session:
         e.g. the LLM re-classifying a closing pleasantry as a new request."""
         return self.outcome is not None and self.outcome.status in TERMINAL_STATUSES
 
-    def record_action(self, kind: str, outcome: Outcome) -> None:
+    def record_action(self, kind: str, outcome: Outcome, context: dict | None = None) -> None:
         self.outcome = outcome
-        self.actions.append(ActionRecord(turn=self.turn_count, kind=kind, outcome=outcome))
+        self.actions.append(ActionRecord(turn=self.turn_count, kind=kind, outcome=outcome, context=context or {}))

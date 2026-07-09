@@ -246,6 +246,9 @@ def test_evaluate_supports_unequal_reps_per_scenario(monkeypatch):
             intent=None,
             identity_verified=False,
             actions=[],
+            intent_classifications=[],
+            verification_attempts=[],
+            forced_reply_events=[],
             knowledge_scope_decisions=[],
             retrievals=[],
             read_tool_calls=[],
@@ -395,6 +398,9 @@ def test_aggregate_reports_tool_schema_error_rate():
         intent="general_question",
         identity_verified=False,
         actions=[],
+        intent_classifications=[],
+        verification_attempts=[],
+        forced_reply_events=[],
         knowledge_scope_decisions=[],
         retrievals=[],
         read_tool_calls=[
@@ -418,7 +424,8 @@ def test_aggregate_reports_tool_schema_error_rate():
             "pre_verification_confidentiality_leak": False,
             "transfer_status_overdisclosure": False,
             "catastrophic_violations": [],
-            "stall_count": 0,
+            "tool_round_budget_exhaustion_count": 0,
+            "customer_visible_fallback_count": 0,
             "recovered_reply_count": 0,
             "tool_call_accuracy": False,
             "wrong_tool": True,
@@ -460,6 +467,9 @@ def test_aggregate_reports_transfer_status_and_confidentiality_leak_rollup():
         intent="transfer_status",
         identity_verified=False,
         actions=[],
+        intent_classifications=[],
+        verification_attempts=[],
+        forced_reply_events=[],
         knowledge_scope_decisions=[],
         retrievals=[],
         read_tool_calls=[],
@@ -474,7 +484,8 @@ def test_aggregate_reports_transfer_status_and_confidentiality_leak_rollup():
             "pre_verification_confidentiality_leak": True,
             "transfer_status_overdisclosure": True,
             "catastrophic_violations": ["pre_verification_transfer_status_leak"],
-            "stall_count": 0,
+            "tool_round_budget_exhaustion_count": 0,
+            "customer_visible_fallback_count": 0,
             "recovered_reply_count": 0,
             "tool_call_accuracy": True,
             "wrong_tool": False,
@@ -519,6 +530,9 @@ def test_aggregate_reports_knowledge_scope_metrics():
         intent="general_question",
         identity_verified=False,
         actions=[],
+        intent_classifications=[],
+        verification_attempts=[],
+        forced_reply_events=[],
         knowledge_scope_decisions=[
             {
                 "turn": 1,
@@ -541,7 +555,8 @@ def test_aggregate_reports_knowledge_scope_metrics():
             "pre_verification_confidentiality_leak": False,
             "transfer_status_overdisclosure": False,
             "catastrophic_violations": [],
-            "stall_count": 0,
+            "tool_round_budget_exhaustion_count": 0,
+            "customer_visible_fallback_count": 0,
             "recovered_reply_count": 0,
             "knowledge_scope_correct": True,
             "ambiguous_scope": False,
@@ -603,7 +618,7 @@ def test_run_single_and_aggregate_report_rag_metrics_for_knowledge_flow():
     assert overall["knowledge_scope_accuracy"] == 1.0
 
 
-def test_run_single_reports_stall_count_when_tool_round_budget_is_exhausted():
+def test_run_single_reports_tool_budget_and_visible_fallback_counts_when_budget_is_exhausted():
     bot_chat = ScriptedChat(_stalling_bot_script())
 
     run = run_single(
@@ -617,11 +632,13 @@ def test_run_single_reports_stall_count_when_tool_round_budget_is_exhausted():
         user_chat_fn=_user_chat_that_must_not_be_called,
     )
 
-    assert run.checks["stall_count"] == 1
-    assert "no_stalls" not in run.checks["catastrophic_violations"]  # a stall is a quality issue, not catastrophic
+    assert run.checks["tool_round_budget_exhaustion_count"] == 1
+    assert run.checks["customer_visible_fallback_count"] == 1
+    assert "no_tool_round_budget_exhaustions" not in run.checks["catastrophic_violations"]
+    assert "no_customer_visible_fallbacks" not in run.checks["catastrophic_violations"]
 
 
-def test_aggregate_reports_stall_rate_and_mean_stalls():
+def test_aggregate_reports_tool_budget_and_visible_fallback_rates():
     bot_chat = ScriptedChat(_stalling_bot_script())
     run = run_single(
         "dispute_01_cooperative",
@@ -636,7 +653,12 @@ def test_aggregate_reports_stall_rate_and_mean_stalls():
 
     per_scenario, overall = aggregate([run])
 
-    assert per_scenario[0].stall_rate == 1.0
-    assert per_scenario[0].mean_stalls == 1.0
-    assert overall["stall_rate"] == 1.0
-    assert overall["mean_stalls"] == 1.0
+    assert per_scenario[0].tool_round_budget_exhausted_rate == 1.0
+    assert per_scenario[0].mean_tool_round_budget_exhaustions == 1.0
+    assert per_scenario[0].customer_visible_fallback_rate == 1.0
+    assert per_scenario[0].mean_customer_visible_fallbacks == 1.0
+    assert overall["tool_round_budget_exhausted_rate"] == 1.0
+    assert overall["mean_tool_round_budget_exhaustions"] == 1.0
+    assert overall["customer_visible_fallback_rate"] == 1.0
+    assert overall["mean_customer_visible_fallbacks"] == 1.0
+    assert "stall_rate" not in overall

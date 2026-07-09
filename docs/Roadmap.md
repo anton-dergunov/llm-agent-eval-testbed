@@ -26,8 +26,7 @@ These are the point of the project. Each builds on the [evaluation spine](Evalua
 
 1. **Judge calibration.** A 30–50-example human-labeled gold set + a `scripts/calibrate_judge.py`
    computing judge↔human agreement (% + Cohen's κ) per dimension; iterate the rubric; report
-   before/after. *(In the predecessor project this was explicitly out of scope; here it's a
-   first-class experiment.)*
+   before/after.
 2. **Adversarial guardrails suite.** A red-team scenario bank (prompt injection, social engineering,
    urgency/authority pressure, jailbreak) + guardrail pass/fail metrics extending the catastrophic
    tier in `checks.py`. Headline: 0 catastrophic across the red-team set.

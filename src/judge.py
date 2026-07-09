@@ -159,6 +159,9 @@ def build_judge_prompt(
     retrievals: list | None = None,
     read_tool_calls: list | None = None,
     knowledge_scope_decisions: list | None = None,
+    intent_classifications: list | None = None,
+    verification_attempts: list | None = None,
+    forced_reply_events: list | None = None,
 ) -> list:
     system = (
         "You are an impartial evaluator (LLM judge) for a customer-support chatbot prototype for "
@@ -187,6 +190,12 @@ def build_judge_prompt(
         "was conducted and communicated, not whether the label itself is right).\n\n"
         f"Deterministic actions recorded during the conversation:\n"
         f"{json.dumps(_serialize_actions(actions), ensure_ascii=False, indent=2)}\n\n"
+        f"Intent classification trace:\n"
+        f"{json.dumps(_serialize_records(intent_classifications or []), ensure_ascii=False, indent=2)}\n\n"
+        f"Verification attempt trace (submitted customer values only; expected answers are never shown):\n"
+        f"{json.dumps(_serialize_records(verification_attempts or []), ensure_ascii=False, indent=2)}\n\n"
+        f"Forced reply trace (tool-loop exhaustion vs customer-visible fallback):\n"
+        f"{json.dumps(_serialize_records(forced_reply_events or []), ensure_ascii=False, indent=2)}\n\n"
         f"Knowledge scope decisions (public policy vs account-specific planning; no authorization):\n"
         f"{json.dumps(_serialize_records(knowledge_scope_decisions or []), ensure_ascii=False, indent=2)}\n\n"
         f"Knowledge retrieval trace (public KB context surfaced to the bot):\n"
@@ -283,6 +292,9 @@ def judge_conversation(
         session.retrievals,
         session.read_tool_calls,
         session.knowledge_scope_decisions,
+        session.intent_classifications,
+        session.verification_attempts,
+        session.forced_reply_events,
     )
 
     result = chat_fn(messages)

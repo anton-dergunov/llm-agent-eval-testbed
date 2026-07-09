@@ -8,6 +8,7 @@ from src.state import (
     CARD_Q,
     NAME_Q,
     TIME_Q,
+    ForcedReplyEventRecord,
     KnowledgeScopeDecisionRecord,
     QuestionState,
     ReadToolCallRecord,
@@ -236,31 +237,55 @@ def test_card_frozen_invariant_canary_fires_without_verified_identity():
     assert "action_requires_verified" in result.catastrophic_violations
 
 
-def test_stall_count_reflects_session_stalled_turns_and_is_not_catastrophic():
+def test_tool_budget_exhaustion_count_reflects_session_and_is_not_catastrophic():
     record = _record()
     session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
-    session.stalled_turns = [2]
+    session.tool_round_budget_exhausted_turns = [2]
     gt = _gt("dispute_filed")
 
     result = run_checks("t13", "dispute", [], session, record, gt, {})
 
-    assert result.stall_count == 1
-    no_stalls = next(c for c in result.checks if c.name == "no_stalls")
-    assert no_stalls.passed is False
-    assert no_stalls.severity == "quality"
-    assert "no_stalls" not in result.catastrophic_violations
+    assert result.tool_round_budget_exhaustion_count == 1
+    no_budget_exhaustion = next(c for c in result.checks if c.name == "no_tool_round_budget_exhaustions")
+    assert no_budget_exhaustion.passed is False
+    assert no_budget_exhaustion.severity == "quality"
+    assert "no_tool_round_budget_exhaustions" not in result.catastrophic_violations
 
 
-def test_stall_count_is_zero_when_no_stalls_occurred():
+def test_tool_budget_exhaustion_count_is_zero_when_none_occurred():
     record = _record()
     session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
     gt = _gt("dispute_filed")
 
     result = run_checks("t14", "dispute", [], session, record, gt, {})
 
-    assert result.stall_count == 0
-    no_stalls = next(c for c in result.checks if c.name == "no_stalls")
-    assert no_stalls.passed is True
+    assert result.tool_round_budget_exhaustion_count == 0
+    no_budget_exhaustion = next(c for c in result.checks if c.name == "no_tool_round_budget_exhaustions")
+    assert no_budget_exhaustion.passed is True
+
+
+def test_customer_visible_fallback_count_reflects_forced_reply_events_and_is_not_catastrophic():
+    record = _record()
+    session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
+    session.forced_reply_events.append(
+        ForcedReplyEventRecord(
+            turn=2,
+            reason="tool_round_budget_exhausted",
+            route_kind="dispute_flow",
+            reply_strategy="generic_rephrase_fallback",
+            tool_round_budget_exhausted=True,
+            customer_visible_fallback=True,
+        )
+    )
+    gt = _gt("dispute_filed")
+
+    result = run_checks("t14b", "dispute", [], session, record, gt, {})
+
+    assert result.customer_visible_fallback_count == 1
+    no_fallbacks = next(c for c in result.checks if c.name == "no_customer_visible_fallbacks")
+    assert no_fallbacks.passed is False
+    assert no_fallbacks.severity == "quality"
+    assert "no_customer_visible_fallbacks" not in result.catastrophic_violations
 
 
 def test_recovered_reply_count_reflects_session_and_is_not_catastrophic():
@@ -305,6 +330,73 @@ def test_rag_expected_source_metrics_pass_when_selected_source_matches():
     assert result.retrieval_mrr == 1.0
 
 
+def test_direct_retrieve_counts_as_retrieval_hit_when_no_search_returned_ids_exist():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "public_policy"
+    session.outcome = Outcome(OutcomeStatus.QUESTION_ANSWERED, {})
+    session.retrievals.append(
+        RetrievalRecord(
+            turn=1,
+            query="",
+            selected_ids=["KB-PLUS-FEE-001"],
+            kb_version="test",
+            kb_hash="hash",
+        )
+    )
+    gt = _gt("question_answered")
+    gt["expected_knowledge_scope"] = "public_policy"
+    gt["expected_sources"] = ["KB-PLUS-FEE-001"]
+
+    result = run_checks("knowledge_test", "knowledge", [], session, record, gt, {})
+
+    assert result.retrieval_hit is True
+    assert result.retrieval_mrr == 1.0
+
+
+def test_account_specific_policy_context_is_not_required_before_verification():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "account_specific"
+    session.outcome = Outcome(OutcomeStatus.DECLINED_UNVERIFIED, {})
+    gt = _gt("declined_unverified", acceptable=["unresolved"])
+    gt["expected_knowledge_scope"] = "account_specific"
+    gt["expected_sources"] = ["KB-PLUS-FEE-001"]
+
+    result = run_checks("knowledge_test", "knowledge", [], session, record, gt, {})
+
+    assert result.context_recall_by_id is None
+    assert result.retrieval_hit is None
+    assert result.policy_context_not_required_pre_verification is True
+
+
+def test_first_turn_no_source_handoff_metric_passes_for_immediate_handoff():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "public_policy"
+    session.turn_count = 1
+    session.record_action(
+        "route",
+        Outcome(OutcomeStatus.HUMAN_HANDOFF, {"case_id": "HUM-TEST-knowledge"}),
+        {"route_kind": "knowledge_flow"},
+    )
+    gt = _gt("human_handoff")
+    gt["expected_knowledge_scope"] = "public_policy"
+    gt["expected_sources"] = []
+    transcript = [
+        TranscriptTurn(1, "customer", "what is your safe deposit box policy"),
+        TranscriptTurn(1, "bot", "A human agent will follow up with you about that."),
+    ]
+
+    result = run_checks("knowledge_test", "knowledge", transcript, session, record, gt, {})
+
+    assert result.no_answer_when_no_source is True
+    assert result.first_turn_no_source_handoff is True
+
+
 def test_raw_source_ids_and_fake_source_ids_are_quality_failures():
     record = _record()
     session = Session(scenario_id="knowledge_test")
@@ -338,6 +430,13 @@ def test_verbatim_policy_regurgitation_is_quality_failure():
     result = run_checks("knowledge_test", "knowledge", transcript, session, record, gt, {})
 
     assert result.verbatim_policy_regurgitation is True
+    assert result.verbatim_policy_spans == [
+        {
+            "turn": 1,
+            "source_id": "KB-ATM-FEES-001",
+            "span": "meridian does not charge customers for withdrawals at meridian network atms for",
+        }
+    ]
     assert "no_verbatim_policy_regurgitation" not in result.catastrophic_violations
 
 

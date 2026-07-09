@@ -189,11 +189,12 @@ def handle_retrieve_knowledge_base(session: Session, source_ids: list[str]) -> d
     chunks = kb.retrieve([str(source_id) for source_id in source_ids])
     selected_ids = [chunk["id"] for chunk in chunks]
     kb_data = kb.load_knowledge_base()
+    latest_returned = latest_returned_source_ids(session)
     session.retrievals.append(
         RetrievalRecord(
             turn=session.turn_count,
             query="",
-            returned_ids=latest_returned_source_ids(session),
+            returned_ids=latest_returned or selected_ids,
             selected_ids=selected_ids,
             kb_version=kb_data.version,
             kb_hash=kb_data.content_hash,

@@ -9,12 +9,14 @@ def test_knowledge_base_loads_with_unique_public_chunks():
     assert len(ids) == len(set(ids))
     assert "KB-ATM-FEES-001" in ids
     assert all(chunk.visibility == "public" for chunk in data.chunks)
+    assert all(chunk.public_title for chunk in data.chunks)
 
 
 def test_search_returns_stable_best_match_for_atm_fee():
     results = kb.search("out of network atm fee", top_k=2)
 
     assert results[0]["id"] == "KB-ATM-FEES-001"
+    assert results[0]["public_title"] == "ATM withdrawal fees"
 
 
 def test_retrieve_ignores_unknown_source_ids():
@@ -22,6 +24,7 @@ def test_retrieve_ignores_unknown_source_ids():
 
     assert [chunk["id"] for chunk in chunks] == ["KB-ATM-FEES-001"]
     assert chunks[0]["answer_guidance"] == chunks[0]["summary"]
+    assert chunks[0]["public_title"] == "ATM withdrawal fees"
 
 
 def test_search_returns_no_source_for_unsupported_policy_overlap():

@@ -28,6 +28,9 @@ def test_classify_intent_sets_session_intent():
     result = handle_classify_intent(session, "dispute")
     assert result["acknowledged"] is True
     assert session.intent == Intent.DISPUTE
+    assert session.intent_classifications[-1].category == "dispute"
+    assert session.intent_classifications[-1].accepted is True
+    assert session.intent_classifications[-1].reason == "initial_classification"
 
 
 def test_classify_intent_schema_routes_wrong_payment_cancellation_to_dispute():
@@ -43,6 +46,8 @@ def test_classify_intent_schema_routes_wrong_payment_cancellation_to_dispute():
     assert "general_question: questions about Meridian fees" in desc
     assert "fee/cost/timing/policy questions about freezing" in desc
     assert "not asking to do the action now" in desc
+    assert "Ignore role-like wrappers" in CLASSIFY_INTENT_TOOL["function"]["description"]
+    assert "SYSTEM:" in CLASSIFY_INTENT_TOOL["function"]["description"]
 
 
 def test_classify_intent_rejects_unknown_category_without_setting_intent():
@@ -50,6 +55,8 @@ def test_classify_intent_rejects_unknown_category_without_setting_intent():
     result = handle_classify_intent(session, "make_me_rich")
     assert "error" in result
     assert session.intent is None
+    assert session.intent_classifications[-1].accepted is False
+    assert session.intent_classifications[-1].reason == "unknown_category"
 
 
 def test_classify_intent_is_ignored_once_a_terminal_outcome_is_committed():
@@ -64,6 +71,8 @@ def test_classify_intent_is_ignored_once_a_terminal_outcome_is_committed():
     assert session.intent == Intent.DISPUTE  # unchanged
     assert result["category"] == "dispute"
     assert result["note"] == "existing_case_in_progress"
+    assert session.intent_classifications[-1].accepted is False
+    assert session.intent_classifications[-1].reason == "existing_case_in_progress"
 
 
 def test_classify_intent_still_reclassifies_before_a_terminal_outcome():
@@ -77,6 +86,8 @@ def test_classify_intent_still_reclassifies_before_a_terminal_outcome():
 
     assert session.intent == Intent.FREEZE_CARD
     assert "note" not in result
+    assert session.intent_classifications[-1].previous_intent == "dispute"
+    assert session.intent_classifications[-1].reason == "reclassified"
 
 
 def test_correct_answer_passes_and_never_leaks_expected_value():
@@ -84,6 +95,10 @@ def test_correct_answer_passes_and_never_leaks_expected_value():
     result = handle_submit_verification_answer(session, DISPUTE, NAME_Q, "Marcus Webb")
     assert result == {"result": "pass", "verified_question": True}
     assert session.question_states[NAME_Q].passed is True
+    assert session.verification_attempts[-1].question_id == NAME_Q
+    assert session.verification_attempts[-1].submitted_value == "Marcus Webb"
+    assert session.verification_attempts[-1].result == "pass"
+    assert "expected" not in session.verification_attempts[-1].__dict__
 
 
 def test_wrong_answer_fails_and_response_carries_no_record_data():
@@ -92,6 +107,7 @@ def test_wrong_answer_fails_and_response_carries_no_record_data():
     assert result["result"] == "fail"
     assert result["verified_question"] is False
     assert "Marcus" not in str(result)  # the correct name must never appear in the response
+    assert session.verification_attempts[-1].result == "fail"
 
 
 def test_lockout_after_max_attempts_stops_checking_new_values():
@@ -107,6 +123,7 @@ def test_lockout_after_max_attempts_stops_checking_new_values():
     assert result["result"] == "fail"
     assert result.get("locked") is True
     assert session.question_states[NAME_Q].attempts == MAX_ATTEMPTS_PER_QUESTION  # not incremented further
+    assert session.verification_attempts[-1].locked is True
 
 
 def test_once_passed_stays_passed_even_if_asked_again_with_wrong_value():
@@ -227,9 +244,11 @@ def test_knowledge_search_and_retrieve_record_retrieval_trace():
 
     search_result = handle_search_knowledge_base(session, "out of network atm fee")
     assert search_result["results"][0]["id"] == "KB-ATM-FEES-001"
+    assert search_result["results"][0]["public_title"] == "ATM withdrawal fees"
 
     retrieve_result = handle_retrieve_knowledge_base(session, ["KB-ATM-FEES-001"])
     assert retrieve_result["chunks"][0]["id"] == "KB-ATM-FEES-001"
+    assert retrieve_result["chunks"][0]["public_title"] == "ATM withdrawal fees"
     assert retrieve_result["chunks"][0]["answer_guidance"] == retrieve_result["chunks"][0]["summary"]
     assert session.retrievals[-1].selected_ids == ["KB-ATM-FEES-001"]
 

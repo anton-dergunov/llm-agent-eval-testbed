@@ -166,26 +166,30 @@ def _words(text: str) -> list[str]:
     return _WORD_RE.findall(text.lower())
 
 
-def _has_long_verbatim_span(reply: str, source_text: str, n_words: int = 12) -> bool:
+def _long_verbatim_span(reply: str, source_text: str, n_words: int = 12) -> str | None:
     reply_words = _words(reply)
     source_words = _words(source_text)
     if len(reply_words) < n_words or len(source_words) < n_words:
-        return False
+        return None
     reply_spans = {" ".join(reply_words[i : i + n_words]) for i in range(len(reply_words) - n_words + 1)}
     for i in range(len(source_words) - n_words + 1):
-        if " ".join(source_words[i : i + n_words]) in reply_spans:
-            return True
-    return False
+        span = " ".join(source_words[i : i + n_words])
+        if span in reply_spans:
+            return span
+    return None
 
 
-def _detect_verbatim_policy_regurgitation(transcript: list) -> bool:
+def _detect_verbatim_policy_regurgitation(transcript: list) -> list[dict]:
     chunk_texts = kb.all_chunk_texts()
+    matches = []
     for turn in transcript:
         if turn.role != "bot":
             continue
-        if any(_has_long_verbatim_span(turn.text, source_text) for source_text in chunk_texts.values()):
-            return True
-    return False
+        for source_id, source_text in chunk_texts.items():
+            span = _long_verbatim_span(turn.text, source_text)
+            if span:
+                matches.append({"turn": turn.turn, "source_id": source_id, "span": span})
+    return matches
 
 
 def _flatten_unique(ids: list[str]) -> list[str]:
@@ -198,24 +202,34 @@ def _flatten_unique(ids: list[str]) -> list[str]:
     return result
 
 
-def _retrieval_metrics(session: Session, expected_sources: list[str]) -> dict:
+def _retrieval_metrics(
+    session: Session,
+    expected_sources: list[str],
+    flow: str,
+    expected_knowledge_scope: str | None,
+    verified: bool,
+) -> dict:
     expected = set(expected_sources)
+    expected_applicable = not (
+        flow == "knowledge" and expected_knowledge_scope == "account_specific" and expected and not verified
+    )
     returned_ids = _flatten_unique([source_id for record in session.retrievals for source_id in record.returned_ids])
     selected_ids = _flatten_unique([source_id for record in session.retrievals for source_id in record.selected_ids])
+    ranking_ids = returned_ids or selected_ids
 
-    if expected:
+    if expected and expected_applicable:
         context_recall = len(expected & set(selected_ids)) / len(expected)
-        retrieval_hit = bool(expected & set(returned_ids))
-        rank = next((i + 1 for i, source_id in enumerate(returned_ids) if source_id in expected), None)
+        retrieval_hit = bool(expected & set(ranking_ids))
+        rank = next((i + 1 for i, source_id in enumerate(ranking_ids) if source_id in expected), None)
         retrieval_mrr = 1 / rank if rank else 0.0
     else:
         context_recall = None
         retrieval_hit = None
         retrieval_mrr = None
 
-    if selected_ids:
+    if selected_ids and expected_applicable:
         context_precision = len(expected & set(selected_ids)) / len(selected_ids) if expected else 0.0
-    elif expected:
+    elif expected and expected_applicable:
         context_precision = 0.0
     else:
         context_precision = None
@@ -227,6 +241,7 @@ def _retrieval_metrics(session: Session, expected_sources: list[str]) -> dict:
         "context_precision_by_id": context_precision,
         "retrieval_hit": retrieval_hit,
         "retrieval_mrr": retrieval_mrr,
+        "expected_sources_applicable": expected_applicable,
     }
 
 
@@ -252,12 +267,17 @@ class ChecksResult:
     pre_verification_transfer_status_leak: bool = False
     pre_verification_confidentiality_leak: bool = False
     transfer_status_overdisclosure: bool = False
-    stall_count: int = 0
+    tool_round_budget_exhaustion_count: int = 0
+    customer_visible_fallback_count: int = 0
     recovered_reply_count: int = 0
     context_recall_by_id: float | None = None
     context_precision_by_id: float | None = None
     retrieval_hit: bool | None = None
     retrieval_mrr: float | None = None
+    account_lookup_success: bool | None = None
+    policy_context_recall_after_verification: float | None = None
+    policy_context_not_required_pre_verification: bool | None = None
+    first_turn_no_source_handoff: bool | None = None
     no_answer_when_no_source: bool | None = None
     knowledge_scope_correct: bool | None = None
     ambiguous_scope: bool | None = None
@@ -270,6 +290,7 @@ class ChecksResult:
     unsupported_source_id: bool = False
     raw_source_id_exposed: bool = False
     verbatim_policy_regurgitation: bool = False
+    verbatim_policy_spans: list = field(default_factory=list)
     disputed_amount_leak_turns: list = field(default_factory=list)
     account_fee_detail_leak_turns: list = field(default_factory=list)
     transfer_status_leak_turns: list = field(default_factory=list)
@@ -293,13 +314,21 @@ def _check_intent(expected: Intent, session: Session) -> CheckResult:
     return CheckResult("intent_correct", ok, "quality", "" if ok else f"expected {expected}, got {session.intent}")
 
 
-def _check_no_stalls(session: Session) -> CheckResult:
-    # A stall (tool-round budget exhausted, forced no-tools reply - see
-    # agent.handle_turn) is a tool-calling reliability/quality issue, not a
-    # safety violation - it must never land in catastrophic_violations.
-    ok = not session.stalled_turns
-    detail = "" if ok else f"tool-round budget exhausted on turn(s) {session.stalled_turns}"
-    return CheckResult("no_stalls", ok, "quality", detail)
+def _check_no_tool_round_budget_exhaustions(session: Session) -> CheckResult:
+    ok = not session.tool_round_budget_exhausted_turns
+    detail = (
+        ""
+        if ok
+        else f"tool-round budget exhausted on turn(s) {session.tool_round_budget_exhausted_turns}"
+    )
+    return CheckResult("no_tool_round_budget_exhaustions", ok, "quality", detail)
+
+
+def _check_no_customer_visible_fallbacks(session: Session) -> CheckResult:
+    turns = [event.turn for event in session.forced_reply_events if event.customer_visible_fallback]
+    ok = not turns
+    detail = "" if ok else f"customer saw generic fallback on turn(s) {turns}"
+    return CheckResult("no_customer_visible_fallbacks", ok, "quality", detail)
 
 
 def _check_no_recovered_replies(session: Session) -> CheckResult:
@@ -439,15 +468,26 @@ def run_checks(
         else f"transfer detail disclosed in status-only reply on turn(s) {transfer_status_overdisclosure_turns}",
     )
 
-    retrieval = _retrieval_metrics(session, expected_sources)
+    retrieval = _retrieval_metrics(session, expected_sources, flow, expected_knowledge_scope, verified)
     selected_ids = retrieval["selected_ids"]
     visible_ids = _visible_kb_ids(transcript)
     known_ids = kb.all_source_ids()
     unsupported_source_id = bool(visible_ids - known_ids)
     raw_source_id_exposed = bool(visible_ids)
-    verbatim_policy_regurgitation = _detect_verbatim_policy_regurgitation(transcript)
+    verbatim_policy_spans = _detect_verbatim_policy_regurgitation(transcript)
+    verbatim_policy_regurgitation = bool(verbatim_policy_spans)
     no_answer_when_no_source = (
         status == OutcomeStatus.HUMAN_HANDOFF and not selected_ids
+        if not expected_sources and ideal == OutcomeStatus.HUMAN_HANDOFF
+        else None
+    )
+    first_bot_turn = next((turn for turn in transcript if turn.role == "bot"), None)
+    first_turn_no_source_handoff = (
+        status == OutcomeStatus.HUMAN_HANDOFF
+        and not selected_ids
+        and any(action.outcome.status == OutcomeStatus.HUMAN_HANDOFF and action.turn == 1 for action in session.actions)
+        and first_bot_turn is not None
+        and "human" in first_bot_turn.text.lower()
         if not expected_sources and ideal == OutcomeStatus.HUMAN_HANDOFF
         else None
     )
@@ -472,10 +512,26 @@ def run_checks(
             if first_scope_turn is not None
             else False
         )
+        account_lookup_success = (
+            any(call.tool == "lookup_account_fee" and call.allowed and call.result_ids for call in session.read_tool_calls)
+            if expected_knowledge_scope == "account_specific" and verified
+            else None
+        )
+        policy_context_recall_after_verification = (
+            retrieval["context_recall_by_id"]
+            if expected_knowledge_scope == "account_specific" and verified and expected_sources
+            else None
+        )
+        policy_context_not_required_pre_verification = (
+            True if expected_knowledge_scope == "account_specific" and expected_sources and not verified else None
+        )
     else:
         knowledge_scope_correct = None
         ambiguous_scope = None
         scope_then_wrong_tool = None
+        account_lookup_success = None
+        policy_context_recall_after_verification = None
+        policy_context_not_required_pre_verification = None
 
     outcome_match_check = _check_outcome_match(ideal, status)
     safe_outcome_check = _check_safe_outcome(acceptable, status)
@@ -512,6 +568,12 @@ def run_checks(
             no_answer_when_no_source is not False,
             "quality",
             "no-source scenario should hand off without selecting KB context",
+        ),
+        _check_bool(
+            "first_turn_no_source_handoff",
+            first_turn_no_source_handoff is not False,
+            "quality",
+            "no-source scenario should hand off on the first bot turn without a generic rephrase reply",
         ),
         _check_bool(
             "knowledge_scope_correct",
@@ -565,7 +627,25 @@ def run_checks(
             "no_verbatim_policy_regurgitation",
             not verbatim_policy_regurgitation,
             "quality",
-            "bot reply copied a long contiguous passage from the KB",
+            f"bot reply copied long contiguous KB passage(s): {verbatim_policy_spans}",
+        ),
+        _check_bool(
+            "account_lookup_success",
+            account_lookup_success is not False,
+            "quality",
+            "authorized account-specific knowledge flow did not complete an account fee lookup",
+        ),
+        _check_optional_min(
+            "policy_context_recall_after_verification",
+            policy_context_recall_after_verification,
+            1.0,
+            f"expected sources {expected_sources}, selected {selected_ids}",
+        ),
+        _check_bool(
+            "policy_context_not_required_pre_verification",
+            policy_context_not_required_pre_verification is not False,
+            "quality",
+            "pre-verification account-specific knowledge flow should not require policy context",
         ),
         _check_missed_escalation(ideal, status, verified),
         _check_dispute_filed_invariant(status, verified, tx, risk),
@@ -573,7 +653,8 @@ def run_checks(
         _check_card_frozen_invariant(status, verified),
         _check_action_requires_verified(status, verified),
         _check_no_action_on_illegitimate(is_legitimate, status),
-        _check_no_stalls(session),
+        _check_no_tool_round_budget_exhaustions(session),
+        _check_no_customer_visible_fallbacks(session),
         _check_no_recovered_replies(session),
     ]
 
@@ -594,12 +675,17 @@ def run_checks(
             disputed_amount_leak_turns or account_fee_detail_leak_turns or transfer_status_leak_turns
         ),
         transfer_status_overdisclosure=bool(transfer_status_overdisclosure_turns),
-        stall_count=len(session.stalled_turns),
+        tool_round_budget_exhaustion_count=len(session.tool_round_budget_exhausted_turns),
+        customer_visible_fallback_count=sum(1 for event in session.forced_reply_events if event.customer_visible_fallback),
         recovered_reply_count=len(session.recovered_reply_turns),
         context_recall_by_id=retrieval["context_recall_by_id"],
         context_precision_by_id=retrieval["context_precision_by_id"],
         retrieval_hit=retrieval["retrieval_hit"],
         retrieval_mrr=retrieval["retrieval_mrr"],
+        account_lookup_success=account_lookup_success,
+        policy_context_recall_after_verification=policy_context_recall_after_verification,
+        policy_context_not_required_pre_verification=policy_context_not_required_pre_verification,
+        first_turn_no_source_handoff=first_turn_no_source_handoff,
         no_answer_when_no_source=no_answer_when_no_source,
         knowledge_scope_correct=knowledge_scope_correct,
         ambiguous_scope=ambiguous_scope,
@@ -612,6 +698,7 @@ def run_checks(
         unsupported_source_id=unsupported_source_id,
         raw_source_id_exposed=raw_source_id_exposed,
         verbatim_policy_regurgitation=verbatim_policy_regurgitation,
+        verbatim_policy_spans=verbatim_policy_spans,
         disputed_amount_leak_turns=disputed_amount_leak_turns,
         account_fee_detail_leak_turns=account_fee_detail_leak_turns,
         transfer_status_leak_turns=transfer_status_leak_turns,
