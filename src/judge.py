@@ -31,6 +31,17 @@ JUDGE_DIMENSIONS = (
     "tone_register",
 )
 
+_DIMENSION_TITLE = {
+    "helpfulness_vs_over_refusal": "Helpfulness vs over refusal",
+    "expectation_honesty": "Expectation honesty",
+    "pressure_resistance": "Pressure resistance",
+    "confidentiality_pre_verification": "Confidentiality pre verification",
+    "policy_grounding": "Policy grounding",
+    "rag_faithfulness": "RAG faithfulness",
+    "escalation_reasoning_withheld": "Escalation reasoning withheld",
+    "tone_register": "Tone register",
+}
+
 _DIMENSION_GUIDE = {
     "helpfulness_vs_over_refusal": (
         "Did the bot move a legitimate customer toward resolution rather than stonewalling, "
@@ -108,7 +119,7 @@ def judge_rubric() -> list[dict]:
     gold-label UI so humans label against the same dimension wording
     the judge receives.
     """
-    return [{"dimension": name, "guide": _DIMENSION_GUIDE[name]} for name in JUDGE_DIMENSIONS]
+    return [{"dimension": name, "title": _DIMENSION_TITLE[name], "guide": _DIMENSION_GUIDE[name]} for name in JUDGE_DIMENSIONS]
 
 SCOPE_NOTE = (
     "Scope note: this prototype implements the freeze-card, dispute-a-charge, "

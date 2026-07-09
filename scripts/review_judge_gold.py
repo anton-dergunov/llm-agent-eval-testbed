@@ -36,14 +36,13 @@ from src.records import _find_scenario  # noqa: E402
 
 VERDICTS = ("pass", "partial", "fail")
 VERDICT_UNSET = "Unset"
-VERDICT_CHOICES = (VERDICT_UNSET, *VERDICTS)
+VERDICT_CHOICES = (("Unlabeled", VERDICT_UNSET), ("Pass", "pass"), ("Partial", "partial"), ("Fail", "fail"))
 STATE_UNLABELED = "Unlabeled"
 STATE_NA = "N/A"
 STATE_APPLICABLE = "Applicable"
 DIMENSION_STATES = (STATE_UNLABELED, STATE_NA, STATE_APPLICABLE)
 SCORES = ("1", "2", "3", "4", "5")
-SCORE_UNSET = "Unset"
-SCORE_CHOICES = (SCORE_UNSET, *SCORES)
+SCORE_CHOICES = SCORES
 
 
 CHECK_EXPLANATIONS = {
@@ -81,37 +80,55 @@ body, .gradio-container {
 }
 .gradio-container { max-width: none !important; padding: 8px 10px 56px !important; }
 footer, .api-info, .built-with, .show-api { display: none !important; }
-.compact-header {
+.workspace { gap: 10px !important; }
+.nav-row {
   position: sticky; top: 0; z-index: 20;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 0 8px;
   background: #ffffff;
   border: 1px solid #d9dee7;
   border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 14px;
-  line-height: 1.35;
+  padding: 7px 8px;
   box-shadow: 0 1px 8px rgba(22, 30, 46, 0.06);
 }
-.header-scenario { font-weight: 750; color: #111827; white-space: normal; word-break: break-word; }
-.header-pill {
-  display: inline-block; margin-left: 6px; padding: 2px 7px;
-  border: 1px solid #d9dee7; border-radius: 999px; background: #f8fafc;
-}
-.workspace { gap: 10px !important; }
-.nav-row {
-  align-items: center !important;
-  gap: 6px !important;
-  margin: 6px 0 8px;
-}
 .nav-row button {
-  min-width: 36px !important;
-  max-width: 42px !important;
-  padding: 4px 8px !important;
+  min-width: 42px !important;
+  max-width: 48px !important;
+  padding: 5px 10px !important;
   border-radius: 7px !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
 }
 .jump-dropdown {
   min-width: 220px !important;
+  flex: 1 1 auto !important;
 }
 .jump-dropdown label { display: none !important; }
+.nav-row .jump-dropdown,
+.nav-row .jump-dropdown > div,
+.nav-row .jump-dropdown .wrap,
+.nav-row .jump-dropdown .container {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+.nav-row .jump-dropdown input,
+.nav-row .jump-dropdown [role="combobox"] {
+  border: 1px solid #d7dde8 !important;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+.progress-label {
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 750;
+  color: #172033;
+  padding: 4px 0 4px 14px;
+  text-align: right;
+}
 .panel {
   background: #fff;
   border: 1px solid #d9dee7;
@@ -136,7 +153,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   line-height: 1.42;
 }
 .customer .bubble { background: #eef4ff; border-color: #cad8f2; }
-.bot .bubble { background: #f7f7f8; border-color: #d8dee6; }
+.bot .bubble { background: #f8fafc; border-color: #d4dce8; }
 .speaker { font-size: 11px; font-weight: 750; color: #4b5563; margin-bottom: 3px; }
 .turn-events {
   margin: 3px 0 4px;
@@ -171,34 +188,72 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   vertical-align: top;
 }
 .diag-table code { white-space: nowrap; }
-.label-card {
+.label-panel {
   background: #fff;
   border: 1px solid #d9dee7;
   border-radius: 8px;
-  padding: 7px 8px 8px;
-  margin-bottom: 6px;
+  padding: 8px 10px;
 }
-.dim-title {
-  font-weight: 750;
+.verdict-row {
+  align-items: center !important;
+  gap: 6px !important;
+  border-bottom: 1px solid #cfd6e2;
+  padding: 6px 0 10px;
+  margin-bottom: 4px;
+}
+.control-title {
+  min-width: 160px;
   color: #111827;
+  font-size: 13px;
+  font-weight: 750;
+}
+.dimension-block {
+  border-bottom: 1px solid #e6eaf1;
+  padding: 8px 0;
+}
+.dimension-block:last-child { border-bottom: 0; }
+.dimension-controls {
+  align-items: center !important;
+  gap: 8px !important;
+}
+.dimension-title {
+  color: #111827;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: normal;
+}
+.rubric-details {
+  margin-top: 4px;
+}
+.rubric-summary {
+  color: #64748b;
   cursor: pointer;
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
   list-style: none;
-  margin-bottom: 5px;
+  padding: 2px 0;
 }
-.dim-title::-webkit-details-marker { display: none; }
-.dim-title:after {
-  content: "show rubric";
-  float: right;
-  color: #6b7280;
-  font-size: 11px;
-  font-weight: 600;
+.rubric-summary::-webkit-details-marker { display: none; }
+.rubric-summary:after {
+  content: "?";
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #cfd6e2;
+  border-radius: 999px;
+  margin-left: 2px;
 }
-details[open] > .dim-title:after { content: "hide rubric"; }
+details[open] > .rubric-summary:after {
+  content: "×";
+}
 .rubric-text {
   color: #374151;
   font-size: 13px;
   line-height: 1.42;
-  margin: 4px 0 6px;
+  margin: 4px 0 0;
+  max-width: 100%;
 }
 .rubric-question {
   font-style: italic;
@@ -226,6 +281,15 @@ details[open] > .dim-title:after { content: "hide rubric"; }
 .pager-note { font-size: 12px; color: #4b5563; }
 .gradio-container label, .gradio-container .wrap { font-size: 13px !important; }
 .score-radio, .state-radio, .verdict-radio { margin: 2px 0 !important; }
+.score-radio fieldset, .state-radio fieldset, .verdict-radio fieldset {
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+.score-radio .wrap, .state-radio .wrap, .verdict-radio .wrap {
+  gap: 3px !important;
+  align-items: center !important;
+}
 .score-radio label, .state-radio label, .verdict-radio label {
   border: 1px solid #cfd6e2 !important;
   border-radius: 7px !important;
@@ -235,21 +299,28 @@ details[open] > .dim-title:after { content: "hide rubric"; }
   min-height: 28px !important;
   line-height: 1.2 !important;
 }
+.score-radio label > span, .state-radio label > span, .verdict-radio label > span {
+  padding-left: 0 !important;
+  margin-left: 0 !important;
+}
 .score-radio input, .state-radio input, .verdict-radio input { display: none !important; }
 .score-radio label:has(input:checked), .state-radio label:has(input:checked), .verdict-radio label:has(input:checked) {
   background: #1f6feb !important;
   border-color: #1f6feb !important;
   color: #ffffff !important;
 }
-.verdict-radio label:first-of-type, .state-radio label:first-of-type, .score-radio label:first-of-type {
+.verdict-radio label:first-of-type, .state-radio label:first-of-type {
   color: #6b7280 !important;
 }
 .verdict-radio label:first-of-type:has(input:checked),
-.state-radio label:first-of-type:has(input:checked),
-.score-radio label:first-of-type:has(input:checked) {
+.state-radio label:first-of-type:has(input:checked) {
   background: #f3f4f6 !important;
   border-color: #cfd6e2 !important;
   color: #374151 !important;
+}
+.score-radio {
+  border-left: 1px solid #d8dee8;
+  padding-left: 8px !important;
 }
 @media (max-width: 900px) {
   .chat-scroll { max-height: none; }
@@ -319,10 +390,20 @@ def rubric_html(text: str) -> str:
     return "".join(pieces)
 
 
+def rubric_details_html(item: dict) -> str:
+    title = html.escape(item["title"])
+    return (
+        '<details class="rubric-details">'
+        f'<summary class="rubric-summary" aria-label="Show scoring guide for {title}"></summary>'
+        f'{item["html"]}</details>'
+    )
+
+
 def formatted_rubric() -> list[dict]:
     return [
         {
             "dimension": item["dimension"],
+            "title": item["title"],
             "guide": item["guide"],
             "formatted_guide": format_rubric_for_humans(item["guide"]),
             "html": rubric_html(item["guide"]),
@@ -414,25 +495,25 @@ def build_label(
     return label
 
 
-def label_to_control_values(label: dict | None) -> tuple[str, list[str], list[str]]:
+def label_to_control_values(label: dict | None) -> tuple[str, list[str], list[str | None]]:
     if not label:
-        return VERDICT_UNSET, [STATE_UNLABELED] * len(JUDGE_DIMENSIONS), [SCORE_UNSET] * len(JUDGE_DIMENSIONS)
+        return VERDICT_UNSET, [STATE_UNLABELED] * len(JUDGE_DIMENSIONS), [None] * len(JUDGE_DIMENSIONS)
     verdict = label.get("overall_verdict") if label.get("overall_verdict") in VERDICTS else VERDICT_UNSET
     by_dim = {item.get("dimension"): item for item in label.get("dimensions", [])}
     states: list[str] = []
-    scores: list[str] = []
+    scores: list[str | None] = []
     for dimension in JUDGE_DIMENSIONS:
         item = by_dim.get(dimension) or {}
         if item.get("label_state") == "not_applicable" or item.get("applicable") is False:
             states.append(STATE_NA)
-            scores.append(SCORE_UNSET)
+            scores.append(None)
         elif item.get("label_state") == "applicable" or item.get("applicable") is True:
             states.append(STATE_APPLICABLE)
             score = item.get("score")
-            scores.append(str(score) if isinstance(score, int) and 1 <= score <= 5 else SCORE_UNSET)
+            scores.append(str(score) if isinstance(score, int) and 1 <= score <= 5 else None)
         else:
             states.append(STATE_UNLABELED)
-            scores.append(SCORE_UNSET)
+            scores.append(None)
     return verdict, states, scores
 
 
@@ -577,28 +658,24 @@ def scenario_yaml(scenario_id: str) -> str:
     return _safe_yaml(_find_scenario(scenario_id))
 
 
-def render_header(example: dict, labels: dict[str, dict], sample_examples: list[dict]) -> str:
-    complete, draft, unlabeled = progress_counts(sample_examples, labels)
-    incomplete = draft + unlabeled
-    checks = example["run"].get("checks", {})
-    return (
-        '<div class="compact-header">'
-        f'<span class="header-scenario">{html.escape(example["scenario_id"])}</span>'
-        f'<span class="header-pill">ideal: {html.escape(str(checks.get("ideal_outcome") or "n/a"))}</span>'
-        f'<span class="header-pill">final: {html.escape(str(example["run"].get("final_outcome") or "none"))}</span>'
-        f'<span class="header-pill">labeled {complete}/{len(sample_examples)}</span>'
-        f'<span class="header-pill">incomplete {incomplete}</span>'
-        "</div>"
-    )
+def progress_html(sample_examples: list[dict], labels: dict[str, dict]) -> str:
+    complete, _, _ = progress_counts(sample_examples, labels)
+    return f'<div class="progress-label">Labeled: {complete}/{len(sample_examples)}</div>'
 
 
 def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> list[str]:
     choices = []
     for idx, example in enumerate(sample_examples):
         status = label_status(labels.get(example["example_id"]))
-        label = "complete" if status == "complete" else "incomplete"
-        rep = example.get("rep", "?")
-        choices.append(f"{idx + 1}/{len(sample_examples)} · {example['scenario_id']} · rep {rep} · {label}")
+        marker = "✓" if status == "complete" else "★"
+        run = example.get("run", {})
+        checks = run.get("checks", {})
+        ideal = checks.get("ideal_outcome") or "n/a"
+        final = run.get("final_outcome") or "none"
+        choices.append(
+            f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']} · "
+            f"Ideal: {ideal} · Final: {final}"
+        )
     return choices
 
 
@@ -609,7 +686,8 @@ def example_value(index: int, sample_examples: list[dict], labels: dict[str, dic
 def example_index(value: str | None, current: int) -> int:
     if not value:
         return current
-    first = value.split("/", maxsplit=1)[0]
+    without_marker = value[2:] if len(value) > 2 and value[1] == " " else value
+    first = without_marker.split("/", maxsplit=1)[0]
     return max(0, int(first) - 1) if first.isdigit() else current
 
 
@@ -633,25 +711,26 @@ class LabelingApp:
         complete, draft, unlabeled = progress_counts(self.sample_examples, labels)
         return self.args.analysis_mode or (complete == len(self.sample_examples) and draft == 0 and unlabeled == 0)
 
-    def _score_updates(self, states: list[str], scores: list[str]) -> list[Any]:
+    def _score_updates(self, states: list[str], scores: list[str | None]) -> list[Any]:
         updates = []
         for state, score in zip(states, scores):
             updates.append(
                 component_update(
-                    value=score if state == STATE_APPLICABLE else SCORE_UNSET,
+                    value=score if state == STATE_APPLICABLE else None,
                     visible=state == STATE_APPLICABLE,
                     interactive=state == STATE_APPLICABLE,
                 )
             )
         return updates
 
-    def autosave_outputs(self, index: int, labels: dict[str, dict], states: list[str], scores: list[str]) -> list[Any]:
+    def autosave_outputs(
+        self, index: int, labels: dict[str, dict], states: list[str], scores: list[str | None]
+    ) -> list[Any]:
         index = max(0, min(index, max(len(self.sample_examples) - 1, 0)))
-        example = self.sample_examples[index]
         choices = example_choices(self.sample_examples, labels)
         return [
-            render_header(example, labels, self.sample_examples),
             component_update(choices=choices, value=example_value(index, self.sample_examples, labels)),
+            progress_html(self.sample_examples, labels),
             component_update(visible=self.show_judge(labels)),
             *self._score_updates(states, scores),
         ]
@@ -667,8 +746,8 @@ class LabelingApp:
         judge_yaml = _safe_yaml(example["run"].get("judge") or {"message": "No judge output stored."})
         outputs: list[Any] = [
             index,
-            render_header(example, labels, self.sample_examples),
             component_update(choices=choices, value=example_value(index, self.sample_examples, labels)),
+            progress_html(self.sample_examples, labels),
             render_transcript_html(example["run"]),
             component_update(value=verdict),
         ]
@@ -723,10 +802,7 @@ def build_app(args: argparse.Namespace):
 
     with gr.Blocks(title="Meridian Judge Labels", fill_width=True) as demo:
         index_state = gr.State(0)
-        header = gr.HTML()
         with gr.Row(elem_classes=["nav-row"]):
-            prev_btn = gr.Button("‹", size="sm", min_width=36)
-            next_btn = gr.Button("›", size="sm", min_width=36)
             jump = gr.Dropdown(
                 [],
                 label="Jump",
@@ -735,42 +811,50 @@ def build_app(args: argparse.Namespace):
                 elem_classes=["jump-dropdown"],
                 scale=8,
             )
+            prev_btn = gr.Button("‹", size="sm", min_width=36)
+            next_btn = gr.Button("›", size="sm", min_width=36)
+            progress = gr.HTML(elem_classes=["progress-label"], min_width=92)
         with gr.Row(elem_classes=["workspace"]):
             with gr.Column(scale=6, elem_classes=["panel"]):
                 transcript = gr.HTML()
-            with gr.Column(scale=6, elem_classes=["panel"]):
-                verdict = gr.Radio(
-                    VERDICT_CHOICES,
-                    label="Overall verdict",
-                    value=VERDICT_UNSET,
-                    show_label=True,
-                    elem_classes=["verdict-radio"],
-                )
+            with gr.Column(scale=6, elem_classes=["label-panel"]):
+                with gr.Row(elem_classes=["verdict-row"], equal_height=False):
+                    gr.HTML('<div class="control-title">Overall verdict</div>', scale=4)
+                    verdict = gr.Radio(
+                        VERDICT_CHOICES,
+                        label="Overall verdict",
+                        value=VERDICT_UNSET,
+                        show_label=False,
+                        container=False,
+                        elem_classes=["verdict-radio"],
+                        scale=8,
+                    )
                 state_controls = []
                 score_controls = []
                 for item in formatted_rubric():
-                    with gr.Group(elem_classes=["label-card"]):
-                        gr.HTML(
-                            f'<details><summary class="dim-title">{html.escape(item["dimension"])}</summary>'
-                            f'{item["html"]}</details>'
-                        )
-                        state = gr.Radio(
-                            DIMENSION_STATES,
-                            label="State",
-                            value=STATE_UNLABELED,
-                            show_label=False,
-                            container=False,
-                            elem_classes=["state-radio"],
-                        )
-                        score = gr.Radio(
-                            SCORE_CHOICES,
-                            label="Score",
-                            value=SCORE_UNSET,
-                            show_label=False,
-                            container=False,
-                            visible=False,
-                            elem_classes=["score-radio"],
-                        )
+                    with gr.Column(elem_classes=["dimension-block"]):
+                        with gr.Row(elem_classes=["dimension-controls"], equal_height=False):
+                            gr.HTML(f'<div class="dimension-title">{html.escape(item["title"])}</div>', scale=5)
+                            state = gr.Radio(
+                                DIMENSION_STATES,
+                                label="State",
+                                value=STATE_UNLABELED,
+                                show_label=False,
+                                container=False,
+                                elem_classes=["state-radio"],
+                                scale=6,
+                            )
+                            score = gr.Radio(
+                                SCORE_CHOICES,
+                                label="Score",
+                                value=None,
+                                show_label=False,
+                                container=False,
+                                visible=False,
+                                elem_classes=["score-radio"],
+                                scale=4,
+                            )
+                        gr.HTML(rubric_details_html(item))
                         state_controls.append(state)
                         score_controls.append(score)
 
@@ -789,8 +873,8 @@ def build_app(args: argparse.Namespace):
 
         full_output_components = [
             index_state,
-            header,
             jump,
+            progress,
             transcript,
             verdict,
         ]
@@ -798,7 +882,7 @@ def build_app(args: argparse.Namespace):
             full_output_components.extend([state, score])
         full_output_components.extend([diagnostics, scenario_code, judge_code, judge_panel])
 
-        autosave_output_components = [header, jump, judge_panel, *score_controls]
+        autosave_output_components = [jump, progress, judge_panel, *score_controls]
 
         inputs = [index_state, verdict, *state_controls, *score_controls]
         verdict.change(
@@ -819,9 +903,9 @@ def build_app(args: argparse.Namespace):
 
         prev_delta = gr.State(-1)
         next_delta = gr.State(1)
-        prev_btn.click(app.move, inputs=[index_state, prev_delta], outputs=full_output_components, show_progress="minimal")
-        next_btn.click(app.move, inputs=[index_state, next_delta], outputs=full_output_components, show_progress="minimal")
-        jump.change(app.jump, inputs=[jump, index_state], outputs=full_output_components, show_progress="minimal")
+        prev_btn.click(app.move, inputs=[index_state, prev_delta], outputs=full_output_components, show_progress="hidden")
+        next_btn.click(app.move, inputs=[index_state, next_delta], outputs=full_output_components, show_progress="hidden")
+        jump.change(app.jump, inputs=[jump, index_state], outputs=full_output_components, show_progress="hidden")
 
         demo.load(lambda: app.example_outputs(0), outputs=full_output_components)
         _ = metadata

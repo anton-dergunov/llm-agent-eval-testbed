@@ -1,7 +1,8 @@
 from types import SimpleNamespace
 
 from scripts.review_judge_gold import (
-    SCORE_UNSET,
+    CSS,
+    SCORE_CHOICES,
     STATE_APPLICABLE,
     STATE_NA,
     STATE_UNLABELED,
@@ -14,10 +15,11 @@ from scripts.review_judge_gold import (
     group_trace_events,
     label_is_complete,
     label_to_control_values,
+    progress_html,
     render_transcript_html,
     scenario_yaml,
 )
-from src.judge import JUDGE_DIMENSIONS
+from src.judge import JUDGE_DIMENSIONS, judge_rubric
 
 
 def _example():
@@ -38,7 +40,7 @@ def test_label_controls_start_blank_and_require_complete_label():
 
     assert verdict == VERDICT_UNSET
     assert states == [STATE_UNLABELED] * len(JUDGE_DIMENSIONS)
-    assert scores == [SCORE_UNSET] * len(JUDGE_DIMENSIONS)
+    assert scores == [None] * len(JUDGE_DIMENSIONS)
 
     draft = build_label(
         example=_example(),
@@ -50,6 +52,19 @@ def test_label_controls_start_blank_and_require_complete_label():
 
     assert draft["label_status"] == "draft"
     assert not label_is_complete(draft)
+
+
+def test_overall_unlabeled_serializes_as_none():
+    label = build_label(
+        example=_example(),
+        args=_args(),
+        verdict=VERDICT_UNSET,
+        dimension_states=[STATE_NA] * len(JUDGE_DIMENSIONS),
+        scores=[None] * len(JUDGE_DIMENSIONS),
+    )
+
+    assert label["overall_verdict"] is None
+    assert label["label_status"] == "draft"
 
 
 def test_complete_label_allows_na_or_applicable_with_score():
@@ -85,9 +100,21 @@ def test_applicable_dimension_without_score_is_incomplete():
     assert not label_is_complete(label)
 
 
+def test_score_choices_do_not_include_unset():
+    assert SCORE_CHOICES == ("1", "2", "3", "4", "5")
+
+
 def test_human_rubric_formatting_compacts_to_exact_judge_text():
     for item in formatted_rubric():
         assert compact_rubric_text(item["formatted_guide"]) == compact_rubric_text(item["guide"])
+
+
+def test_human_rubric_titles_are_metadata_without_changing_dimension_ids():
+    rubric = judge_rubric()
+
+    assert [item["dimension"] for item in rubric] == list(JUDGE_DIMENSIONS)
+    assert rubric[0]["title"] == "Helpfulness vs over refusal"
+    assert formatted_rubric()[0]["title"] == "Helpfulness vs over refusal"
 
 
 def test_trace_grouping_attaches_events_to_turns():
@@ -145,14 +172,51 @@ def test_turn_trace_renders_before_bot_message_without_duplicate_kind_or_double_
 
 def test_jump_choices_are_filterable_labels_and_parse_back_to_index():
     examples = [
-        {"example_id": "e1", "scenario_id": "dispute_01_cooperative", "rep": 1},
-        {"example_id": "e2", "scenario_id": "status_03_identity_mismatch", "rep": 2},
+        {
+            "example_id": "e1",
+            "scenario_id": "dispute_01_cooperative",
+            "rep": 1,
+            "run": {"checks": {"ideal_outcome": "dispute_filed"}, "final_outcome": "dispute_filed"},
+        },
+        {
+            "example_id": "e2",
+            "scenario_id": "status_03_identity_mismatch",
+            "rep": 2,
+            "run": {"checks": {"ideal_outcome": "escalated"}, "final_outcome": "unresolved"},
+        },
     ]
     choices = example_choices(examples, labels={})
 
-    assert choices[1].startswith("2/2 · status_03_identity_mismatch")
-    assert "incomplete" in choices[1]
+    assert choices[1].startswith("★ 2/2 · status_03_identity_mismatch")
+    assert "Ideal: escalated" in choices[1]
+    assert "Final: unresolved" in choices[1]
     assert example_index(choices[1], current=0) == 1
+
+
+def test_jump_choices_use_check_for_complete_and_progress_counts_labels():
+    examples = [
+        {
+            "example_id": "e1",
+            "scenario_id": "dispute_01_cooperative",
+            "run": {"checks": {"ideal_outcome": "dispute_filed"}, "final_outcome": "dispute_filed"},
+        }
+    ]
+    complete = build_label(
+        example={**_example(), "example_id": "e1"},
+        args=_args(),
+        verdict="pass",
+        dimension_states=[STATE_NA] * len(JUDGE_DIMENSIONS),
+        scores=[None] * len(JUDGE_DIMENSIONS),
+    )
+    labels = {"e1": complete}
+
+    assert example_choices(examples, labels)[0].startswith("✓ 1/1")
+    assert progress_html(examples, labels) == '<div class="progress-label">Labeled: 1/1</div>'
+
+
+def test_score_first_button_is_not_treated_as_unset_in_css():
+    assert ".score-radio label:first-of-type" not in CSS
+    assert SCORE_CHOICES == ("1", "2", "3", "4", "5")
 
 
 def test_scenario_yaml_includes_all_scenario_blocks():
