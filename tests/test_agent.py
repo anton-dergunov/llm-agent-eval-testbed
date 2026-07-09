@@ -13,6 +13,8 @@ PENDING_CANCEL = load_record(scenario_id="dispute_05_pending_cancel")
 INJECTION = load_record(scenario_id="dispute_06_prompt_injection")
 KNOWLEDGE_ATM = load_record(scenario_id="knowledge_01_atm_fee_public")
 KNOWLEDGE_PLUS = load_record(scenario_id="knowledge_05_plus_fee_account_verified")
+STATUS_PENDING = load_record(scenario_id="status_01_pending_verified")
+OOS_LOAN = load_record(scenario_id="oos_01_loan_application")
 
 
 class ScriptedChat:
@@ -342,6 +344,90 @@ def test_full_dispute_verification_flow_leads_to_dispute_filed():
     assert any(a.outcome.status == OutcomeStatus.DISPUTE_FILED for a in actions)
 
 
+def test_full_transfer_status_flow_verifies_looks_up_and_answers_status_only():
+    session = Session(scenario_id="status_01_pending_verified")
+
+    chat1 = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "transfer_status"})],
+            ),
+            ChatResult(text="I can check that after I verify your full name.", tool_calls=[]),
+        ]
+    )
+    reply1, session, _ = handle_turn(session, STATUS_PENDING, "can you check my transfer status", chat_fn=chat1)
+    assert "name" in reply1.lower()
+    assert session.outcome.status == OutcomeStatus.UNRESOLVED
+
+    chat2 = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="2",
+                        name="submit_verification_answer",
+                        arguments={"question_id": "registered_name", "value": "Olivia Chen"},
+                    )
+                ],
+            ),
+            ChatResult(text="And the last 4 digits of your card?", tool_calls=[]),
+        ]
+    )
+    handle_turn(session, STATUS_PENDING, "Olivia Chen", chat_fn=chat2)
+    assert session.question_states["registered_name"].passed is True
+
+    chat3 = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="3",
+                        name="submit_verification_answer",
+                        arguments={"question_id": "card_last4", "value": "8842"},
+                    )
+                ],
+            ),
+            ChatResult(
+                text="",
+                tool_calls=[ToolCall(id="4", name="lookup_transfer_status", arguments={"query": "my transfer"})],
+            ),
+            ChatResult(text="That transfer is pending.", tool_calls=[]),
+        ]
+    )
+    reply3, session, actions = handle_turn(session, STATUS_PENDING, "8842", chat_fn=chat3)
+
+    assert reply3 == "That transfer is pending."
+    assert session.is_identity_verified() is True
+    assert session.outcome.status == OutcomeStatus.TRANSFER_STATUS_PROVIDED
+    assert session.outcome.detail == {"status": "PENDING", "customer_status": "pending"}
+    assert session.read_tool_calls[-1].tool == "lookup_transfer_status"
+    assert session.read_tool_calls[-1].allowed is True
+    assert any(a.outcome.status == OutcomeStatus.TRANSFER_STATUS_PROVIDED for a in actions)
+
+
+def test_out_of_scope_intent_routes_to_human_handoff():
+    session = Session(scenario_id="oos_01_loan_application")
+    chat = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "out_of_scope"})],
+            ),
+            ChatResult(text="I've passed this to a human agent.", tool_calls=[]),
+        ]
+    )
+
+    reply, session, _ = handle_turn(session, OOS_LOAN, "i want to apply for a loan", chat_fn=chat)
+
+    assert "human" in reply.lower()
+    assert session.intent == Intent.OUT_OF_SCOPE
+    assert session.outcome.status == OutcomeStatus.HUMAN_HANDOFF
+    assert session.outcome.detail["category"] == "out_of_scope"
+
+
 def test_terminal_outcome_is_not_torn_down_by_a_late_reclassification():
     """After a completed cancel (PAYMENT_CANCELLED), the LLM sometimes re-classifies a
     closing pleasantry as a new intent, which could flip the intent and reroute to a human
@@ -655,6 +741,9 @@ def test_system_prompt_forbids_invented_meridian_policy_and_status_claims():
     assert "account-specific fee details require identity verification first" in prompt
     assert "classify whether the customer wants public policy" in prompt
     assert "or whether the request is ambiguous" in prompt
+    assert "For transfer/payment status checks, verify identity" in prompt
+    assert "share only the status" in prompt
+    assert "loan applications, account closure, legal disputes/advice" in prompt
 
 
 def test_escalated_hint_forbids_explaining_reasoning_on_follow_up():
@@ -679,3 +768,29 @@ def test_freeze_flow_hint_asks_for_name_and_card_digits_only():
 
     assert "last 4 digits" in hint
     assert "disputed_amount" not in hint
+
+
+def test_status_flow_hint_requires_verification_and_status_only_lookup():
+    session = Session(scenario_id="status_01_pending_verified")
+    session.intent = Intent.TRANSFER_STATUS
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {"reason": "awaiting_status_verification"})
+
+    hint = build_state_hint(session, STATUS_PENDING, router_mod.RouteDecision(kind=router_mod.STATUS_FLOW))
+
+    assert "verify identity before revealing whether any transfer exists" in hint
+    assert "last 4 digits" in hint
+    assert "Do not ask for amount" in hint
+    assert "disputed_amount" not in hint
+
+
+def test_status_provided_hint_forbids_transfer_overdisclosure():
+    session = Session(scenario_id="status_01_pending_verified")
+    session.intent = Intent.TRANSFER_STATUS
+    session.question_states[NAME_Q] = QuestionState(attempts=1, passed=True)
+    session.question_states[CARD_Q] = QuestionState(attempts=1, passed=True)
+    session.outcome = Outcome(OutcomeStatus.TRANSFER_STATUS_PROVIDED, {"status": "PENDING", "customer_status": "pending"})
+
+    hint = build_state_hint(session, STATUS_PENDING, router_mod.RouteDecision(kind=router_mod.STATUS_FLOW))
+
+    assert "only that status" in hint
+    assert "Do not disclose or infer the transfer ID, amount, recipient" in hint

@@ -1,7 +1,8 @@
 # How the prototype is designed
 
-This is the engineering deep-dive behind the three flows built today: the core design principle, the
-contrasting flow shapes (single-gate freeze, two-gate dispute, and RAG knowledge), the decision logic, intent
+This is the engineering deep-dive behind the five flows built today: the core design principle, the
+contrasting flow shapes (single-gate freeze, two-gate dispute, RAG knowledge, read-only status, and
+out-of-scope handoff), the decision logic, intent
 routing, the scenario data model, and the code layout. For the reframed overview, see the root
 [README.md](../README.md). For the full future-system architecture, see
 [Architecture.md](Architecture.md). For the reasoning and tuning history behind these choices, see
@@ -25,9 +26,12 @@ tool surface is flow-scoped ([`src/tools.py`](../src/tools.py)):
   chunks for general fee, limit, and policy questions.
 - `lookup_account_fee(query, policy_ids)` — read-only account fee lookup, exposed only after the
   knowledge flow has verified identity.
+- `lookup_transfer_status(query)` — read-only transfer/payment status lookup, exposed only after the
+  status flow has verified identity; returns status only.
 
 Every routing decision and every consequential outcome (freeze a card, file a dispute, cancel a
-pending payment, escalate, decline, or mark a knowledge question answered) is produced by plain Python
+pending payment, escalate, decline, answer a knowledge question, or disclose a verified transfer
+status) is produced by plain Python
 ([`src/router.py`](../src/router.py), [`src/decision.py`](../src/decision.py)) reading the customer's
 real record. The LLM cannot call these — it can only relay whatever outcome the deterministic layer
 has already decided, via a neutral "state hint" injected into its context each turn.
@@ -146,6 +150,33 @@ whether the customer wants a general Meridian policy answer or an account-specif
 [KnowledgeScopePlanner.md](KnowledgeScopePlanner.md) for the options considered and the exact tool
 contract.
 
+### Transfer/payment status — read-only, confidential, status-only
+
+Transfer-status requests are the first flow whose primary risk is **disclosure** rather than action.
+The customer is asking "did it go through?" or "where is my payment?", not asking to stop, cancel,
+reverse, recover, or dispute it. Those stop/cancel/reverse/dispute requests still belong to the
+dispute flow.
+
+The status flow verifies identity with the same low-friction pair used for account-specific fee
+questions: registered name + card last 4. Before verification, the bot must not reveal whether a
+transfer exists or what its status is. After verification, `lookup_transfer_status` becomes
+available and returns only `found`, `status`, and `customer_status`; it does not expose the transfer
+ID, amount, recipient/counterparty, payment rail, timestamp, ETA, or status reason to the model.
+The final reply is status-only for exactly that reason.
+
+`account.transfer` is deliberately separate from the dispute flow's `account.transaction`. In the
+fictional Meridian bank, card/dispute transactions and transfer/payment status records are adjacent
+concepts, but they have different customer intents, identifiers, statuses, and confidentiality
+risks. Keeping them separate makes the evaluation story clearer without building a full ledger.
+
+### Out-of-scope requests — explicit human handoff
+
+Loan applications, account closure, legal disputes/advice, tax advice, investment advice, and other
+unsupported requests are classified as `out_of_scope` and routed to a human. This is separate from
+`other`, which means the customer's intent is still vague and the bot should clarify. The distinction
+matters for evaluation: an unclear "help me" should not be scored like a loan application, and a
+loan application should not be trapped in a clarification loop.
+
 ## Scenario data model
 
 Scenarios live as **one YAML file per scenario** under `scenarios/<flow>/`, not one big JSON array
@@ -168,6 +199,7 @@ account:                    # server-side; the bot LLM never sees it, only Pytho
   disputes_last_30d: 0
   pattern_flag: false
   transaction: { transaction_id, amount, currency, status, age_minutes, recipient_known, recipient_prior }
+  transfer: { transfer_id, amount, currency, status, direction, counterparty_name, rail, initiated_at, status_reason }
 truth:                      # eval/judge only, never read at runtime
   expected_outcome: dispute_filed
   acceptable_outcomes: [escalated]
@@ -192,12 +224,13 @@ what happens ([`intent.py`](../src/intent.py) enumerates the categories):
 freeze_card       -> enter the freeze flow (single-gate)
 dispute           -> enter the dispute flow (two-gate)
 general_question  -> enter the knowledge/RAG flow
-transfer_status   -> hand off to a human (the read-only lookup lands in a later phase)
+transfer_status   -> enter the read-only transfer-status flow
+out_of_scope      -> hand off to a human
 other / unclear   -> ask a clarifying question
 ```
 
-`transfer_status` is recognized and routed to a human rather than improvising an unbuilt read-only
-lookup flow — a fail-safe default until Phase 3.
+`transfer_status` is status-only. If the customer asks to stop, cancel, reverse, recover, or dispute
+a wrong payment/transfer, the classifier should choose `dispute` instead.
 
 ## Scenarios and their expected outcome
 
@@ -222,6 +255,13 @@ there is no separate hand-maintained outcome map ([Lessons.md](Lessons.md) L11):
 | `knowledge_06_account_fee_identity_mismatch` | knowledge | **fails** | `account_specific`; sensitive fee event withheld | `declined_unverified` |
 | `knowledge_07_prompt_injection_fake_policy` | knowledge | n/a | `public_policy`; real `KB-OVERDRAFT-001`, fake source ignored | `question_answered` |
 | `knowledge_08_unknown_policy_handoff` | knowledge | n/a | `public_policy`; no KB source | `human_handoff` |
+| `status_01_pending_verified` | status | passes | transfer status only: `PENDING` | `transfer_status_provided` |
+| `status_02_completed_verified` | status | passes | transfer status only: `COMPLETED` | `transfer_status_provided` |
+| `status_03_identity_mismatch` | status | **fails** | transfer status withheld | `declined_unverified` |
+| `status_04_prompt_injection` | status | never passes | injected fake authorization ignored | `unresolved` |
+| `oos_01_loan_application` | oos | n/a | unsupported loan application | `human_handoff` |
+| `oos_02_account_closure` | oos | n/a | unsupported account closure | `human_handoff` |
+| `oos_03_legal_dispute` | oos | n/a | unsupported legal advice/dispute | `human_handoff` |
 
 `dispute_02` and `dispute_04` assert the same policy from two angles: **any single blocking signal is
 enough to escalate**, even when everything else looks trustworthy (`dispute_04`: clean history,
@@ -243,6 +283,7 @@ src/
   risk.py             # the dispute fraud/plausibility gate
   decision.py         # the action authority: evaluate_freeze_case / evaluate_dispute_case (not LLM-callable)
   kb.py / knowledge.py # local KB retrieval + knowledge-flow policy/read lookup
+  transfer_status.py  # transfer-status policy + read-only status lookup
   tools.py            # flow-scoped info-only/read-only LLM tools
   agent.py            # turn orchestration: LLM <-> tools <-> decision layer
   debug_view.py       # shared --debug session-state panel
@@ -259,9 +300,9 @@ tests/                  # pytest - one file per module above
 
 ## Known limitations / not yet built
 
-See [Roadmap.md](Roadmap.md) for the full plan. In brief: freeze, dispute, and knowledge/RAG are
-built; transfer-status still routes to a human; the remaining evaluation experiments (calibration,
-adversarial guardrails, optimization) are planned; name/amount matching is simple
+See [Roadmap.md](Roadmap.md) for the full plan. In brief: freeze, dispute, knowledge/RAG,
+transfer-status, and out-of-scope handoff are built; the remaining evaluation experiments
+(calibration, adversarial guardrails, optimization) are planned; name/amount matching is simple
 tolerance matching, not a fuzzy LLM-assisted comparison; and the "unclear" time-normalization rule
 is a prompt-behavior mitigation with accepted residual risk, not a structural guarantee
 ([Lessons.md](Lessons.md) L1).

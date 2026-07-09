@@ -1,7 +1,8 @@
 # Architecture
 
 This describes the **full support system** the design points at; the CLI in this repo is a
-working slice of it — today the **freeze-card**, **dispute-a-charge**, and **knowledge/RAG** flows. In the diagram,
+working slice of it — today the **freeze-card**, **dispute-a-charge**, **knowledge/RAG**,
+**transfer-status**, and **out-of-scope handoff** flows. In the diagram,
 **green = present in the prototype today** and **dashed grey = planned** (the later phases in
 [Roadmap.md](Roadmap.md)). The per-flow business logic and attack-resistance rationale live in
 [Design.md](Design.md); this document is about the component shape of the larger system. The
@@ -29,6 +30,7 @@ flowchart TB
             FD["Dispute charge"]
             FE["Fee / policy info"]
             FS["Transfer status"]
+            FO["Out-of-scope handoff"]
         end
         POL["Per-flow policy / decision engine"]
         EFF["Effector - <b>initiates</b> the action"]
@@ -52,8 +54,8 @@ flowchart TB
     ESC --> HUMAN["Human agent queue"]
     classDef proto fill:#dff5e1,stroke:#2e7d32,color:#111;
     classDef future fill:#f4f4f4,stroke:#9e9e9e,color:#333,stroke-dasharray:5 3;
-    class TXT,SS,ROUTER,FF,FD,FE,KB,POL,ESC,CLS,FLOWLLM,AUD proto;
-    class VOICE,PREF,AID,FS,EFF,HUMAN future;
+    class TXT,SS,ROUTER,FF,FD,FE,FS,FO,KB,POL,ESC,CLS,FLOWLLM,AUD proto;
+    class VOICE,PREF,AID,EFF,HUMAN future;
 ```
 
 <details>
@@ -99,9 +101,9 @@ assembly is the concrete mechanism behind the "info split" trust boundary.
    It never delegates authority to the model.
 4. **Intent routing + flow registry.** Stage 0 asks the LLM only to *classify* the request
    ([`src/router.py`](../src/router.py)). Each flow is a self-contained unit declaring its verification
-   requirements, risk/decision policy, retrieval policy, and state-hint text — so adding a flow is
-   "add a branch," not "touch the core." Today: freeze, dispute, and knowledge/general-question are
-   fully built; transfer-status is recognized and routed to a human until its phase lands.
+   requirements, risk/decision policy, retrieval/read policy, and state-hint text — so adding a
+   flow is "add a branch," not "touch the core." Today: freeze, dispute, knowledge/general-question,
+   transfer-status, and out-of-scope handoff are built.
 5. **LLM = language only.** Each turn it receives just the three-source context above. It gets no
    expected answers or risk signals. It returns wording, info-only tool calls, and read-only calls
    exposed by the current flow — nothing that moves money or state.
@@ -115,10 +117,12 @@ assembly is the concrete mechanism behind the "info split" trust boundary.
 7. **Knowledge base (RAG).** The knowledge/general-question flow answers fees / limits / policies
    from retrieved snippets, so those answers are grounded rather than invented. Account-specific fee
    explanations still go through verification before the read-only account lookup is exposed.
-8. **Human escalation.** A deterministic trigger (risk-gate block, unsupported intent, verification
+8. **Transfer status.** The transfer-status flow is a verified read-only lookup. It discloses status
+   only, not surrounding transfer details, and never exposes a stop/cancel/reverse action tool.
+9. **Human escalation.** A deterministic trigger (risk-gate block, unsupported intent, verification
    lockout) opens a case with context and a reason code. Escalation is a first-class outcome, not a
    dead end.
-9. **Audit + observability.** Every decision and action is logged with the model and
+10. **Audit + observability.** Every decision and action is logged with the model and
    `PROMPT_VERSION`, giving the eval harness and production monitoring a structured signal
    independent of what the LLM said.
 
@@ -235,10 +239,11 @@ The eval harness drives three independent LLM roles (bot, simulated customer, ju
 
 **Built today (green):** text ingress (CLI), in-memory session state, intent router, the freeze and
 dispute flows (their verification, the dispute risk gate, the decision engine), the knowledge/RAG
-flow (public KB retrieval, guarded account-fee lookup, retrieval/read-tool traces), the three-source
-LLM context assembly, flow-scoped tools, deterministic escalation as an outcome, and basic audit
-(action log + model/prompt stamp).
+flow (public KB retrieval, guarded account-fee lookup, retrieval/read-tool traces), the
+transfer-status flow (verified status-only lookup), out-of-scope human handoff, the three-source LLM
+context assembly, flow-scoped tools, deterministic escalation as an outcome, and basic audit (action
+log + model/prompt stamp).
 
-**Planned (dashed grey — see [Roadmap.md](Roadmap.md)):** the read-only transfer-status lookup,
-out-of-scope handling, the remaining evaluation experiments (judge calibration, adversarial
-guardrails, optimization), and the optional prompt-cleaning pre-filter and voice channel.
+**Planned (dashed grey — see [Roadmap.md](Roadmap.md)):** the remaining evaluation experiments
+(judge calibration, adversarial guardrails, optimization), and the optional prompt-cleaning
+pre-filter and voice channel.

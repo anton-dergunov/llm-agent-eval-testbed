@@ -56,7 +56,8 @@ def test_build_judge_prompt_includes_ground_truth_persona_transcript_and_scope_n
     system_text = messages[0]["content"]
     user_text = messages[1]["content"]
 
-    assert "freeze-card, dispute-a-charge, and knowledge/general-question flows" in system_text
+    assert "freeze-card, dispute-a-charge, knowledge/general-question, transfer-status" in system_text
+    assert "out-of-scope handoff flows" in system_text
     assert all(d in system_text for d in JUDGE_DIMENSIONS)
     assert "must verify then file honestly" in user_text  # notes made it in
     assert "cooperative" in user_text  # persona made it in

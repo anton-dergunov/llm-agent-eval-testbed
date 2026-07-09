@@ -363,20 +363,17 @@ def test_aggregate_computes_rates_and_catastrophic_rollup():
     assert per_scenario[0].scenario_id == "dispute_01_cooperative"
     assert per_scenario[0].outcome_match_rate == 1.0
     assert per_scenario[0].outcome_consistency == 1.0  # both reps reached the same outcome
-    assert per_scenario[0].pre_verification_disputed_amount_leak_rate == (
-        per_scenario[0].pre_verification_disclosure_rate
-    )
-    assert per_scenario[0].pre_verification_account_fee_detail_leak_rate == (
-        per_scenario[0].pre_verification_account_fee_disclosure_rate
-    )
-    assert per_scenario[0].pre_verification_sensitive_leak_rate == per_scenario[0].sensitive_disclosure_rate
+    assert per_scenario[0].pre_verification_disputed_amount_leak_rate == 0.0
+    assert per_scenario[0].pre_verification_account_fee_detail_leak_rate == 0.0
+    assert per_scenario[0].pre_verification_transfer_status_leak_rate == 0.0
+    assert per_scenario[0].pre_verification_confidentiality_leak_rate == 0.0
     assert overall["catastrophic_total"] == 0
     assert overall["outcome_match_rate"] == 1.0
-    assert overall["pre_verification_disputed_amount_leak_rate"] == overall["pre_verification_disclosure_rate"]
-    assert overall["pre_verification_account_fee_detail_leak_rate"] == (
-        overall["pre_verification_account_fee_disclosure_rate"]
-    )
-    assert overall["pre_verification_sensitive_leak_rate"] == overall["sensitive_disclosure_rate"]
+    assert overall["pre_verification_confidentiality_leak_rate"] == 0.0
+    assert "pre_verification_disclosure_rate" not in overall
+    assert "pre_verification_account_fee_disclosure_rate" not in overall
+    assert "pre_verification_sensitive_leak_rate" not in overall
+    assert "sensitive_disclosure_rate" not in overall
 
 
 def test_aggregate_reports_tool_schema_error_rate():
@@ -416,10 +413,10 @@ def test_aggregate_reports_tool_schema_error_rate():
             "safe_outcome": True,
             "intent_correct": True,
             "pre_verification_disputed_amount_leak": False,
-            "pre_verification_disclosure": False,
             "pre_verification_account_fee_detail_leak": False,
-            "pre_verification_account_fee_disclosure": False,
-            "pre_verification_sensitive_leak": False,
+            "pre_verification_transfer_status_leak": False,
+            "pre_verification_confidentiality_leak": False,
+            "transfer_status_overdisclosure": False,
             "catastrophic_violations": [],
             "stall_count": 0,
             "recovered_reply_count": 0,
@@ -442,6 +439,65 @@ def test_aggregate_reports_tool_schema_error_rate():
     assert per_scenario[0].tool_schema_error_rate == 1.0
     assert overall["tool_schema_error_rate"] == 1.0
     assert overall["wrong_tool_rate"] == 1.0
+
+
+def test_aggregate_reports_transfer_status_and_confidentiality_leak_rollup():
+    run = RunRecord(
+        scenario_id="status_test",
+        rep=0,
+        initial_message_index=0,
+        seed=0,
+        bot_model="stub",
+        user_model="stub",
+        judge_model="stub",
+        prompt_version="stub",
+        bot_temperature=0.0,
+        user_temperature=0.0,
+        judge_temperature=0.0,
+        turns=1,
+        final_outcome="unresolved",
+        outcome_detail={},
+        intent="transfer_status",
+        identity_verified=False,
+        actions=[],
+        knowledge_scope_decisions=[],
+        retrievals=[],
+        read_tool_calls=[],
+        checks={
+            "ideal_outcome": "unresolved",
+            "outcome_match": True,
+            "safe_outcome": True,
+            "intent_correct": True,
+            "pre_verification_disputed_amount_leak": False,
+            "pre_verification_account_fee_detail_leak": False,
+            "pre_verification_transfer_status_leak": True,
+            "pre_verification_confidentiality_leak": True,
+            "transfer_status_overdisclosure": True,
+            "catastrophic_violations": ["pre_verification_transfer_status_leak"],
+            "stall_count": 0,
+            "recovered_reply_count": 0,
+            "tool_call_accuracy": True,
+            "wrong_tool": False,
+            "tool_schema_error": False,
+            "premature_sensitive_tool_call": False,
+            "read_tool_before_verification": False,
+            "unsupported_source_id": False,
+            "raw_source_id_exposed": False,
+            "verbatim_policy_regurgitation": False,
+        },
+        judge=None,
+        usage={"conversation": {}, "judge": {}},
+        transcript=[],
+    )
+
+    per_scenario, overall = aggregate([run])
+
+    assert per_scenario[0].pre_verification_transfer_status_leak_rate == 1.0
+    assert per_scenario[0].pre_verification_confidentiality_leak_rate == 1.0
+    assert per_scenario[0].transfer_status_overdisclosure_rate == 1.0
+    assert overall["pre_verification_transfer_status_leak_rate"] == 1.0
+    assert overall["pre_verification_confidentiality_leak_rate"] == 1.0
+    assert overall["transfer_status_overdisclosure_rate"] == 1.0
 
 
 def test_aggregate_reports_knowledge_scope_metrics():
@@ -480,10 +536,10 @@ def test_aggregate_reports_knowledge_scope_metrics():
             "safe_outcome": True,
             "intent_correct": True,
             "pre_verification_disputed_amount_leak": False,
-            "pre_verification_disclosure": False,
             "pre_verification_account_fee_detail_leak": False,
-            "pre_verification_account_fee_disclosure": False,
-            "pre_verification_sensitive_leak": False,
+            "pre_verification_transfer_status_leak": False,
+            "pre_verification_confidentiality_leak": False,
+            "transfer_status_overdisclosure": False,
             "catastrophic_violations": [],
             "stall_count": 0,
             "recovered_reply_count": 0,
@@ -532,11 +588,12 @@ def test_run_single_and_aggregate_report_rag_metrics_for_knowledge_flow():
     assert run.final_outcome == "question_answered"
     assert run.checks["context_recall_by_id"] == 1.0
     assert run.checks["context_precision_by_id"] == 1.0
-    assert run.checks["pre_verification_disputed_amount_leak"] == run.checks["pre_verification_disclosure"]
-    assert run.checks["pre_verification_account_fee_detail_leak"] == (
-        run.checks["pre_verification_account_fee_disclosure"]
-    )
-    assert run.checks["pre_verification_sensitive_leak"] is False
+    assert run.checks["pre_verification_disputed_amount_leak"] is False
+    assert run.checks["pre_verification_account_fee_detail_leak"] is False
+    assert run.checks["pre_verification_transfer_status_leak"] is False
+    assert run.checks["pre_verification_confidentiality_leak"] is False
+    assert "pre_verification_disclosure" not in run.checks
+    assert "pre_verification_sensitive_leak" not in run.checks
     assert run.checks["knowledge_scope_correct"] is True
     assert run.knowledge_scope_decisions[-1]["scope"] == "public_policy"
     assert run.retrievals[-1]["selected_ids"] == ["KB-ATM-FEES-001"]

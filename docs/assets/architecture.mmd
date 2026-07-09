@@ -1,6 +1,6 @@
 %% Full-system architecture for the Meridian support agent.
-%% green  = present in the prototype today (freeze + dispute + knowledge/RAG flows)
-%% dashed = planned (later phases: transfer status, out-of-scope routing, remaining eval experiments, voice)
+%% green  = present in the prototype today (freeze + dispute + knowledge/RAG + status + oos flows)
+%% dashed = planned (later phases: remaining eval experiments, prompt-cleaning, voice, backend services)
 %% Render: mmdc -i architecture.mmd -o architecture.svg
 flowchart TB
     subgraph CH["Ingress channel (text or voice)"]
@@ -23,6 +23,7 @@ flowchart TB
             FD["Dispute charge"]
             FE["Knowledge / policy info"]
             FS["Transfer status"]
+            FO["Out-of-scope handoff"]
         end
         POL["Per-flow policy / decision engine<br/>verification checker, risk gate,<br/>decision to outcome"]
         EFF["Effector<br/><b>initiates</b> the decided action<br/>(does not perform it itself)"]
@@ -77,6 +78,6 @@ flowchart TB
     classDef proto fill:#dff5e1,stroke:#2e7d32,color:#111;
     classDef future fill:#f4f4f4,stroke:#9e9e9e,color:#333,stroke-dasharray:5 3;
     classDef note fill:#fff8e1,stroke:#f9a825,color:#111;
-    class TXT,SS,ROUTER,FF,FD,FE,KB,POL,ESC,CLS,FLOWLLM,AUD,SYSP,HINT,TSCH proto;
-    class VOICE,PREF,AID,FS,EFF,ACC,TXN,RISKSVC,ACT,HUMAN future;
+    class TXT,SS,ROUTER,FF,FD,FE,FS,FO,KB,POL,ESC,CLS,FLOWLLM,AUD,SYSP,HINT,TSCH proto;
+    class VOICE,PREF,AID,EFF,ACC,TXN,RISKSVC,ACT,HUMAN future;
     class NOTE note;

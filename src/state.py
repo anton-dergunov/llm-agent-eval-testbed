@@ -19,6 +19,7 @@ TIME_Q = "approx_time"
 FLOW_QUESTIONS: dict = {
     Intent.FREEZE_CARD: (NAME_Q, CARD_Q),
     Intent.DISPUTE: (NAME_Q, AMOUNT_Q, TIME_Q),
+    Intent.TRANSFER_STATUS: (NAME_Q, CARD_Q),
 }
 
 QUESTION_LABELS = {

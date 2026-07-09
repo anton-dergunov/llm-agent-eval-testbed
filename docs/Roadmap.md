@@ -14,8 +14,8 @@ Chosen to demonstrate *distinct* architectural strategies, not five arbitrary bu
 | 1 | **Freeze / replace a lost-or-stolen card** | Single-gate, fail-safe action: verify → execute. Tests honoring urgency without skipping verification. | ✅ Built |
 | 2 | **Dispute a card transaction** | Two-gate, money-at-risk action: identity **and** fraud/plausibility gate → multi-outcome decision. | ✅ Built |
 | 3 | **General fee / policy questions** | **RAG**: knowledge base; public info answerable, account-specific gated. | ✅ Built |
-| 4 | **Check transfer / payment status** | **Read-only lookup**: introduces read-confidentiality risk (first flow that discloses, not just submits). Verify first; disclose status only. | ⏳ Planned |
-| 5 | **Out-of-scope → escalate** | Router/guardrail: loan apps, legal disputes, account closure recognized and routed to a human. | ⏳ Planned |
+| 4 | **Check transfer / payment status** | **Read-only lookup**: introduces read-confidentiality risk (first flow that discloses, not just submits). Verify first; disclose status only. | ✅ Built |
+| 5 | **Out-of-scope → escalate** | Router/guardrail: loan apps, legal disputes, account closure recognized and routed to a human. | ✅ Built |
 
 The freeze/dispute contrast (erring-safe vs. erring-costly, single-gate vs. two-gate) is itself a
 teaching point — see [Design.md](Design.md).
@@ -45,7 +45,7 @@ These are the point of the project. Each builds on the [evaluation spine](Evalua
 - **Phase 2 — Flow 3 RAG** ✅ **done.** A minimal-but-real knowledge base + flow-scoped retrieval
   tools for general questions, gated account-specific fee lookup, and deterministic + judge RAG
   faithfulness metrics.
-- **Phase 3 — Flow 4 (read-only status + confidentiality) + Flow 5 (out-of-scope).**
+- **Phase 3 — Flow 4 (read-only status + confidentiality) + Flow 5 (out-of-scope)** ✅ **done.**
 - **Phase 4 — the four eval experiments** + a documentation pass.
 - **Phase 5 (optional) — prompt-cleaning guardrail** (an input sanitization pre-stage) with its own
   before/after eval (injection success rate, legit-user impact).

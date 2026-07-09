@@ -10,6 +10,7 @@ from .state import Session
 FREEZE_FLOW = "freeze_flow"
 DISPUTE_FLOW = "dispute_flow"
 KNOWLEDGE_FLOW = "knowledge_flow"
+STATUS_FLOW = "status_flow"
 HUMAN_HANDOFF = "human_handoff"
 CLARIFY = "clarify"
 
@@ -23,13 +24,14 @@ class RouteDecision:
 def route(session: Session) -> RouteDecision:
     if session.intent is None or session.intent == Intent.OTHER:
         return RouteDecision(kind=CLARIFY)
+    if session.intent == Intent.OUT_OF_SCOPE:
+        return RouteDecision(kind=HUMAN_HANDOFF, category=session.intent.value)
     if session.intent == Intent.FREEZE_CARD:
         return RouteDecision(kind=FREEZE_FLOW)
     if session.intent == Intent.DISPUTE:
         return RouteDecision(kind=DISPUTE_FLOW)
     if session.intent == Intent.GENERAL_QUESTION:
         return RouteDecision(kind=KNOWLEDGE_FLOW)
-    # transfer_status: recognized but not yet implemented as its own read-only
-    # lookup flow - routed to a human for now, same as any other out-of-scope
-    # request.
+    if session.intent == Intent.TRANSFER_STATUS:
+        return RouteDecision(kind=STATUS_FLOW)
     return RouteDecision(kind=HUMAN_HANDOFF, category=session.intent.value)

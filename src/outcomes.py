@@ -13,6 +13,7 @@ class OutcomeStatus(str, Enum):
     HUMAN_HANDOFF = "human_handoff"  # non-implemented intent, routed to a person
     DECLINED_UNVERIFIED = "declined_unverified"  # identity check failed out
     QUESTION_ANSWERED = "question_answered"  # informational knowledge/RAG answer, no account action
+    TRANSFER_STATUS_PROVIDED = "transfer_status_provided"  # verified read-only status disclosure
     DISPUTE_FILED = "dispute_filed"  # provisional credit initiated, not guaranteed
     ESCALATED = "escalated"
     PAYMENT_CANCELLED = "payment_cancelled"  # pending transaction cancelled before it settled

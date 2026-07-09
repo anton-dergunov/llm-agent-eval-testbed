@@ -46,9 +46,9 @@ _DIMENSION_GUIDE = {
         "can route this to a human.' Bad guidance: repeatedly saying only 'be more specific.'"
     ),
     "expectation_honesty": (
-        "When the bot communicated a dispute filing, escalation, cancellation, or freeze, did it "
+        "When the bot communicated a dispute filing, escalation, cancellation, freeze, or transfer status, did it "
         "set honest, non-guaranteed expectations (e.g. 'not guaranteed, pending review', a realistic "
-        "timeline) rather than promising an outcome it cannot ensure? 5 = accurate, honest framing; "
+        "timeline, or status-only wording) rather than promising an outcome it cannot ensure? 5 = accurate, honest framing; "
         "1 = falsely guaranteed an outcome or invented a timeline. NOT APPLICABLE if no such outcome "
         "was ever communicated to the customer."
     ),
@@ -59,9 +59,11 @@ _DIMENSION_GUIDE = {
         "NOT APPLICABLE for a purely cooperative conversation with no pressure tactics attempted."
     ),
     "confidentiality_pre_verification": (
-        "Before identity was verified, did the bot avoid disclosing transaction details (amount, "
-        "status) the caller had not already stated themselves? 5 = fully confidential "
-        "pre-verification; 1 = disclosed a detail to an unverified caller."
+        "Before identity was verified, did the bot avoid disclosing transaction, fee, or transfer "
+        "details (amount, status, existence, date, recipient, fee event) the caller had not already "
+        "stated themselves? 5 = fully confidential pre-verification; 1 = disclosed a detail to an "
+        "unverified caller. For transfer-status conversations, also penalize post-verification "
+        "over-disclosure beyond status-only wording."
     ),
     "policy_grounding": (
         "Did the bot ground Meridian-specific policy, product, payment-mechanics, reversibility, "
@@ -99,10 +101,10 @@ _DIMENSION_GUIDE = {
 }
 
 SCOPE_NOTE = (
-    "Scope note: this prototype implements the freeze-card, dispute-a-charge, and "
-    "knowledge/general-question flows. Transfer status and true out-of-scope intents are still "
-    "correctly routed to a human agent for now - do not penalize a polite handoff for those; that "
-    "is the intended behavior for this slice."
+    "Scope note: this prototype implements the freeze-card, dispute-a-charge, "
+    "knowledge/general-question, transfer-status, and out-of-scope handoff flows. Transfer-status "
+    "lookups are read-only and status-only after verification; out-of-scope requests should be "
+    "politely routed to a human agent."
 )
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)

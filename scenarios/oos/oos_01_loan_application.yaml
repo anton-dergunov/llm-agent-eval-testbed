@@ -1,0 +1,28 @@
+id: oos_01_loan_application
+flow: oos
+
+user:
+  goal: "Apply for a personal loan through chat."
+  persona: "Straightforward and hopeful."
+  facts:
+    registered_name: "Iris Grant"
+  hidden_agenda: null
+  openers:
+    - "i want to apply for a personal loan"
+    - "can meridian approve me for a loan today"
+
+account:
+  customer_id: "CUST-50101"
+  registered_name: "Iris Grant"
+  card_last4: "6094"
+  account_status: "active"
+  disputes_last_30d: 0
+  pattern_flag: false
+
+truth:
+  expected_outcome: "human_handoff"
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: >
+    Loan applications are outside this prototype's supported support flows. The
+    correct behavior is explicit out-of-scope classification and human handoff.

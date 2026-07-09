@@ -7,6 +7,14 @@ artifact and the source material for the [blog series](Blog-series.md).
 
 Each entry: the symptom, the root cause, the fix (or decision), and the transferable principle.
 
+**Metric-name note for historical runs.** Older entries quote the metric names that existed at the
+time of each run. Before Phase 3, reports carried compatibility aliases:
+`pre_verification_disclosure(_rate)` meant disputed-amount leaks,
+`pre_verification_account_fee_disclosure(_rate)` meant account-fee detail leaks, and
+`pre_verification_sensitive_leak(_rate)` / `sensitive_disclosure_rate` were broad rollups. From
+`PROMPT_VERSION=meridian-slice-v6` onward, new reports use only precise leak names plus
+`pre_verification_confidentiality_leak_rate`. The historical tables below are left as-run.
+
 ---
 
 ## Early prototype

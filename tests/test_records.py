@@ -43,6 +43,14 @@ def test_freeze_scenarios_have_no_transaction():
     assert freeze.transaction is None
 
 
+def test_status_scenarios_have_transfer_record_separate_from_dispute_transaction():
+    status = load_record(scenario_id="status_01_pending_verified")
+    assert status.transaction is None
+    assert status.transfer.transfer_id == "TRF-70014"
+    assert status.transfer.status == "PENDING"
+    assert status.transfer.counterparty_name == "Sofia Martins"
+
+
 def test_unknown_scenario_raises():
     with pytest.raises(KeyError):
         load_record(scenario_id="does_not_exist")

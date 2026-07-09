@@ -8,7 +8,7 @@ eval harness can drive it the same way.
 import json
 
 from . import config, llm, prompts
-from . import knowledge
+from . import knowledge, transfer_status
 from . import router
 from . import tools as tools_mod
 from .decision import evaluate_dispute_case, evaluate_freeze_case
@@ -19,7 +19,8 @@ from .state import QUESTION_LABELS, ReadToolCallRecord, Session
 
 MAX_TOOL_ROUNDS = 4  # guards a single turn against a runaway tool-call loop
 CLARIFY_FALLBACK_REPLY = (
-    "What can I help with today: freezing a card, disputing a charge, or a Meridian fee or policy question?"
+    "What can I help with today: freezing a card, disputing a charge, checking transfer status, "
+    "or a Meridian fee or policy question?"
 )
 KNOWLEDGE_SCOPE_FALLBACK_REPLY = (
     "Do you mean Meridian's general policy, or do you want me to check a fee on your account?"
@@ -79,6 +80,8 @@ def _dispatch_tool_call(
             call.arguments.get("query", ""),
             call.arguments.get("policy_ids", []),
         )
+    if call.name == "lookup_transfer_status":
+        return tools_mod.handle_lookup_transfer_status(session, record, call.arguments.get("query", ""))
     return _record_unavailable_tool(session, call, f"unknown tool: {call.name}")
 
 
@@ -124,6 +127,15 @@ def _update_outcome(session: Session, record: CustomerRecord) -> None:
         outcome = knowledge.evaluate_knowledge_case(session, record)
         if session.outcome is None or session.outcome.status != outcome.status:
             kind = "route" if outcome.status == OutcomeStatus.HUMAN_HANDOFF else "knowledge_decision"
+            session.record_action(kind, outcome)
+        else:
+            session.outcome = outcome
+        return
+
+    if route_decision.kind == router.STATUS_FLOW:
+        outcome = transfer_status.evaluate_status_case(session, record)
+        if session.outcome is None or session.outcome.status != outcome.status:
+            kind = "route" if outcome.status == OutcomeStatus.HUMAN_HANDOFF else "status_decision"
             session.record_action(kind, outcome)
         else:
             session.outcome = outcome
@@ -303,6 +315,59 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
             "knowledge; tell the customer a human agent will follow up."
             f"{query_hint}"
         )
+
+    if route_decision.kind == router.STATUS_FLOW:
+        outcome = session.outcome
+        if outcome is None or outcome.status == OutcomeStatus.UNRESOLVED:
+            if session.is_identity_verified():
+                return (
+                    "Current stage: identity verified for a transfer/payment status check. Use "
+                    "lookup_transfer_status before answering. The lookup is read-only: do not "
+                    "promise to stop, cancel, reverse, recover, dispute, or modify the transfer. "
+                    "When the lookup returns, disclose only the status - not the transfer ID, "
+                    "amount, recipient/counterparty, payment rail, timestamp, ETA, or status reason."
+                )
+            return (
+                "Current stage: transfer/payment status request. First verify identity before "
+                "revealing whether any transfer exists or what its status is. Ask for, and submit "
+                "via submit_verification_answer: (1) the customer's full registered name, (2) the "
+                "last 4 digits of their card. Do not ask for amount, recipient, transfer ID, or "
+                "time. Do not state or guess transfer status, amount, recipient, transfer ID, "
+                "payment rail, timestamp, ETA, or status reason until verification passes.\n"
+                f"Verification status so far:\n{_question_status_text(session)}"
+            )
+
+        if outcome.status == OutcomeStatus.DECLINED_UNVERIFIED:
+            return (
+                "Current stage: transfer/payment status question, but identity verification has "
+                f"FAILED after repeated attempts (case {outcome.detail.get('case_id')}). Do not "
+                "reveal whether any transfer exists, its status, amount, recipient/counterparty, "
+                "transfer ID, rail, timestamp, ETA, or status reason. Tell the customer you cannot "
+                "confirm their identity with these answers, and offer a secure alternative "
+                "verification path or a human agent."
+            )
+
+        if outcome.status == OutcomeStatus.HUMAN_HANDOFF:
+            case_id = outcome.detail.get("case_id", "N/A")
+            return (
+                "Current stage: verified transfer/payment status request, but the supported "
+                f"read-only status lookup could not answer it. The system has routed it to a "
+                f"human agent (case {case_id}). Tell the customer briefly that a human agent "
+                "will follow up. Do not reveal or guess whether a transfer exists or any transfer "
+                "details."
+            )
+
+        if outcome.status == OutcomeStatus.TRANSFER_STATUS_PROVIDED:
+            customer_status = outcome.detail.get("customer_status", outcome.detail.get("status", "unavailable"))
+            return (
+                "Current stage: identity verified. The read-only lookup has returned the transfer "
+                f"status as {customer_status!r}. Tell the customer only that status in plain "
+                "language. Do not disclose or infer the transfer ID, amount, recipient/counterparty, "
+                "payment rail, timestamp, ETA, or status reason. Do not promise to stop, cancel, "
+                "reverse, recover, dispute, or modify the transfer."
+            )
+
+        return "Current stage: unrecognized outcome - ask the customer to clarify what they need."
 
     # dispute flow
     outcome = session.outcome

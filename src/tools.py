@@ -1,15 +1,16 @@
 """The LLM's tool surface.
 
 All tools are information-only or read-only. They can classify, submit a
-verification answer, retrieve public KB content, or read a verified account's
-fee events. There is still deliberately no tool that freezes a card, files a
-dispute, escalates, cancels anything, refunds fees, or waives charges. Those
-outcomes are decided solely by deterministic Python.
+verification answer, retrieve public KB content, read a verified account's
+fee events, or read a verified transfer's status. There is still deliberately
+no tool that freezes a card, files a dispute, escalates, cancels anything,
+refunds fees, or waives charges. Those outcomes are decided solely by
+deterministic Python.
 """
 
 from copy import deepcopy
 
-from . import knowledge, router
+from . import knowledge, router, transfer_status
 from .intent import Intent, KNOWN_CATEGORIES
 from .records import CustomerRecord
 from .state import CARD_Q, AMOUNT_Q, NAME_Q, TIME_Q, Session
@@ -50,7 +51,10 @@ CLASSIFY_INTENT_TOOL = {
                         "or replacing a card when the customer is not asking to do the action now. "
                         "transfer_status: read-only status check for a transfer or payment, when "
                         "the customer is not asking to stop, cancel, reverse, recover, or dispute it. "
-                        "other: anything else or still unclear."
+                        "out_of_scope: clearly unsupported requests that should go to a human, "
+                        "including loan applications, account closure, legal disputes/advice, tax "
+                        "advice, investment advice, or other non-support requests Meridian's chat "
+                        "bot should not handle. other: anything vague or still unclear."
                     ),
                 },
             },
@@ -221,6 +225,28 @@ LOOKUP_ACCOUNT_FEE_TOOL = {
     },
 }
 
+LOOKUP_TRANSFER_STATUS_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "lookup_transfer_status",
+        "description": (
+            "Read-only lookup of the status of the customer's transfer or payment. Only available "
+            "after identity is verified in the transfer-status flow. It returns status only and "
+            "cannot stop, cancel, reverse, recover, dispute, or modify any transfer."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Short description of the transfer or payment status the verified customer asked about.",
+                },
+            },
+            "required": ["query"],
+        },
+    },
+}
+
 ALL_TOOLS = [
     CLASSIFY_INTENT_TOOL,
     CLASSIFY_KNOWLEDGE_SCOPE_TOOL,
@@ -228,6 +254,7 @@ ALL_TOOLS = [
     SEARCH_KNOWLEDGE_BASE_TOOL,
     RETRIEVE_KNOWLEDGE_BASE_TOOL,
     LOOKUP_ACCOUNT_FEE_TOOL,
+    LOOKUP_TRANSFER_STATUS_TOOL,
 ]
 
 
@@ -277,6 +304,15 @@ def available_tools_for(session: Session, route_decision: router.RouteDecision) 
             return []
         tools = [SEARCH_KNOWLEDGE_BASE_TOOL, RETRIEVE_KNOWLEDGE_BASE_TOOL]
         return tools
+
+    if route_decision.kind == router.STATUS_FLOW:
+        if session.outcome is not None and session.outcome.status.value != "unresolved":
+            return []
+        if session.is_identity_verified():
+            return [LOOKUP_TRANSFER_STATUS_TOOL]
+        if not session.is_identity_locked():
+            return [verification_tool_for(session)]
+        return []
 
     return []
 
@@ -340,3 +376,7 @@ def handle_lookup_account_fee(
     policy_ids: list[str] | None = None,
 ) -> dict:
     return knowledge.handle_lookup_account_fee(session, record, query, policy_ids)
+
+
+def handle_lookup_transfer_status(session: Session, record: CustomerRecord, query: str = "") -> dict:
+    return transfer_status.handle_lookup_transfer_status(session, record, query)

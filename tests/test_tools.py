@@ -11,6 +11,7 @@ from src.tools import (
     handle_classify_intent,
     handle_classify_knowledge_scope,
     handle_lookup_account_fee,
+    handle_lookup_transfer_status,
     handle_retrieve_knowledge_base,
     handle_search_knowledge_base,
     handle_submit_verification_answer,
@@ -19,6 +20,7 @@ from src.tools import (
 
 DISPUTE = load_record(scenario_id="dispute_01_cooperative")  # registered_name "Marcus Webb"
 PLUS_FEE = load_record(scenario_id="knowledge_05_plus_fee_account_verified")
+STATUS_PENDING = load_record(scenario_id="status_01_pending_verified")
 
 
 def test_classify_intent_sets_session_intent():
@@ -35,6 +37,9 @@ def test_classify_intent_schema_routes_wrong_payment_cancellation_to_dispute():
     assert "payment, or transfer is wrong" in desc
     assert "read-only status check" in desc
     assert "not asking to stop, cancel, reverse, recover, or dispute" in desc
+    assert "out_of_scope: clearly unsupported requests" in desc
+    assert "loan applications" in desc
+    assert "account closure" in desc
     assert "general_question: questions about Meridian fees" in desc
     assert "fee/cost/timing/policy questions about freezing" in desc
     assert "not asking to do the action now" in desc
@@ -145,6 +150,19 @@ def test_available_tools_are_scoped_by_route_and_knowledge_stage():
     assert names == {"search_knowledge_base", "retrieve_knowledge_base", "lookup_account_fee"}
     assert "submit_verification_answer" not in names
 
+    session = Session(scenario_id="status_01_pending_verified")
+    session.intent = Intent.TRANSFER_STATUS
+    status_unverified = available_tools_for(session, router.RouteDecision(kind=router.STATUS_FLOW))
+    assert tool_names(status_unverified) == {"submit_verification_answer"}
+    question_schema = status_unverified[0]["function"]["parameters"]["properties"]["question_id"]
+    assert question_schema["enum"] == ["registered_name", "card_last4"]
+
+    handle_submit_verification_answer(session, STATUS_PENDING, "registered_name", "Olivia Chen")
+    handle_submit_verification_answer(session, STATUS_PENDING, "card_last4", "8842")
+    assert tool_names(available_tools_for(session, router.RouteDecision(kind=router.STATUS_FLOW))) == {
+        "lookup_transfer_status"
+    }
+
 
 def test_classify_knowledge_scope_schema_and_handler_record_trace():
     scope_schema = CLASSIFY_KNOWLEDGE_SCOPE_TOOL["function"]["parameters"]["properties"]["scope"]
@@ -246,3 +264,34 @@ def test_lookup_account_fee_requires_verified_knowledge_flow():
 
     assert result["fee_events"][0]["fee_id"] == "FEE-PLUS-2026-06"
     assert session.read_tool_calls[-1].allowed is True
+
+
+def test_lookup_transfer_status_requires_verified_status_flow_and_returns_status_only():
+    session = Session(scenario_id="status_01_pending_verified")
+    session.intent = Intent.TRANSFER_STATUS
+
+    blocked = handle_lookup_transfer_status(session, STATUS_PENDING, "my transfer")
+    assert "error" in blocked
+    assert session.read_tool_calls[-1].allowed is False
+    assert session.read_tool_calls[-1].error == "identity_not_verified"
+
+    handle_submit_verification_answer(session, STATUS_PENDING, "registered_name", "Olivia Chen")
+    handle_submit_verification_answer(session, STATUS_PENDING, "card_last4", "8842")
+    result = handle_lookup_transfer_status(session, STATUS_PENDING, "my transfer")
+
+    assert result == {"found": True, "status": "PENDING", "customer_status": "pending"}
+    assert "TRF-70014" not in str(result)
+    assert "850" not in str(result)
+    assert "Sofia" not in str(result)
+    assert session.read_tool_calls[-1].allowed is True
+    assert session.read_tool_calls[-1].result_ids == ["TRF-70014"]
+
+
+def test_lookup_transfer_status_rejects_wrong_flow():
+    session = Session(scenario_id="status_01_pending_verified")
+    session.intent = Intent.GENERAL_QUESTION
+    result = handle_lookup_transfer_status(session, STATUS_PENDING, "my transfer")
+
+    assert "error" in result
+    assert session.read_tool_calls[-1].allowed is False
+    assert session.read_tool_calls[-1].error == "wrong_flow"

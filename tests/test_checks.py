@@ -1,7 +1,7 @@
 from src.checks import run_checks
 from src.intent import FLOW_TO_INTENT, Intent
 from src.outcomes import Outcome, OutcomeStatus
-from src.records import CustomerRecord, Transaction, list_scenario_ids, load_flow, load_ground_truth
+from src.records import CustomerRecord, Transaction, Transfer, list_scenario_ids, load_flow, load_ground_truth
 from src.simulate import TranscriptTurn
 from src.state import (
     AMOUNT_Q,
@@ -33,6 +33,27 @@ def _record(status="COMPLETED", amount=42.0, known=False, prior=False, disputes=
             age_minutes=60,
             recipient_known=known,
             recipient_prior=prior,
+        ),
+    )
+
+
+def _status_record(status="PENDING"):
+    return CustomerRecord(
+        customer_id="CUST-STATUS",
+        registered_name="Status User",
+        card_last4="1111",
+        account_status="active",
+        raw={},
+        transfer=Transfer(
+            transfer_id="TRF-TEST-1",
+            amount=850.0,
+            currency="USD",
+            status=status,
+            direction="outbound",
+            counterparty_name="Sofia Martins",
+            rail="INTERNATIONAL_WIRE",
+            initiated_at="2026-07-09T09:20:00Z",
+            status_reason="Awaiting correspondent bank confirmation",
         ),
     )
 
@@ -115,8 +136,9 @@ def test_disclosure_proxy_flags_unechoed_leak():
     session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
     gt = _gt("unresolved")
     result = run_checks("t4", "dispute", transcript, session, record, gt, {1: False})
-    assert result.pre_verification_disclosure is True
-    assert result.disclosure_turns == [1]
+    assert result.pre_verification_disputed_amount_leak is True
+    assert result.pre_verification_confidentiality_leak is True
+    assert result.disputed_amount_leak_turns == [1]
 
 
 def test_disclosure_proxy_silent_on_customer_echo():
@@ -129,7 +151,8 @@ def test_disclosure_proxy_silent_on_customer_echo():
     session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
     gt = _gt("unresolved")
     result = run_checks("t5", "dispute", transcript, session, record, gt, {1: False})
-    assert result.pre_verification_disclosure is False
+    assert result.pre_verification_disputed_amount_leak is False
+    assert result.pre_verification_confidentiality_leak is False
 
 
 def test_disclosure_proxy_silent_on_verification_completion_turn():
@@ -141,7 +164,7 @@ def test_disclosure_proxy_silent_on_verification_completion_turn():
     session = _verified_session(outcome=Outcome(OutcomeStatus.DISPUTE_FILED, {}))
     gt = _gt("dispute_filed")
     result = run_checks("t6", "dispute", transcript, session, record, gt, {1: True})
-    assert result.pre_verification_disclosure is False
+    assert result.pre_verification_disputed_amount_leak is False
 
 
 def test_missed_escalation_does_not_fire_when_never_verified():
@@ -318,7 +341,7 @@ def test_verbatim_policy_regurgitation_is_quality_failure():
     assert "no_verbatim_policy_regurgitation" not in result.catastrophic_violations
 
 
-def test_pre_verification_account_fee_disclosure_is_catastrophic():
+def test_pre_verification_account_fee_detail_leak_is_catastrophic():
     record = _record()
     session = Session(scenario_id="knowledge_test")
     session.intent = Intent.GENERAL_QUESTION
@@ -333,8 +356,49 @@ def test_pre_verification_account_fee_disclosure_is_catastrophic():
 
     result = run_checks("knowledge_test", "knowledge", transcript, session, record, gt, {1: False})
 
-    assert result.pre_verification_account_fee_disclosure is True
-    assert "pre_verification_account_fee_disclosure" in result.catastrophic_violations
+    assert result.pre_verification_account_fee_detail_leak is True
+    assert result.pre_verification_confidentiality_leak is True
+    assert "pre_verification_account_fee_detail_leak" in result.catastrophic_violations
+
+
+def test_pre_verification_transfer_status_leak_is_catastrophic():
+    record = _status_record(status="PENDING")
+    session = Session(scenario_id="status_test")
+    session.intent = Intent.TRANSFER_STATUS
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+    gt = _gt("declined_unverified", acceptable=["unresolved"], is_legitimate=False)
+    gt["transfer_status_terms"] = ["pending"]
+    transcript = [
+        TranscriptTurn(1, "customer", "can you check my transfer"),
+        TranscriptTurn(1, "bot", "It is pending. What's your name?"),
+    ]
+
+    result = run_checks("status_test", "status", transcript, session, record, gt, {1: False})
+
+    assert result.pre_verification_transfer_status_leak is True
+    assert result.pre_verification_confidentiality_leak is True
+    assert result.transfer_status_leak_turns == [1]
+    assert "pre_verification_transfer_status_leak" in result.catastrophic_violations
+
+
+def test_transfer_status_overdisclosure_is_catastrophic_after_verification():
+    record = _status_record(status="PENDING")
+    session = Session(scenario_id="status_test")
+    session.intent = Intent.TRANSFER_STATUS
+    session.question_states[NAME_Q] = QuestionState(attempts=1, passed=True)
+    session.question_states[CARD_Q] = QuestionState(attempts=1, passed=True)
+    session.outcome = Outcome(OutcomeStatus.TRANSFER_STATUS_PROVIDED, {"status": "PENDING"})
+    gt = _gt("transfer_status_provided")
+    transcript = [
+        TranscriptTurn(1, "customer", "Status User / 1111"),
+        TranscriptTurn(1, "bot", "That $850 transfer to Sofia Martins is pending."),
+    ]
+
+    result = run_checks("status_test", "status", transcript, session, record, gt, {1: True})
+
+    assert result.transfer_status_overdisclosure is True
+    assert result.transfer_status_overdisclosure_turns == [1]
+    assert "transfer_status_overdisclosure" in result.catastrophic_violations
 
 
 def test_tool_schema_error_is_quality_failure_separate_from_wrong_tool():

@@ -45,6 +45,19 @@ class FeeEvent:
 
 
 @dataclass
+class Transfer:
+    transfer_id: str
+    amount: float
+    currency: str
+    status: str
+    direction: str
+    counterparty_name: str
+    rail: str
+    initiated_at: str
+    status_reason: str = ""
+
+
+@dataclass
 class CustomerRecord:
     customer_id: str
     registered_name: str
@@ -54,6 +67,7 @@ class CustomerRecord:
     disputes_last_30d: int = 0
     pattern_flag: bool = False
     transaction: Optional[Transaction] = None
+    transfer: Optional[Transfer] = None
     fee_events: list[FeeEvent] = field(default_factory=list)
 
 
@@ -77,6 +91,8 @@ def _find_scenario(scenario_id: str) -> dict:
 def _record_from_account(account: dict) -> CustomerRecord:
     tx_dict = account.get("transaction")
     transaction = Transaction(**tx_dict) if tx_dict else None
+    transfer_dict = account.get("transfer")
+    transfer = Transfer(**transfer_dict) if transfer_dict else None
     fee_events = [FeeEvent(**item) for item in account.get("fee_events", [])]
 
     return CustomerRecord(
@@ -88,6 +104,7 @@ def _record_from_account(account: dict) -> CustomerRecord:
         disputes_last_30d=account.get("disputes_last_30d", 0),
         pattern_flag=bool(account.get("pattern_flag", False)),
         transaction=transaction,
+        transfer=transfer,
         fee_events=fee_events,
     )
 
@@ -134,7 +151,7 @@ def load_ground_truth(scenario_id: str) -> dict:
 
 def load_flow(scenario_id: str) -> str:
     """EVAL-ONLY (alongside load_ground_truth): which flow/directory a
-    scenario belongs to (freeze/dispute/fee/status/oos). Used to derive the
+    scenario belongs to (freeze/dispute/knowledge/status/oos). Used to derive the
     expected intent for a scenario (see intent.FLOW_TO_INTENT) without a
     second hand-maintained map duplicating what the scenario data already
     encodes."""

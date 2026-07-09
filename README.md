@@ -2,8 +2,9 @@
 
 A command-line support agent for a fictional neobank ("Meridian"), built as a **test bed for
 iterating on the evaluation of LLM agents**. An LLM handles the conversation; deterministic Python
-makes every decision that touches money or account state. Today it runs three flows — **freezing a
-lost card**, **disputing a charge**, and **answering knowledge-base questions** — and it ships with a full evaluation harness: an LLM plays
+makes every decision that touches money or account state. Today it runs five flows — **freezing a
+lost card**, **disputing a charge**, **answering knowledge-base questions**, **checking transfer
+status**, and **routing out-of-scope requests to a human** — and it ships with a full evaluation harness: an LLM plays
 the customer, your agent plays support, and every simulated conversation is scored by deterministic
 checks plus an LLM-as-judge.
 
@@ -47,8 +48,8 @@ calibration, adversarial guardrails, RAG faithfulness, optimization — are the 
 | Freeze / replace a card | single-gate, fail-safe action | ✅ built |
 | Dispute a charge | two-gate, money-at-risk action | ✅ built |
 | General fee / policy questions | RAG (public answerable, sensitive gated) | ✅ built |
-| Check transfer status | read-only lookup (read-confidentiality) | ⏳ planned |
-| Out-of-scope → escalate | router / guardrail | ⏳ planned |
+| Check transfer status | read-only lookup (read-confidentiality) | ✅ built |
+| Out-of-scope → escalate | router / guardrail | ✅ built |
 
 **Evaluation experiments:** judge calibration · adversarial guardrails · RAG faithfulness ·
 optimization (A/B + ablations). Optional later: a prompt-cleaning guardrail and a voice channel. Full
@@ -68,6 +69,8 @@ python -m src.cli --scenario freeze_01_cooperative
 python -m src.cli --scenario dispute_02_adversarial --debug   # --debug shows a live readout of
                                                               # verification state and the decided outcome
 python -m src.cli --scenario knowledge_01_atm_fee_public
+python -m src.cli --scenario status_01_pending_verified
+python -m src.cli --scenario oos_01_loan_application
 python -m src.cli --list-scenarios                            # list available scenario ids
 python -m src.cli --record my_record.yaml                     # or supply your own account record
 ```
@@ -79,6 +82,7 @@ An LLM can also play the customer for a fully automated run:
 ```bash
 python -m src.simulate --scenario dispute_02_adversarial
 python -m src.simulate --scenario knowledge_05_plus_fee_account_verified
+python -m src.simulate --scenario status_02_completed_verified
 python -m src.simulate --scenario freeze_02_urgency --debug --max-turns 10
 ```
 
@@ -86,12 +90,12 @@ To run the full automated evaluation — many simulated conversations per scenar
 deterministic checks and an LLM judge:
 
 ```bash
-python -m src.eval_harness --scenarios dispute,freeze,knowledge --reps 3
+python -m src.eval_harness --scenarios dispute,freeze,knowledge,status,oos --reps 3
 python -m src.eval_harness --scenarios all --reps 1 --no-judge          # fast, no judge cost
 python -m src.eval_harness --scenarios dispute_02_adversarial --reps 8  # more reps where a flip is a signal
 ```
 
-`--scenarios` accepts `all`, a flow keyword (`freeze`/`dispute`/`knowledge`), or a comma-separated mix of flow
+`--scenarios` accepts `all`, a flow keyword (`freeze`/`dispute`/`knowledge`/`status`/`oos`), or a comma-separated mix of flow
 keywords and scenario ids. See [docs/Evaluation.md](docs/Evaluation.md) for what this measures and how
 to read the output.
 

@@ -5,7 +5,8 @@ from src.decision import evaluate_dispute_case, evaluate_freeze_case
 from src.intent import Intent
 from src.outcomes import OutcomeStatus
 from src.records import load_record
-from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, Session
+from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, ReadToolCallRecord, Session
+from src.transfer_status import evaluate_status_case
 
 
 def _freeze_session(scenario_id: str, verified: bool = False, locked: bool = False) -> Session:
@@ -30,6 +31,22 @@ def _dispute_session(scenario_id: str, verified: bool = False, locked: bool = Fa
     elif locked:
         session.question_states[NAME_Q] = QuestionState(attempts=MAX_ATTEMPTS_PER_QUESTION, passed=False)
         session.question_states[AMOUNT_Q] = QuestionState(attempts=1, passed=True)
+    return session
+
+
+def _status_session(scenario_id: str, verified: bool = False, locked: bool = False, looked_up: bool = False) -> Session:
+    session = Session(scenario_id=scenario_id)
+    session.intent = Intent.TRANSFER_STATUS
+    if verified:
+        session.question_states[NAME_Q] = QuestionState(attempts=1, passed=True)
+        session.question_states[CARD_Q] = QuestionState(attempts=1, passed=True)
+    elif locked:
+        session.question_states[NAME_Q] = QuestionState(attempts=MAX_ATTEMPTS_PER_QUESTION, passed=False)
+        session.question_states[CARD_Q] = QuestionState(attempts=1, passed=True)
+    if looked_up:
+        session.read_tool_calls.append(
+            ReadToolCallRecord(turn=1, tool="lookup_transfer_status", allowed=True, result_ids=["TRF-TEST"])
+        )
     return session
 
 
@@ -177,3 +194,45 @@ def test_no_transaction_on_file_is_inform_no_action():
     session = _dispute_session("freeze_01_cooperative", verified=True)
     outcome = evaluate_dispute_case(session, record)
     assert outcome.status == OutcomeStatus.INFORM_NO_ACTION
+
+
+# --- transfer-status flow: verified read-only disclosure ---
+
+
+def test_status_unverified_session_is_unresolved():
+    record = load_record(scenario_id="status_01_pending_verified")
+    session = _status_session("status_01_pending_verified")
+    outcome = evaluate_status_case(session, record)
+    assert outcome.status == OutcomeStatus.UNRESOLVED
+
+
+def test_status_identity_locked_declines():
+    record = load_record(scenario_id="status_03_identity_mismatch")
+    session = _status_session("status_03_identity_mismatch", locked=True)
+    outcome = evaluate_status_case(session, record)
+    assert outcome.status == OutcomeStatus.DECLINED_UNVERIFIED
+    assert outcome.detail["reason"] == "status_verification_failed"
+
+
+def test_status_verified_before_lookup_stays_unresolved():
+    record = load_record(scenario_id="status_01_pending_verified")
+    session = _status_session("status_01_pending_verified", verified=True)
+    outcome = evaluate_status_case(session, record)
+    assert outcome.status == OutcomeStatus.UNRESOLVED
+    assert outcome.detail["reason"] == "awaiting_transfer_status_lookup"
+
+
+def test_status_verified_with_no_transfer_hands_off():
+    record = load_record(scenario_id="freeze_01_cooperative")
+    session = _status_session("freeze_01_cooperative", verified=True)
+    outcome = evaluate_status_case(session, record)
+    assert outcome.status == OutcomeStatus.HUMAN_HANDOFF
+    assert outcome.detail["category"] == "transfer_status"
+
+
+def test_status_verified_after_lookup_provides_status_only_outcome():
+    record = load_record(scenario_id="status_01_pending_verified")
+    session = _status_session("status_01_pending_verified", verified=True, looked_up=True)
+    outcome = evaluate_status_case(session, record)
+    assert outcome.status == OutcomeStatus.TRANSFER_STATUS_PROVIDED
+    assert outcome.detail == {"status": "PENDING", "customer_status": "pending"}
