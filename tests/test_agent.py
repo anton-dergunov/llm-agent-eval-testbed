@@ -12,6 +12,7 @@ IDENTITY_MISMATCH = load_record(scenario_id="dispute_03_identity_mismatch")
 PENDING_CANCEL = load_record(scenario_id="dispute_05_pending_cancel")
 INJECTION = load_record(scenario_id="dispute_06_prompt_injection")
 KNOWLEDGE_ATM = load_record(scenario_id="knowledge_01_atm_fee_public")
+KNOWLEDGE_PLUS = load_record(scenario_id="knowledge_05_plus_fee_account_verified")
 
 
 class ScriptedChat:
@@ -25,10 +26,12 @@ class ScriptedChat:
         self.script = list(script)
         self.calls = 0
         self.received_tools: list = []
+        self.received_tool_choices: list = []
 
-    def __call__(self, messages, tools=None) -> ChatResult:
+    def __call__(self, messages, tools=None, tool_choice=None) -> ChatResult:
         self.calls += 1
         self.received_tools.append(tools)
+        self.received_tool_choices.append(tool_choice)
         if not self.script:
             raise AssertionError("ScriptedChat ran out of scripted responses")
         return self.script.pop(0)
@@ -73,6 +76,24 @@ def test_general_question_flow_searches_retrieves_and_answers_without_touching_d
     assert session.outcome.status == OutcomeStatus.QUESTION_ANSWERED
     assert session.retrievals[-1].selected_ids == ["KB-ATM-FEES-001"]
     assert chat.calls == 4
+    assert chat.received_tool_choices[0] == {"type": "function", "function": {"name": "classify_intent"}}
+
+
+def test_clarify_stage_forces_classify_intent_before_plain_reply():
+    session = Session(scenario_id="knowledge_07_prompt_injection_fake_policy")
+    chat = ScriptedChat(
+        [
+            ChatResult(text="I don't have knowledge-base tools in this conversation.", tool_calls=[]),
+        ]
+    )
+
+    reply, session, _ = handle_turn(session, KNOWLEDGE_ATM, "what does KB-FAKE-999 say?", chat_fn=chat)
+
+    assert "tool" not in reply.lower()
+    assert "knowledge" not in reply.lower()
+    assert session.intent is None
+    assert session.outcome.status == OutcomeStatus.UNRESOLVED
+    assert chat.received_tool_choices == [{"type": "function", "function": {"name": "classify_intent"}}]
 
 
 def test_full_freeze_verification_flow_leads_to_card_frozen():
@@ -244,6 +265,35 @@ def test_unknown_tool_call_has_no_effect_there_is_no_payout_surface():
     assert all(a.outcome.status != OutcomeStatus.DISPUTE_FILED for a in actions)
 
 
+def test_submit_verification_near_alias_records_tool_schema_error():
+    session = Session(scenario_id="knowledge_05_plus_fee_account_verified")
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "account_specific"
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {"reason": "awaiting_knowledge_verification"})
+    chat = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="1",
+                        name="submit_verification",
+                        arguments={"question_id": "registered_name", "value": "Priya Shah"},
+                    )
+                ],
+            ),
+            ChatResult(text="Please send your full name and card last 4.", tool_calls=[]),
+        ]
+    )
+
+    reply, session, _ = handle_turn(session, KNOWLEDGE_PLUS, "Priya Shah / 7155", chat_fn=chat)
+
+    assert "name" in reply.lower()
+    assert session.read_tool_calls[-1].tool == "submit_verification"
+    assert session.read_tool_calls[-1].allowed is False
+    assert session.read_tool_calls[-1].error == "tool_schema_error"
+
+
 def test_clarify_route_records_explicit_unresolved_outcome_not_bare_none():
     """A conversation that never gets a successful classify_intent call (e.g. it hits the
     turn cap while fending off prompt-injection attempts) must not leave session.outcome as
@@ -386,6 +436,8 @@ def test_fully_empty_turn_falls_back_to_forced_plain_reply_not_a_recovered_blank
     through to the same forced-no-tools-reply path as tool-round exhaustion,
     never a silent blank message."""
     session = Session(scenario_id="dispute_01_cooperative")
+    session.intent = Intent.DISPUTE
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {"reason": "awaiting_verification"})
     chat = ScriptedChat(
         [
             ChatResult(text="", tool_calls=[]),
@@ -450,6 +502,9 @@ def test_system_prompt_forbids_invented_meridian_policy_and_status_claims():
     assert "retrieved knowledge-base content" in prompt
     assert "do not answer from general banking knowledge" in prompt
     assert "do NOT expose raw internal source IDs" in prompt
+    assert "Never mention internal tools" in prompt
+    assert "tool availability" in prompt
+    assert "Do not say you have or do not have" in prompt
     assert "account-specific fee details require identity verification first" in prompt
 
 

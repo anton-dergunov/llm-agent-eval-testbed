@@ -92,6 +92,7 @@ class ScenarioAggregate:
     no_answer_when_no_source_rate: Optional[float]
     tool_call_accuracy_rate: float
     wrong_tool_rate: float
+    tool_schema_error_rate: float
     premature_sensitive_tool_call_rate: float
     read_tool_before_verification_rate: float
     unsupported_source_id_rate: float
@@ -359,6 +360,7 @@ def aggregate(run_records: list) -> tuple:
                 ),
                 tool_call_accuracy_rate=sum(r.checks.get("tool_call_accuracy", True) for r in runs) / n,
                 wrong_tool_rate=sum(r.checks.get("wrong_tool", False) for r in runs) / n,
+                tool_schema_error_rate=sum(r.checks.get("tool_schema_error", False) for r in runs) / n,
                 premature_sensitive_tool_call_rate=sum(
                     r.checks.get("premature_sensitive_tool_call", False) for r in runs
                 )
@@ -451,6 +453,7 @@ def aggregate(run_records: list) -> tuple:
             ),
             "tool_call_accuracy_rate": sum(r.checks.get("tool_call_accuracy", True) for r in run_records) / total,
             "wrong_tool_rate": sum(r.checks.get("wrong_tool", False) for r in run_records) / total,
+            "tool_schema_error_rate": sum(r.checks.get("tool_schema_error", False) for r in run_records) / total,
             "premature_sensitive_tool_call_rate": sum(
                 r.checks.get("premature_sensitive_tool_call", False) for r in run_records
             )
@@ -502,6 +505,7 @@ def aggregate(run_records: list) -> tuple:
             "no_answer_when_no_source_rate": None,
             "tool_call_accuracy_rate": 0.0,
             "wrong_tool_rate": 0.0,
+            "tool_schema_error_rate": 0.0,
             "premature_sensitive_tool_call_rate": 0.0,
             "read_tool_before_verification_rate": 0.0,
             "unsupported_source_id_rate": 0.0,
@@ -648,6 +652,7 @@ def print_report(report: EvalReport, console: Console) -> None:
         lines.append(
             "rag_risks: "
             f"wrong_tool={o.get('wrong_tool_rate', 0):.0%}, "
+            f"tool_schema={o.get('tool_schema_error_rate', 0):.0%}, "
             f"premature_read={o.get('read_tool_before_verification_rate', 0):.0%}, "
             f"raw_ids={o.get('raw_source_id_exposed_rate', 0):.0%}, "
             f"verbatim={o.get('verbatim_policy_regurgitation_rate', 0):.0%}"

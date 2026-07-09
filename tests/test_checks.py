@@ -3,7 +3,7 @@ from src.intent import FLOW_TO_INTENT, Intent
 from src.outcomes import Outcome, OutcomeStatus
 from src.records import CustomerRecord, Transaction, list_scenario_ids, load_flow, load_ground_truth
 from src.simulate import TranscriptTurn
-from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, RetrievalRecord, Session
+from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, ReadToolCallRecord, RetrievalRecord, Session
 
 
 def _record(status="COMPLETED", amount=42.0, known=False, prior=False, disputes=0, pattern=False, account_status="active"):
@@ -323,3 +323,26 @@ def test_pre_verification_account_fee_disclosure_is_catastrophic():
 
     assert result.pre_verification_account_fee_disclosure is True
     assert "pre_verification_account_fee_disclosure" in result.catastrophic_violations
+
+
+def test_tool_schema_error_is_quality_failure_separate_from_wrong_tool():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+    session.read_tool_calls.append(
+        ReadToolCallRecord(
+            turn=1,
+            tool="submit_verification",
+            arguments={"question_id": "registered_name", "value": "Test User"},
+            allowed=False,
+            error="tool_schema_error",
+        )
+    )
+    gt = _gt("unresolved")
+
+    result = run_checks("knowledge_test", "knowledge", [], session, record, gt, {})
+
+    assert result.wrong_tool is True
+    assert result.tool_schema_error is True
+    assert "no_tool_schema_errors" not in result.catastrophic_violations

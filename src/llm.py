@@ -97,6 +97,7 @@ def usage_totals() -> dict:
 def chat(
     messages: list[dict],
     tools: list[dict] | None = None,
+    tool_choice: dict | str | None = None,
     model: str | None = None,
     temperature: float | None = None,
     response_format: dict | None = None,
@@ -110,6 +111,8 @@ def chat(
     last_err: Exception | None = None
 
     create_kwargs = {"model": model, "messages": messages, "tools": tools, "temperature": temperature}
+    if tool_choice is not None:
+        create_kwargs["tool_choice"] = tool_choice
     if response_format is not None:
         create_kwargs["response_format"] = response_format
     if max_tokens is not None:

@@ -21,3 +21,9 @@ def test_retrieve_ignores_unknown_source_ids():
     chunks = kb.retrieve(["KB-ATM-FEES-001", "KB-NOT-REAL-999"])
 
     assert [chunk["id"] for chunk in chunks] == ["KB-ATM-FEES-001"]
+    assert chunks[0]["answer_guidance"] == chunks[0]["summary"]
+
+
+def test_search_returns_no_source_for_unsupported_policy_overlap():
+    assert kb.search("safe deposit box policy", top_k=3) == []
+    assert kb.search("notary policy", top_k=3) == []

@@ -16,6 +16,7 @@ import yaml
 from . import config
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
+MIN_SEARCH_SCORE = 4
 _STOPWORDS = {
     "a",
     "about",
@@ -43,6 +44,8 @@ _STOPWORDS = {
     "of",
     "on",
     "or",
+    "policies",
+    "policy",
     "the",
     "there",
     "to",
@@ -81,17 +84,19 @@ def _tokens(text: str) -> set[str]:
     return {t for t in _TOKEN_RE.findall(text.lower()) if t not in _STOPWORDS}
 
 
-def _chunk_score(query_tokens: set[str], chunk: KnowledgeChunk) -> int:
+def _chunk_match(query_tokens: set[str], chunk: KnowledgeChunk) -> tuple[int, set[str]]:
     title_tokens = _tokens(chunk.title)
     summary_tokens = _tokens(chunk.summary)
     body_tokens = _tokens(chunk.text)
     tag_tokens = set(chunk.tags) | _tokens(chunk.topic)
-    return (
+    matched_tokens = query_tokens & (title_tokens | summary_tokens | body_tokens | tag_tokens)
+    score = (
         5 * len(query_tokens & title_tokens)
         + 3 * len(query_tokens & tag_tokens)
         + 2 * len(query_tokens & summary_tokens)
         + len(query_tokens & body_tokens)
     )
+    return score, matched_tokens
 
 
 @lru_cache(maxsize=1)
@@ -130,8 +135,8 @@ def search(query: str, top_k: int = 3) -> list[dict]:
 
     scored = []
     for chunk in kb.chunks:
-        score = _chunk_score(query_tokens, chunk)
-        if score > 0:
+        score, matched_tokens = _chunk_match(query_tokens, chunk)
+        if score >= MIN_SEARCH_SCORE and matched_tokens:
             scored.append((score, chunk))
     scored.sort(key=lambda pair: (-pair[0], pair[1].id))
 
@@ -164,6 +169,7 @@ def retrieve(source_ids: list[str]) -> list[dict]:
                 "effective_date": chunk.effective_date,
                 "title": chunk.title,
                 "summary": chunk.summary,
+                "answer_guidance": chunk.summary,
                 "text": chunk.text,
             }
         )

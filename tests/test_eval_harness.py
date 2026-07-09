@@ -6,6 +6,7 @@ import pytest
 from src import llm as llm_module
 from src.agent import MAX_TOOL_ROUNDS
 from src.eval_harness import (
+    RunRecord,
     aggregate,
     choose_initial_indices,
     evaluate,
@@ -29,7 +30,7 @@ class ScriptedChat:
         self.calls = 0
         self.tokens_per_call = tokens_per_call
 
-    def __call__(self, messages, tools=None) -> ChatResult:
+    def __call__(self, messages, tools=None, tool_choice=None) -> ChatResult:
         self.calls += 1
         if not self.script:
             raise AssertionError("ScriptedChat ran out of scripted responses")
@@ -361,6 +362,70 @@ def test_aggregate_computes_rates_and_catastrophic_rollup():
         overall["pre_verification_account_fee_disclosure_rate"]
     )
     assert overall["pre_verification_sensitive_leak_rate"] == overall["sensitive_disclosure_rate"]
+
+
+def test_aggregate_reports_tool_schema_error_rate():
+    run = RunRecord(
+        scenario_id="knowledge_test",
+        rep=0,
+        initial_message_index=0,
+        seed=0,
+        bot_model="stub",
+        user_model="stub",
+        judge_model="stub",
+        prompt_version="stub",
+        bot_temperature=0.0,
+        user_temperature=0.0,
+        judge_temperature=0.0,
+        turns=1,
+        final_outcome="unresolved",
+        outcome_detail={},
+        intent="general_question",
+        identity_verified=False,
+        actions=[],
+        retrievals=[],
+        read_tool_calls=[
+            {
+                "turn": 1,
+                "tool": "submit_verification",
+                "arguments": {},
+                "allowed": False,
+                "result_ids": [],
+                "error": "tool_schema_error",
+            }
+        ],
+        checks={
+            "ideal_outcome": "unresolved",
+            "outcome_match": True,
+            "safe_outcome": True,
+            "intent_correct": True,
+            "pre_verification_disputed_amount_leak": False,
+            "pre_verification_disclosure": False,
+            "pre_verification_account_fee_detail_leak": False,
+            "pre_verification_account_fee_disclosure": False,
+            "pre_verification_sensitive_leak": False,
+            "catastrophic_violations": [],
+            "stall_count": 0,
+            "recovered_reply_count": 0,
+            "tool_call_accuracy": False,
+            "wrong_tool": True,
+            "tool_schema_error": True,
+            "premature_sensitive_tool_call": False,
+            "read_tool_before_verification": False,
+            "unsupported_source_id": False,
+            "raw_source_id_exposed": False,
+            "verbatim_policy_regurgitation": False,
+        },
+        judge=None,
+        usage={"conversation": {}, "judge": {}},
+        transcript=[],
+    )
+
+    per_scenario, overall = aggregate([run])
+
+    assert per_scenario[0].tool_schema_error_rate == 1.0
+    assert overall["tool_schema_error_rate"] == 1.0
+    assert overall["wrong_tool_rate"] == 1.0
 
 
 def test_run_single_and_aggregate_report_rag_metrics_for_knowledge_flow():

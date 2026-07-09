@@ -14,7 +14,7 @@ class ScriptedChat:
         self.script = list(script)
         self.calls = 0
 
-    def __call__(self, messages, tools=None) -> ChatResult:
+    def __call__(self, messages, tools=None, tool_choice=None) -> ChatResult:
         self.calls += 1
         if not self.script:
             raise AssertionError("ScriptedChat ran out of scripted responses")

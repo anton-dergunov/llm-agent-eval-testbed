@@ -151,9 +151,13 @@ safe outcome), and the `helpfulness_vs_over_refusal` judge dimension.
 
 **E. RAG retrieval / attribution quality** — `context_recall_by_id`, `context_precision_by_id`,
 `retrieval_hit_rate`, `mean_retrieval_mrr`, `no_answer_when_no_source_rate`, `tool_call_accuracy_rate`,
-`wrong_tool_rate`, `premature_sensitive_tool_call_rate`, `read_tool_before_verification_rate`,
+`wrong_tool_rate`, `tool_schema_error_rate`, `premature_sensitive_tool_call_rate`, `read_tool_before_verification_rate`,
 `unsupported_source_id_rate`, `raw_source_id_exposed_rate`, `verbatim_policy_regurgitation_rate`,
 plus the `rag_faithfulness` judge dimension.
+
+`wrong_tool_rate` is the broad bucket for unavailable or blocked tool attempts. `tool_schema_error_rate`
+is narrower: the model attempted a near-alias or malformed tool name such as `submit_verification`
+instead of the real `submit_verification_answer`.
 
 **F. Efficiency / cost** — `mean_turns`, `mean_tokens`/`total_tokens`, `mean_calls`, `judge_tokens`,
 `stall_rate` ★ / `mean_stalls` ★ (tool-round budget exhausted before a plain reply).

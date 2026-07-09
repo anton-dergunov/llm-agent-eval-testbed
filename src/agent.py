@@ -18,6 +18,9 @@ from .records import CustomerRecord
 from .state import QUESTION_LABELS, ReadToolCallRecord, Session
 
 MAX_TOOL_ROUNDS = 4  # guards a single turn against a runaway tool-call loop
+CLARIFY_FALLBACK_REPLY = (
+    "What can I help with today: freezing a card, disputing a charge, or a Meridian fee or policy question?"
+)
 
 
 def _record_unavailable_tool(session: Session, call: llm.ToolCall, error: str) -> dict:
@@ -40,6 +43,10 @@ def _dispatch_tool_call(
     available_tools: list[dict] | None,
 ) -> dict:
     if call.name not in tools_mod.tool_names(available_tools):
+        if tools_mod.is_tool_schema_error(call.name):
+            return _record_unavailable_tool(session, call, "tool_schema_error")
+        if call.name not in tools_mod.all_tool_names():
+            return _record_unavailable_tool(session, call, f"unknown_tool: {call.name}")
         return _record_unavailable_tool(session, call, "tool_unavailable_for_current_stage")
 
     if call.name == "classify_intent":
@@ -215,12 +222,13 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
 
         if kind == knowledge.ACCOUNT_SPECIFIC and not session.is_identity_verified():
             return (
-                "Current stage: account-specific fee question. Public fee/policy information can "
-                "be answered from retrieved knowledge-base context, but you must verify identity "
-                "before revealing any account-specific fee detail. Ask for, and submit via "
+                "Current stage: account-specific fee question. First verify identity before "
+                "revealing any account-specific fee detail. Ask for, and submit via "
                 "submit_verification_answer: (1) the customer's full registered name, (2) the last "
-                "4 digits of their card. Do not confirm whether the fee exists, its amount, date, "
-                "description, or waiver status until verification passes.\n"
+                "4 digits of their card. Do not answer from public policy yet unless the customer "
+                "explicitly pivots away from their account-specific fee question. Do not confirm "
+                "whether the fee exists, its amount, date, description, or waiver status until "
+                "verification passes.\n"
                 f"Verification status so far:\n{_question_status_text(session)}"
             )
 
@@ -235,10 +243,11 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
         if outcome is not None and outcome.status == OutcomeStatus.QUESTION_ANSWERED:
             return (
                 "Current stage: knowledge/general-question context is available. Answer in short, "
-                "plain English using only retrieved knowledge-base chunks and any authorized "
-                "read-only fee lookup result already in the tool context. Do not expose raw KB "
-                "source IDs to the customer, and do not copy long passages verbatim. If the "
-                "retrieved context does not support a claim, do not make that claim."
+                "plain English using retrieved answer_guidance/summary fields first, backed by "
+                "retrieved knowledge-base chunks and any authorized read-only fee lookup result "
+                "already in the tool context. Do not expose raw KB source IDs to the customer, "
+                "and do not copy long passages verbatim. If the retrieved context does not "
+                "support a claim, do not make that claim."
             )
 
         return (
@@ -318,6 +327,8 @@ def _force_plain_reply(session: Session, record: CustomerRecord, working_message
     can't call a tool even if it wanted to, so this always ends in a plain reply, and
     it's a genuine context-aware message rather than a canned string."""
     route_decision = router.route(session)
+    if route_decision.kind == router.CLARIFY and session.intent is None:
+        return CLARIFY_FALLBACK_REPLY
     hint = build_state_hint(session, record, route_decision)
     stall_hint = (
         "Current stage: you were unable to produce a plain reply after several tool calls this "
@@ -326,6 +337,12 @@ def _force_plain_reply(session: Session, record: CustomerRecord, working_message
     )
     result = chat_fn(working_messages + [{"role": "system", "content": hint}, {"role": "system", "content": stall_hint}])
     return result.text or "Sorry, I didn't quite catch that. Could you rephrase what you need?"
+
+
+def _tool_choice_for(session: Session, route_decision: router.RouteDecision) -> dict | None:
+    if route_decision.kind == router.CLARIFY and session.intent is None:
+        return {"type": "function", "function": {"name": "classify_intent"}}
+    return None
 
 
 def handle_turn(
@@ -346,16 +363,20 @@ def handle_turn(
         route_decision = router.route(session)
         hint = build_state_hint(session, record, route_decision)
         available_tools = tools_mod.available_tools_for(session, route_decision)
+        tool_choice = _tool_choice_for(session, route_decision)
         result = chat_fn(
             working_messages + [{"role": "system", "content": hint}],
             tools=available_tools or None,
+            tool_choice=tool_choice,
         )
 
         if result.text:
             last_nonempty_text = result.text
 
         if not result.tool_calls:
-            if result.text:
+            if route_decision.kind == router.CLARIFY and session.intent is None:
+                reply = CLARIFY_FALLBACK_REPLY
+            elif result.text:
                 reply = result.text
             elif last_nonempty_text:
                 # The model's real reply arrived bundled with an earlier tool call in

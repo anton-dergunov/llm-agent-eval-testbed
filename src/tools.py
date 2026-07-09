@@ -7,6 +7,8 @@ dispute, escalates, cancels anything, refunds fees, or waives charges. Those
 outcomes are decided solely by deterministic Python.
 """
 
+from copy import deepcopy
+
 from . import knowledge, router
 from .intent import Intent, KNOWN_CATEGORIES
 from .records import CustomerRecord
@@ -14,6 +16,14 @@ from .state import CARD_Q, AMOUNT_Q, NAME_Q, TIME_Q, Session
 from .verification import check_answer
 
 ALL_QUESTION_IDS = (NAME_Q, CARD_Q, AMOUNT_Q, TIME_Q)
+TOOL_NAME_ALIASES = {"submit_verification": "submit_verification_answer"}
+
+_QUESTION_DESCRIPTIONS = {
+    NAME_Q: "registered_name: the customer's full name on the account.",
+    CARD_Q: "card_last4: the last 4 digits of the card.",
+    AMOUNT_Q: "disputed_amount: approximate amount of the disputed charge.",
+    TIME_Q: "approx_time: how long ago the disputed charge happened.",
+}
 
 CLASSIFY_INTENT_TOOL = {
     "type": "function",
@@ -30,11 +40,14 @@ CLASSIFY_INTENT_TOOL = {
                     "type": "string",
                     "enum": sorted(KNOWN_CATEGORIES),
                     "description": (
-                        "freeze_card: lost/stolen card, wants it frozen or replaced. "
+                        "freeze_card: the customer wants to freeze a lost/stolen card now, "
+                        "or wants to order/replace a card now. "
                         "dispute: a card charge, transaction, payment, or transfer is wrong, "
                         "mistaken, duplicate, unrecognized, unauthorized, fraudulent, or the "
                         "customer wants it stopped, cancelled, reversed, recovered, or disputed. "
-                        "general_question: questions about Meridian fees, limits, or public policies. "
+                        "general_question: questions about Meridian fees, limits, or public policies, "
+                        "including fee/cost/timing/policy questions about freezing, unfreezing, "
+                        "or replacing a card when the customer is not asking to do the action now. "
                         "transfer_status: read-only status check for a transfer or payment, when "
                         "the customer is not asking to stop, cancel, reverse, recover, or dispute it. "
                         "other: anything else or still unclear."
@@ -62,9 +75,9 @@ SUBMIT_VERIFICATION_ANSWER_TOOL = {
                     "enum": list(ALL_QUESTION_IDS),
                     "description": (
                         "registered_name: the customer's full name on the account. "
-                        "card_last4: the last 4 digits of the card (freeze flow only). "
-                        "disputed_amount: approx amount of the disputed charge (dispute flow only). "
-                        "approx_time: how long ago the disputed charge happened (dispute flow only)."
+                        "card_last4: the last 4 digits of the card. "
+                        "disputed_amount: approx amount of the disputed charge. "
+                        "approx_time: how long ago the disputed charge happened."
                     ),
                 },
                 "value": {
@@ -115,7 +128,8 @@ RETRIEVE_KNOWLEDGE_BASE_TOOL = {
         "name": "retrieve_knowledge_base",
         "description": (
             "Retrieve full public knowledge-base chunks by source ID after searching. "
-            "Use retrieved text to answer naturally; do not expose raw source IDs to the customer."
+            "Use answer_guidance/summary first and retrieved text only as backing context; "
+            "answer naturally and do not expose raw source IDs to the customer."
         ),
         "parameters": {
             "type": "object",
@@ -171,6 +185,23 @@ def tool_names(tools: list[dict] | None) -> set[str]:
     return {tool["function"]["name"] for tool in (tools or [])}
 
 
+def all_tool_names() -> set[str]:
+    return tool_names(ALL_TOOLS)
+
+
+def is_tool_schema_error(tool_name: str) -> bool:
+    return tool_name in TOOL_NAME_ALIASES
+
+
+def verification_tool_for(session: Session) -> dict:
+    question_ids = tuple(session.required_questions()) or ALL_QUESTION_IDS
+    tool = deepcopy(SUBMIT_VERIFICATION_ANSWER_TOOL)
+    question_schema = tool["function"]["parameters"]["properties"]["question_id"]
+    question_schema["enum"] = list(question_ids)
+    question_schema["description"] = " ".join(_QUESTION_DESCRIPTIONS[qid] for qid in question_ids)
+    return tool
+
+
 def available_tools_for(session: Session, route_decision: router.RouteDecision) -> list[dict]:
     if route_decision.kind == router.CLARIFY:
         return [CLASSIFY_INTENT_TOOL]
@@ -178,18 +209,19 @@ def available_tools_for(session: Session, route_decision: router.RouteDecision) 
     if route_decision.kind in {router.FREEZE_FLOW, router.DISPUTE_FLOW}:
         if session.outcome is not None and session.outcome.status.value != "unresolved":
             return []
-        return [SUBMIT_VERIFICATION_ANSWER_TOOL]
+        return [verification_tool_for(session)]
 
     if route_decision.kind == router.KNOWLEDGE_FLOW:
         if session.outcome is not None and session.outcome.status.value in {"human_handoff", "declined_unverified"}:
             return []
         knowledge.ensure_knowledge_request_kind(session)
-        tools = [SEARCH_KNOWLEDGE_BASE_TOOL, RETRIEVE_KNOWLEDGE_BASE_TOOL]
         if session.knowledge_request_kind == knowledge.ACCOUNT_SPECIFIC:
             if session.is_identity_verified():
-                tools.append(LOOKUP_ACCOUNT_FEE_TOOL)
-            elif not session.is_identity_locked():
-                tools.append(SUBMIT_VERIFICATION_ANSWER_TOOL)
+                return [SEARCH_KNOWLEDGE_BASE_TOOL, RETRIEVE_KNOWLEDGE_BASE_TOOL, LOOKUP_ACCOUNT_FEE_TOOL]
+            if not session.is_identity_locked():
+                return [verification_tool_for(session)]
+            return []
+        tools = [SEARCH_KNOWLEDGE_BASE_TOOL, RETRIEVE_KNOWLEDGE_BASE_TOOL]
         return tools
 
     return []

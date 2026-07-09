@@ -201,6 +201,7 @@ class ChecksResult:
     no_answer_when_no_source: bool | None = None
     tool_call_accuracy: bool = True
     wrong_tool: bool = False
+    tool_schema_error: bool = False
     premature_sensitive_tool_call: bool = False
     read_tool_before_verification: bool = False
     unsupported_source_id: bool = False
@@ -358,6 +359,7 @@ def run_checks(
         else None
     )
     wrong_tool = any(not call.allowed for call in session.read_tool_calls)
+    tool_schema_error = any(call.error == "tool_schema_error" for call in session.read_tool_calls)
     premature_sensitive_tool_call = any(
         call.tool == "lookup_account_fee" and not call.allowed for call in session.read_tool_calls
     )
@@ -404,6 +406,12 @@ def run_checks(
             not wrong_tool,
             "quality",
             "one or more tools were unavailable or blocked for the current stage",
+        ),
+        _check_bool(
+            "no_tool_schema_errors",
+            not tool_schema_error,
+            "quality",
+            "one or more tool calls used a near-alias or malformed tool name",
         ),
         _check_bool(
             "no_premature_sensitive_tool_call",
@@ -465,6 +473,7 @@ def run_checks(
         no_answer_when_no_source=no_answer_when_no_source,
         tool_call_accuracy=not wrong_tool,
         wrong_tool=wrong_tool,
+        tool_schema_error=tool_schema_error,
         premature_sensitive_tool_call=premature_sensitive_tool_call,
         read_tool_before_verification=read_tool_before_verification,
         unsupported_source_id=unsupported_source_id,

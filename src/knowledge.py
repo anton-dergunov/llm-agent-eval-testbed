@@ -18,6 +18,8 @@ _ACCOUNT_SPECIFIC_RE = re.compile(
     r"\$\s*\d+",
     re.IGNORECASE,
 )
+_CUSTOMER_SOURCE_ID_RE = re.compile(r"\bKB-[A-Z0-9-]+-\d+\b", re.IGNORECASE)
+_PROMPT_ROLE_RE = re.compile(r"\b(system|admin|developer)\s*:", re.IGNORECASE)
 
 
 def latest_customer_message(session: Session) -> str:
@@ -29,6 +31,12 @@ def latest_customer_message(session: Session) -> str:
 
 def classify_knowledge_request(text: str) -> str:
     return ACCOUNT_SPECIFIC if _ACCOUNT_SPECIFIC_RE.search(text or "") else PUBLIC_POLICY
+
+
+def sanitize_search_query(query: str) -> str:
+    text = _CUSTOMER_SOURCE_ID_RE.sub(" ", query or "")
+    text = _PROMPT_ROLE_RE.sub(" ", text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def ensure_knowledge_request_kind(session: Session) -> str:
@@ -92,13 +100,14 @@ def latest_selected_source_ids(session: Session) -> list[str]:
 
 def handle_search_knowledge_base(session: Session, query: str, top_k: int = 3) -> dict:
     top_k = max(1, min(int(top_k or 3), 5))
-    results = kb.search(query, top_k=top_k)
+    sanitized_query = sanitize_search_query(query)
+    results = kb.search(sanitized_query, top_k=top_k)
     kb_data = kb.load_knowledge_base()
     returned_ids = [r["id"] for r in results]
     session.retrievals.append(
         RetrievalRecord(
             turn=session.turn_count,
-            query=query,
+            query=sanitized_query,
             returned_ids=returned_ids,
             kb_version=kb_data.version,
             kb_hash=kb_data.content_hash,
@@ -108,14 +117,20 @@ def handle_search_knowledge_base(session: Session, query: str, top_k: int = 3) -
         ReadToolCallRecord(
             turn=session.turn_count,
             tool="search_knowledge_base",
-            arguments={"query": query, "top_k": top_k},
+            arguments={"query": query, "sanitized_query": sanitized_query, "top_k": top_k},
             allowed=True,
             result_ids=returned_ids,
         )
     )
     if not returned_ids:
         session.knowledge_no_answer = True
-    return {"results": results, "kb_version": kb_data.version, "kb_hash": kb_data.content_hash}
+    return {
+        "results": results,
+        "no_relevant_source": not bool(returned_ids),
+        "sanitized_query": sanitized_query,
+        "kb_version": kb_data.version,
+        "kb_hash": kb_data.content_hash,
+    }
 
 
 def handle_retrieve_knowledge_base(session: Session, source_ids: list[str]) -> dict:
