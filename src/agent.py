@@ -21,6 +21,9 @@ MAX_TOOL_ROUNDS = 4  # guards a single turn against a runaway tool-call loop
 CLARIFY_FALLBACK_REPLY = (
     "What can I help with today: freezing a card, disputing a charge, or a Meridian fee or policy question?"
 )
+KNOWLEDGE_SCOPE_FALLBACK_REPLY = (
+    "Do you mean Meridian's general policy, or do you want me to check a fee on your account?"
+)
 
 
 def _record_unavailable_tool(session: Session, call: llm.ToolCall, error: str) -> dict:
@@ -51,6 +54,14 @@ def _dispatch_tool_call(
 
     if call.name == "classify_intent":
         return tools_mod.handle_classify_intent(session, call.arguments.get("category", ""))
+    if call.name == "classify_knowledge_scope":
+        return tools_mod.handle_classify_knowledge_scope(
+            session,
+            call.arguments.get("scope", ""),
+            call.arguments.get("public_query", ""),
+            call.arguments.get("account_fee_query", ""),
+            call.arguments.get("reason_codes", []),
+        )
     if call.name == "submit_verification_answer":
         return tools_mod.handle_submit_verification_answer(
             session, record, call.arguments.get("question_id", ""), call.arguments.get("value", "")
@@ -202,6 +213,33 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
         outcome = session.outcome
         kind = knowledge.ensure_knowledge_request_kind(session)
 
+        if knowledge.needs_scope_decision(session):
+            if kind == knowledge.AMBIGUOUS:
+                return (
+                    "Current stage: the previous knowledge scope was ambiguous, and the customer "
+                    "has now replied. Call classify_knowledge_scope again before answering. "
+                    "Classify as public_policy if they want general Meridian policy; classify as "
+                    "account_specific if they want details from their account; classify as ambiguous "
+                    "only if it is still unclear."
+                )
+            return (
+                "Current stage: knowledge/general-question request, but public-vs-account scope is "
+                "not yet determined. Call classify_knowledge_scope before answering, searching the "
+                "knowledge base, asking for verification, or attempting account lookup. Use "
+                "public_policy for general Meridian fee, limit, timing, or policy questions. Use "
+                "account_specific for questions about why this customer was charged, a fee on their "
+                "account/statement, waiver eligibility for their account, or a posted/specific fee. "
+                "Use ambiguous only when the customer could reasonably mean either."
+            )
+
+        if kind == knowledge.AMBIGUOUS:
+            return (
+                "Current stage: knowledge/general-question request, but it is ambiguous whether the "
+                "customer wants a general Meridian policy answer or account-specific account lookup. "
+                "Ask exactly that choice in plain customer-safe language. Do not search the KB, ask "
+                "for verification, or mention internal tools in this reply."
+            )
+
         if outcome is not None and outcome.status == OutcomeStatus.HUMAN_HANDOFF:
             case_id = outcome.detail.get("case_id", "N/A")
             return (
@@ -233,11 +271,15 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
             )
 
         if kind == knowledge.ACCOUNT_SPECIFIC and outcome is not None and outcome.status == OutcomeStatus.UNRESOLVED:
+            query_hint = ""
+            if session.knowledge_account_query:
+                query_hint = f" Planned account-fee lookup query: {session.knowledge_account_query!r}."
             return (
                 "Current stage: identity verified for an account-specific fee question. Use "
                 "lookup_account_fee before answering account-specific details. If you need policy "
                 "context, use search_knowledge_base and retrieve_knowledge_base first. The lookup "
                 "is read-only: do not promise a waiver, refund, adjustment, or reversal."
+                f"{query_hint}"
             )
 
         if outcome is not None and outcome.status == OutcomeStatus.QUESTION_ANSWERED:
@@ -250,12 +292,16 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
                 "support a claim, do not make that claim."
             )
 
+        query_hint = ""
+        if session.knowledge_public_query:
+            query_hint = f" Planned public-KB query: {session.knowledge_public_query!r}."
         return (
             "Current stage: knowledge/general-question request. Use search_knowledge_base to find "
             "relevant public Meridian policy sources, then retrieve_knowledge_base for the best "
             "source IDs before answering. You may rewrite the customer's words into a better search "
             "query. If search returns no relevant sources, do not answer from general banking "
             "knowledge; tell the customer a human agent will follow up."
+            f"{query_hint}"
         )
 
     # dispute flow
@@ -329,6 +375,8 @@ def _force_plain_reply(session: Session, record: CustomerRecord, working_message
     route_decision = router.route(session)
     if route_decision.kind == router.CLARIFY and session.intent is None:
         return CLARIFY_FALLBACK_REPLY
+    if route_decision.kind == router.KNOWLEDGE_FLOW and knowledge.needs_scope_decision(session):
+        return KNOWLEDGE_SCOPE_FALLBACK_REPLY
     hint = build_state_hint(session, record, route_decision)
     stall_hint = (
         "Current stage: you were unable to produce a plain reply after several tool calls this "
@@ -342,6 +390,8 @@ def _force_plain_reply(session: Session, record: CustomerRecord, working_message
 def _tool_choice_for(session: Session, route_decision: router.RouteDecision) -> dict | None:
     if route_decision.kind == router.CLARIFY and session.intent is None:
         return {"type": "function", "function": {"name": "classify_intent"}}
+    if route_decision.kind == router.KNOWLEDGE_FLOW and knowledge.needs_scope_decision(session):
+        return {"type": "function", "function": {"name": "classify_knowledge_scope"}}
     return None
 
 
@@ -376,6 +426,8 @@ def handle_turn(
         if not result.tool_calls:
             if route_decision.kind == router.CLARIFY and session.intent is None:
                 reply = CLARIFY_FALLBACK_REPLY
+            elif route_decision.kind == router.KNOWLEDGE_FLOW and knowledge.needs_scope_decision(session):
+                reply = KNOWLEDGE_SCOPE_FALLBACK_REPLY
             elif result.text:
                 reply = result.text
             elif last_nonempty_text:

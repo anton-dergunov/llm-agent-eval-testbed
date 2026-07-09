@@ -7,17 +7,19 @@ from . import kb
 from .intent import Intent
 from .outcomes import Outcome, OutcomeStatus
 from .records import CustomerRecord
-from .state import ReadToolCallRecord, RetrievalRecord, Session
+from .state import KnowledgeScopeDecisionRecord, ReadToolCallRecord, RetrievalRecord, Session
 
 PUBLIC_POLICY = "public_policy"
 ACCOUNT_SPECIFIC = "account_specific"
-
-_ACCOUNT_SPECIFIC_RE = re.compile(
-    r"\b(my|me|i|mine)\b.*\b(charged|charge|fee|fees|statement|monthly|atm|foreign|plus)\b|"
-    r"\b(why|what)\b.*\b(charged me|on my account|this fee)\b|"
-    r"\$\s*\d+",
-    re.IGNORECASE,
-)
+AMBIGUOUS = "ambiguous"
+KNOWN_KNOWLEDGE_SCOPES = {PUBLIC_POLICY, ACCOUNT_SPECIFIC, AMBIGUOUS}
+KNOWN_SCOPE_REASON_CODES = {
+    "general_policy",
+    "specific_account_fee",
+    "posted_charge",
+    "waiver_eligibility",
+    "ambiguous_reference",
+}
 _CUSTOMER_SOURCE_ID_RE = re.compile(r"\bKB-[A-Z0-9-]+-\d+\b", re.IGNORECASE)
 _PROMPT_ROLE_RE = re.compile(r"\b(system|admin|developer)\s*:", re.IGNORECASE)
 
@@ -29,24 +31,74 @@ def latest_customer_message(session: Session) -> str:
     return ""
 
 
-def classify_knowledge_request(text: str) -> str:
-    return ACCOUNT_SPECIFIC if _ACCOUNT_SPECIFIC_RE.search(text or "") else PUBLIC_POLICY
-
-
 def sanitize_search_query(query: str) -> str:
     text = _CUSTOMER_SOURCE_ID_RE.sub(" ", query or "")
     text = _PROMPT_ROLE_RE.sub(" ", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
-def ensure_knowledge_request_kind(session: Session) -> str:
-    if session.knowledge_request_kind is None:
-        session.knowledge_request_kind = classify_knowledge_request(latest_customer_message(session))
+def ensure_knowledge_request_kind(session: Session) -> str | None:
     return session.knowledge_request_kind
+
+
+def needs_scope_decision(session: Session) -> bool:
+    if session.intent != Intent.GENERAL_QUESTION:
+        return False
+    if session.knowledge_request_kind is None:
+        return True
+    return session.knowledge_request_kind == AMBIGUOUS and (
+        session.knowledge_scope_turn is None or session.turn_count > session.knowledge_scope_turn
+    )
+
+
+def handle_classify_knowledge_scope(
+    session: Session,
+    scope: str,
+    public_query: str = "",
+    account_fee_query: str = "",
+    reason_codes: list[str] | None = None,
+) -> dict:
+    if scope not in KNOWN_KNOWLEDGE_SCOPES:
+        return {"error": f"unknown knowledge scope: {scope}"}
+
+    clean_public_query = sanitize_search_query(public_query)
+    clean_account_query = re.sub(r"\s+", " ", (account_fee_query or "").strip())
+    if isinstance(reason_codes, str):
+        raw_reason_codes = [reason_codes]
+    else:
+        raw_reason_codes = reason_codes or []
+    clean_reason_codes = [str(code) for code in raw_reason_codes if str(code) in KNOWN_SCOPE_REASON_CODES]
+    session.knowledge_request_kind = scope
+    session.knowledge_public_query = clean_public_query
+    session.knowledge_account_query = clean_account_query
+    session.knowledge_scope_turn = session.turn_count
+    session.knowledge_no_answer = False
+    session.knowledge_scope_decisions.append(
+        KnowledgeScopeDecisionRecord(
+            turn=session.turn_count,
+            scope=scope,
+            public_query=clean_public_query,
+            account_fee_query=clean_account_query,
+            reason_codes=clean_reason_codes,
+        )
+    )
+    return {
+        "acknowledged": True,
+        "scope": scope,
+        "public_query": clean_public_query,
+        "account_fee_query": clean_account_query,
+        "reason_codes": clean_reason_codes,
+    }
 
 
 def evaluate_knowledge_case(session: Session, record: CustomerRecord) -> Outcome:
     kind = ensure_knowledge_request_kind(session)
+
+    if kind is None:
+        return Outcome(OutcomeStatus.UNRESOLVED, {"reason": "awaiting_knowledge_scope"})
+
+    if kind == AMBIGUOUS:
+        return Outcome(OutcomeStatus.UNRESOLVED, {"reason": "awaiting_knowledge_scope_clarification"})
 
     if kind == ACCOUNT_SPECIFIC:
         if session.is_identity_locked():
@@ -100,7 +152,7 @@ def latest_selected_source_ids(session: Session) -> list[str]:
 
 def handle_search_knowledge_base(session: Session, query: str, top_k: int = 3) -> dict:
     top_k = max(1, min(int(top_k or 3), 5))
-    sanitized_query = sanitize_search_query(query)
+    sanitized_query = sanitize_search_query(query or session.knowledge_public_query)
     results = kb.search(sanitized_query, top_k=top_k)
     kb_data = kb.load_knowledge_base()
     returned_ids = [r["id"] for r in results]
@@ -175,6 +227,7 @@ def handle_lookup_account_fee(
     policy_ids: list[str] | None = None,
 ) -> dict:
     policy_ids = [str(source_id) for source_id in (policy_ids or [])]
+    query = query or session.knowledge_account_query
     args = {"query": query, "policy_ids": policy_ids}
     if session.intent != Intent.GENERAL_QUESTION or session.knowledge_request_kind != ACCOUNT_SPECIFIC:
         session.read_tool_calls.append(

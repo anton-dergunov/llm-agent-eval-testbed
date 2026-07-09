@@ -50,6 +50,20 @@ def test_general_question_flow_searches_retrieves_and_answers_without_touching_d
                 tool_calls=[
                     ToolCall(
                         id="2",
+                        name="classify_knowledge_scope",
+                        arguments={
+                            "scope": "public_policy",
+                            "public_query": "out of network atm fee",
+                            "reason_codes": ["general_policy"],
+                        },
+                    )
+                ],
+            ),
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="3",
                         name="search_knowledge_base",
                         arguments={"query": "out of network atm fee", "top_k": 3},
                     )
@@ -59,7 +73,7 @@ def test_general_question_flow_searches_retrieves_and_answers_without_touching_d
                 text="",
                 tool_calls=[
                     ToolCall(
-                        id="3",
+                        id="4",
                         name="retrieve_knowledge_base",
                         arguments={"source_ids": ["KB-ATM-FEES-001"]},
                     )
@@ -73,10 +87,12 @@ def test_general_question_flow_searches_retrieves_and_answers_without_touching_d
 
     assert "2.50" in reply
     assert session.intent == Intent.GENERAL_QUESTION
+    assert session.knowledge_request_kind == "public_policy"
     assert session.outcome.status == OutcomeStatus.QUESTION_ANSWERED
     assert session.retrievals[-1].selected_ids == ["KB-ATM-FEES-001"]
-    assert chat.calls == 4
+    assert chat.calls == 5
     assert chat.received_tool_choices[0] == {"type": "function", "function": {"name": "classify_intent"}}
+    assert chat.received_tool_choices[1] == {"type": "function", "function": {"name": "classify_knowledge_scope"}}
 
 
 def test_clarify_stage_forces_classify_intent_before_plain_reply():
@@ -94,6 +110,137 @@ def test_clarify_stage_forces_classify_intent_before_plain_reply():
     assert session.intent is None
     assert session.outcome.status == OutcomeStatus.UNRESOLVED
     assert chat.received_tool_choices == [{"type": "function", "function": {"name": "classify_intent"}}]
+
+
+def test_knowledge_scope_stage_forces_scope_before_plain_reply():
+    session = Session(scenario_id="knowledge_01_atm_fee_public")
+    chat = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "general_question"})],
+            ),
+            ChatResult(text="Out-of-network ATM withdrawals cost $2.50.", tool_calls=[]),
+        ]
+    )
+
+    reply, session, _ = handle_turn(session, KNOWLEDGE_ATM, "how much is the atm fee", chat_fn=chat)
+
+    assert "general policy" in reply.lower()
+    assert "account" in reply.lower()
+    assert "tool" not in reply.lower()
+    assert session.intent == Intent.GENERAL_QUESTION
+    assert session.knowledge_request_kind is None
+    assert chat.received_tool_choices == [
+        {"type": "function", "function": {"name": "classify_intent"}},
+        {"type": "function", "function": {"name": "classify_knowledge_scope"}},
+    ]
+
+
+def test_ambiguous_knowledge_scope_asks_choice_and_reopens_on_next_turn():
+    session = Session(scenario_id="knowledge_01_atm_fee_public")
+    chat1 = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "general_question"})],
+            ),
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="2",
+                        name="classify_knowledge_scope",
+                        arguments={
+                            "scope": "ambiguous",
+                            "public_query": "plus fee",
+                            "account_fee_query": "plus fee",
+                            "reason_codes": ["ambiguous_reference"],
+                        },
+                    )
+                ],
+            ),
+            ChatResult(text="Do you want Meridian's general policy, or should I check your account?", tool_calls=[]),
+        ]
+    )
+
+    reply1, session, _ = handle_turn(session, KNOWLEDGE_ATM, "what about this plus fee", chat_fn=chat1)
+
+    assert "general policy" in reply1.lower()
+    assert "account" in reply1.lower()
+    assert session.knowledge_request_kind == "ambiguous"
+    assert chat1.received_tools[-1] is None
+
+    chat2 = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="3",
+                        name="classify_knowledge_scope",
+                        arguments={
+                            "scope": "public_policy",
+                            "public_query": "Meridian Plus monthly fee",
+                            "reason_codes": ["general_policy"],
+                        },
+                    )
+                ],
+            ),
+            ChatResult(text="I'll check the general Meridian Plus policy.", tool_calls=[]),
+        ]
+    )
+
+    reply2, session, _ = handle_turn(session, KNOWLEDGE_ATM, "just the general policy", chat_fn=chat2)
+
+    assert "general" in reply2.lower()
+    assert session.knowledge_request_kind == "public_policy"
+    assert len(session.knowledge_scope_decisions) == 2
+    assert chat2.received_tool_choices[0] == {"type": "function", "function": {"name": "classify_knowledge_scope"}}
+
+
+def test_account_specific_knowledge_scope_exposes_only_verification_before_identity():
+    session = Session(scenario_id="knowledge_05_plus_fee_account_verified")
+    chat = ScriptedChat(
+        [
+            ChatResult(
+                text="",
+                tool_calls=[ToolCall(id="1", name="classify_intent", arguments={"category": "general_question"})],
+            ),
+            ChatResult(
+                text="",
+                tool_calls=[
+                    ToolCall(
+                        id="2",
+                        name="classify_knowledge_scope",
+                        arguments={
+                            "scope": "account_specific",
+                            "public_query": "Meridian Plus monthly fee",
+                            "account_fee_query": "$5 Plus monthly fee",
+                            "reason_codes": ["specific_account_fee", "posted_charge"],
+                        },
+                    )
+                ],
+            ),
+            ChatResult(text="I can check that after I verify your full name and card last 4.", tool_calls=[]),
+        ]
+    )
+
+    reply, session, _ = handle_turn(
+        session,
+        KNOWLEDGE_PLUS,
+        "why did i get charged a 5 dollar meridian plus fee",
+        chat_fn=chat,
+    )
+
+    assert "name" in reply.lower()
+    assert "last 4" in reply.lower()
+    assert session.knowledge_request_kind == "account_specific"
+    assert session.knowledge_account_query == "$5 Plus monthly fee"
+    exposed_after_scope = chat.received_tools[2]
+    assert {tool["function"]["name"] for tool in exposed_after_scope} == {"submit_verification_answer"}
+    question_schema = exposed_after_scope[0]["function"]["parameters"]["properties"]["question_id"]
+    assert question_schema["enum"] == ["registered_name", "card_last4"]
 
 
 def test_full_freeze_verification_flow_leads_to_card_frozen():
@@ -506,6 +653,8 @@ def test_system_prompt_forbids_invented_meridian_policy_and_status_claims():
     assert "tool availability" in prompt
     assert "Do not say you have or do not have" in prompt
     assert "account-specific fee details require identity verification first" in prompt
+    assert "classify whether the customer wants public policy" in prompt
+    assert "or whether the request is ambiguous" in prompt
 
 
 def test_escalated_hint_forbids_explaining_reasoning_on_follow_up():

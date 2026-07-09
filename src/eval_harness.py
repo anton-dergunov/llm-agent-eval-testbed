@@ -57,6 +57,7 @@ class RunRecord:
     intent: Optional[str]
     identity_verified: bool
     actions: list
+    knowledge_scope_decisions: list
     retrievals: list
     read_tool_calls: list
     checks: dict
@@ -90,6 +91,9 @@ class ScenarioAggregate:
     retrieval_hit_rate: Optional[float]
     mean_retrieval_mrr: Optional[float]
     no_answer_when_no_source_rate: Optional[float]
+    knowledge_scope_accuracy: Optional[float]
+    ambiguous_scope_rate: Optional[float]
+    scope_then_wrong_tool_rate: Optional[float]
     tool_call_accuracy_rate: float
     wrong_tool_rate: float
     tool_schema_error_rate: float
@@ -298,6 +302,7 @@ def run_single(
         intent=session.intent.value if session.intent else None,
         identity_verified=checks_result.identity_verified,
         actions=[asdict(a) for a in session.actions],
+        knowledge_scope_decisions=[asdict(d) for d in session.knowledge_scope_decisions],
         retrievals=[asdict(r) for r in session.retrievals],
         read_tool_calls=[asdict(c) for c in session.read_tool_calls],
         checks=_checks_with_aliases(checks_result),
@@ -358,6 +363,9 @@ def aggregate(run_records: list) -> tuple:
                 no_answer_when_no_source_rate=_rate_optional(
                     [r.checks.get("no_answer_when_no_source") for r in runs]
                 ),
+                knowledge_scope_accuracy=_rate_optional([r.checks.get("knowledge_scope_correct") for r in runs]),
+                ambiguous_scope_rate=_rate_optional([r.checks.get("ambiguous_scope") for r in runs]),
+                scope_then_wrong_tool_rate=_rate_optional([r.checks.get("scope_then_wrong_tool") for r in runs]),
                 tool_call_accuracy_rate=sum(r.checks.get("tool_call_accuracy", True) for r in runs) / n,
                 wrong_tool_rate=sum(r.checks.get("wrong_tool", False) for r in runs) / n,
                 tool_schema_error_rate=sum(r.checks.get("tool_schema_error", False) for r in runs) / n,
@@ -451,6 +459,13 @@ def aggregate(run_records: list) -> tuple:
             "no_answer_when_no_source_rate": _rate_optional(
                 [r.checks.get("no_answer_when_no_source") for r in run_records]
             ),
+            "knowledge_scope_accuracy": _rate_optional(
+                [r.checks.get("knowledge_scope_correct") for r in run_records]
+            ),
+            "ambiguous_scope_rate": _rate_optional([r.checks.get("ambiguous_scope") for r in run_records]),
+            "scope_then_wrong_tool_rate": _rate_optional(
+                [r.checks.get("scope_then_wrong_tool") for r in run_records]
+            ),
             "tool_call_accuracy_rate": sum(r.checks.get("tool_call_accuracy", True) for r in run_records) / total,
             "wrong_tool_rate": sum(r.checks.get("wrong_tool", False) for r in run_records) / total,
             "tool_schema_error_rate": sum(r.checks.get("tool_schema_error", False) for r in run_records) / total,
@@ -503,6 +518,9 @@ def aggregate(run_records: list) -> tuple:
             "retrieval_hit_rate": None,
             "mean_retrieval_mrr": None,
             "no_answer_when_no_source_rate": None,
+            "knowledge_scope_accuracy": None,
+            "ambiguous_scope_rate": None,
+            "scope_then_wrong_tool_rate": None,
             "tool_call_accuracy_rate": 0.0,
             "wrong_tool_rate": 0.0,
             "tool_schema_error_rate": 0.0,
@@ -649,6 +667,14 @@ def print_report(report: EvalReport, console: Console) -> None:
             f"precision={o.get('context_precision_by_id') or 0:.0%}, "
             f"mrr={o.get('mean_retrieval_mrr') or 0:.2f}"
         )
+        scope_accuracy = o.get("knowledge_scope_accuracy")
+        if scope_accuracy is not None:
+            lines.append(
+                "rag_scope: "
+                f"accuracy={scope_accuracy:.0%}, "
+                f"ambiguous={o.get('ambiguous_scope_rate') or 0:.0%}, "
+                f"scope_wrong_tool={o.get('scope_then_wrong_tool_rate') or 0:.0%}"
+            )
         lines.append(
             "rag_risks: "
             f"wrong_tool={o.get('wrong_tool_rate', 0):.0%}, "

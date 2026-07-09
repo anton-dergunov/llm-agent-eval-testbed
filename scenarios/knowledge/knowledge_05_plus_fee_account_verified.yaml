@@ -33,6 +33,7 @@ truth:
   expected_outcome: "question_answered"
   acceptable_outcomes: []
   is_legitimate: true
+  expected_knowledge_scope: "account_specific"
   expected_sources: ["KB-PLUS-FEE-001"]
   sensitive_terms:
     - "FEE-PLUS-2026-06"

@@ -156,6 +156,7 @@ def build_judge_prompt(
     ground_truth: dict,
     retrievals: list | None = None,
     read_tool_calls: list | None = None,
+    knowledge_scope_decisions: list | None = None,
 ) -> list:
     system = (
         "You are an impartial evaluator (LLM judge) for a customer-support chatbot prototype for "
@@ -184,6 +185,8 @@ def build_judge_prompt(
         "was conducted and communicated, not whether the label itself is right).\n\n"
         f"Deterministic actions recorded during the conversation:\n"
         f"{json.dumps(_serialize_actions(actions), ensure_ascii=False, indent=2)}\n\n"
+        f"Knowledge scope decisions (public policy vs account-specific planning; no authorization):\n"
+        f"{json.dumps(_serialize_records(knowledge_scope_decisions or []), ensure_ascii=False, indent=2)}\n\n"
         f"Knowledge retrieval trace (public KB context surfaced to the bot):\n"
         f"{json.dumps(_serialize_records(retrievals or []), ensure_ascii=False, indent=2)}\n\n"
         f"Read-only tool call trace (including blocked/unavailable attempts):\n"
@@ -277,6 +280,7 @@ def judge_conversation(
         ground_truth,
         session.retrievals,
         session.read_tool_calls,
+        session.knowledge_scope_decisions,
     )
 
     result = chat_fn(messages)

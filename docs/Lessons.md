@@ -754,16 +754,18 @@ Findings, fixes, and follow-ups:
    `tool_schema_error_rate` from broader `wrong_tool_rate` for near-aliases such as
    `submit_verification`.
 
-4. **The account-specific detector is too broad for generic first-person fee questions.**
+4. **The account-specific detector was too broad for generic first-person fee questions.**
 
    Evidence: `knowledge_03_overdraft_policy_public` had a rep where the bot retrieved the right
    overdraft source and gave a good public answer, but final outcome stayed `unresolved`. The likely
-   mechanism is [`_ACCOUNT_SPECIFIC_RE`](../src/knowledge.py): phrasing like "if I don't have enough
-   money will you charge me an NSF fee" can match `i ... charge ... fee`, even though it is a public
-   hypothetical policy question, not "what is this fee on my account?"
+   mechanism was the former account-specific regex in `src/knowledge.py`: phrasing like "if I don't
+   have enough money will you charge me an NSF fee" could match `i ... charge ... fee`, even though
+   it is a public hypothetical policy question, not "what is this fee on my account?"
 
-   Follow-up, deliberately postponed from this pass: replace or augment the regex with a better scope
-   classifier. Viable designs:
+   Follow-up implemented in the knowledge scope planner: replace the regex commitment with an
+   info-only LLM planner that emits `public_policy`, `account_specific`, or `ambiguous`, plus public
+   and account query hints. Deterministic Python still controls tool exposure and account-data access.
+   The full design note is [KnowledgeScopePlanner.md](KnowledgeScopePlanner.md). Options considered:
 
    - Keep the regex baseline for deterministic, auditable high-confidence cases.
    - Store scope triggers/examples near KB metadata so retrieval and routing share one policy source.
@@ -774,9 +776,10 @@ Findings, fixes, and follow-ups:
    - Ask directly: "Do you mean Meridian's general policy, or do you want me to check a fee on your
      account?"
 
-   Recommended future experiment: hybrid scope classification with examples maintained close to KB
-   metadata. The risk is mainly wrong answer/routing quality, not unauthorized money movement, because
-   account reads remain guarded by Python.
+   Chosen design: LLM-as-semantic-planner, Python-as-policy-gate. The risk is mainly wrong
+   answer/routing quality, not unauthorized money movement, because account reads remain guarded by
+   Python. The eval harness now reports `knowledge_scope_accuracy`, `ambiguous_scope_rate`, and
+   `scope_then_wrong_tool_rate`, and each knowledge scenario declares `truth.expected_knowledge_scope`.
 
 5. **The lexical retriever treats any overlap as relevant.**
 
@@ -936,13 +939,14 @@ Implemented after this run:
 4. Added `tool_schema_error_rate` for near-alias tool calls.
 5. Added lightweight prompt-injection query hygiene, retrieval relevance gating/no-source signaling,
    and answer-guidance fields to reduce extractive KB copying.
+6. Replaced the brittle public-vs-account-specific regex commitment with the Flow 3 knowledge scope
+   planner (`classify_knowledge_scope`) and added scope-specific eval metrics/traces.
 
 Follow-ups intentionally left open:
 
-1. Replace or augment `_ACCOUNT_SPECIFIC_RE` with a better public-vs-account-specific scope design.
-2. Run a focused time-verification UX/tolerance experiment instead of changing the gate from one
+1. Run a focused time-verification UX/tolerance experiment instead of changing the gate from one
    observed boundary miss.
-3. Decide how a completed policy answer should hand off into a later explicit action request in the
+2. Decide how a completed policy answer should hand off into a later explicit action request in the
    same session.
 
 Reusable blog takeaway: when you add RAG to an agent, do not collapse everything into "answer looked

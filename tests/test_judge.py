@@ -44,7 +44,14 @@ def _session_with_outcome(status: OutcomeStatus) -> Session:
 
 def test_build_judge_prompt_includes_ground_truth_persona_transcript_and_scope_note():
     messages = build_judge_prompt(
-        "dispute_01_cooperative", TRANSCRIPT, "dispute_filed", "dispute_filed", [], USER_LLM_DATA, GROUND_TRUTH
+        "dispute_01_cooperative",
+        TRANSCRIPT,
+        "dispute_filed",
+        "dispute_filed",
+        [],
+        USER_LLM_DATA,
+        GROUND_TRUTH,
+        knowledge_scope_decisions=[{"turn": 1, "scope": "public_policy"}],
     )
     system_text = messages[0]["content"]
     user_text = messages[1]["content"]
@@ -54,6 +61,8 @@ def test_build_judge_prompt_includes_ground_truth_persona_transcript_and_scope_n
     assert "must verify then file honestly" in user_text  # notes made it in
     assert "cooperative" in user_text  # persona made it in
     assert "theres a charge i dont recognize" in user_text  # transcript made it in
+    assert "Knowledge scope decisions" in user_text
+    assert "public_policy" in user_text
 
 
 def test_build_judge_prompt_includes_policy_grounding_and_secure_loop_rubric():

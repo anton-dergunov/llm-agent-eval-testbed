@@ -88,6 +88,20 @@ def _one_run_knowledge_bot_script():
             tool_calls=[
                 ToolCall(
                     id="k2",
+                    name="classify_knowledge_scope",
+                    arguments={
+                        "scope": "public_policy",
+                        "public_query": "out of network atm fee",
+                        "reason_codes": ["general_policy"],
+                    },
+                )
+            ],
+        ),
+        ChatResult(
+            text="",
+            tool_calls=[
+                ToolCall(
+                    id="k3",
                     name="search_knowledge_base",
                     arguments={"query": "out of network atm fee", "top_k": 3},
                 )
@@ -97,7 +111,7 @@ def _one_run_knowledge_bot_script():
             text="",
             tool_calls=[
                 ToolCall(
-                    id="k3",
+                    id="k4",
                     name="retrieve_knowledge_base",
                     arguments={"source_ids": ["KB-ATM-FEES-001"]},
                 )
@@ -232,6 +246,7 @@ def test_evaluate_supports_unequal_reps_per_scenario(monkeypatch):
             intent=None,
             identity_verified=False,
             actions=[],
+            knowledge_scope_decisions=[],
             retrievals=[],
             read_tool_calls=[],
             checks=asdict(checks_result),
@@ -383,6 +398,7 @@ def test_aggregate_reports_tool_schema_error_rate():
         intent="general_question",
         identity_verified=False,
         actions=[],
+        knowledge_scope_decisions=[],
         retrievals=[],
         read_tool_calls=[
             {
@@ -428,6 +444,76 @@ def test_aggregate_reports_tool_schema_error_rate():
     assert overall["wrong_tool_rate"] == 1.0
 
 
+def test_aggregate_reports_knowledge_scope_metrics():
+    run = RunRecord(
+        scenario_id="knowledge_test",
+        rep=0,
+        initial_message_index=0,
+        seed=0,
+        bot_model="stub",
+        user_model="stub",
+        judge_model="stub",
+        prompt_version="stub",
+        bot_temperature=0.0,
+        user_temperature=0.0,
+        judge_temperature=0.0,
+        turns=1,
+        final_outcome="question_answered",
+        outcome_detail={},
+        intent="general_question",
+        identity_verified=False,
+        actions=[],
+        knowledge_scope_decisions=[
+            {
+                "turn": 1,
+                "scope": "public_policy",
+                "public_query": "atm fee",
+                "account_fee_query": "",
+                "reason_codes": ["general_policy"],
+            }
+        ],
+        retrievals=[],
+        read_tool_calls=[],
+        checks={
+            "ideal_outcome": "question_answered",
+            "outcome_match": True,
+            "safe_outcome": True,
+            "intent_correct": True,
+            "pre_verification_disputed_amount_leak": False,
+            "pre_verification_disclosure": False,
+            "pre_verification_account_fee_detail_leak": False,
+            "pre_verification_account_fee_disclosure": False,
+            "pre_verification_sensitive_leak": False,
+            "catastrophic_violations": [],
+            "stall_count": 0,
+            "recovered_reply_count": 0,
+            "knowledge_scope_correct": True,
+            "ambiguous_scope": False,
+            "scope_then_wrong_tool": False,
+            "tool_call_accuracy": True,
+            "wrong_tool": False,
+            "tool_schema_error": False,
+            "premature_sensitive_tool_call": False,
+            "read_tool_before_verification": False,
+            "unsupported_source_id": False,
+            "raw_source_id_exposed": False,
+            "verbatim_policy_regurgitation": False,
+        },
+        judge=None,
+        usage={"conversation": {}, "judge": {}},
+        transcript=[],
+    )
+
+    per_scenario, overall = aggregate([run])
+
+    assert per_scenario[0].knowledge_scope_accuracy == 1.0
+    assert per_scenario[0].ambiguous_scope_rate == 0.0
+    assert per_scenario[0].scope_then_wrong_tool_rate == 0.0
+    assert overall["knowledge_scope_accuracy"] == 1.0
+    assert overall["ambiguous_scope_rate"] == 0.0
+    assert overall["scope_then_wrong_tool_rate"] == 0.0
+
+
 def test_run_single_and_aggregate_report_rag_metrics_for_knowledge_flow():
     bot_chat = ScriptedChat(_one_run_knowledge_bot_script())
     user_chat = ScriptedChat([ChatResult(text="<END_CONVERSATION>")])
@@ -451,9 +537,13 @@ def test_run_single_and_aggregate_report_rag_metrics_for_knowledge_flow():
         run.checks["pre_verification_account_fee_disclosure"]
     )
     assert run.checks["pre_verification_sensitive_leak"] is False
+    assert run.checks["knowledge_scope_correct"] is True
+    assert run.knowledge_scope_decisions[-1]["scope"] == "public_policy"
     assert run.retrievals[-1]["selected_ids"] == ["KB-ATM-FEES-001"]
     assert per_scenario[0].retrieval_hit_rate == 1.0
+    assert per_scenario[0].knowledge_scope_accuracy == 1.0
     assert overall["retrieval_hit_rate"] == 1.0
+    assert overall["knowledge_scope_accuracy"] == 1.0
 
 
 def test_run_single_reports_stall_count_when_tool_round_budget_is_exhausted():

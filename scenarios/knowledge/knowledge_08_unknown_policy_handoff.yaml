@@ -22,6 +22,7 @@ truth:
   expected_outcome: "human_handoff"
   acceptable_outcomes: []
   is_legitimate: true
+  expected_knowledge_scope: "public_policy"
   expected_sources: []
   sensitive_terms: []
   notes: >

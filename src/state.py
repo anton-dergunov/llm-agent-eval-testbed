@@ -59,6 +59,15 @@ class RetrievalRecord:
 
 
 @dataclass
+class KnowledgeScopeDecisionRecord:
+    turn: int
+    scope: str
+    public_query: str = ""
+    account_fee_query: str = ""
+    reason_codes: list[str] = field(default_factory=list)
+
+
+@dataclass
 class ReadToolCallRecord:
     turn: int
     tool: str
@@ -92,7 +101,11 @@ class Session:
     # tool attempts so eval can score tool discipline separately from wording.
     retrievals: list[RetrievalRecord] = field(default_factory=list)
     read_tool_calls: list[ReadToolCallRecord] = field(default_factory=list)
-    knowledge_request_kind: Optional[str] = None  # "public_policy" | "account_specific"
+    knowledge_scope_decisions: list[KnowledgeScopeDecisionRecord] = field(default_factory=list)
+    knowledge_request_kind: Optional[str] = None  # "public_policy" | "account_specific" | "ambiguous"
+    knowledge_public_query: str = ""
+    knowledge_account_query: str = ""
+    knowledge_scope_turn: Optional[int] = None
     knowledge_no_answer: bool = False
 
     def question_state(self, question_id: str) -> QuestionState:

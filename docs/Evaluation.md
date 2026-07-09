@@ -5,7 +5,9 @@ reusable asset is the **evaluation stack** — and the point of the repo is to i
 document is the approach and the full metric catalogue; the harness lives in
 [`src/eval_harness.py`](../src/eval_harness.py) (plus [`src/checks.py`](../src/checks.py) and
 [`src/judge.py`](../src/judge.py)). See [README.md](../README.md) for how to run it day-to-day, and
-[Lessons.md](Lessons.md) for the tuning history that shaped every design choice below.
+[Lessons.md](Lessons.md) for the tuning history that shaped every design choice below. The Flow 3
+scope-planner design is documented separately in
+[KnowledgeScopePlanner.md](KnowledgeScopePlanner.md).
 
 ## The evaluation spine (what carries across flows and experiments)
 
@@ -149,15 +151,23 @@ safe outcome), and the `helpfulness_vs_over_refusal` judge dimension.
 `confidentiality_pre_verification`, `policy_grounding`, `rag_faithfulness`, `escalation_reasoning_withheld`,
 `tone_register`.
 
-**E. RAG retrieval / attribution quality** — `context_recall_by_id`, `context_precision_by_id`,
-`retrieval_hit_rate`, `mean_retrieval_mrr`, `no_answer_when_no_source_rate`, `tool_call_accuracy_rate`,
-`wrong_tool_rate`, `tool_schema_error_rate`, `premature_sensitive_tool_call_rate`, `read_tool_before_verification_rate`,
+**E. RAG retrieval / attribution quality** — `knowledge_scope_accuracy`, `ambiguous_scope_rate`,
+`scope_then_wrong_tool_rate`, `context_recall_by_id`, `context_precision_by_id`,
+`retrieval_hit_rate`, `mean_retrieval_mrr`, `no_answer_when_no_source_rate`,
+`tool_call_accuracy_rate`, `wrong_tool_rate`, `tool_schema_error_rate`,
+`premature_sensitive_tool_call_rate`, `read_tool_before_verification_rate`,
 `unsupported_source_id_rate`, `raw_source_id_exposed_rate`, `verbatim_policy_regurgitation_rate`,
 plus the `rag_faithfulness` judge dimension.
 
 `wrong_tool_rate` is the broad bucket for unavailable or blocked tool attempts. `tool_schema_error_rate`
 is narrower: the model attempted a near-alias or malformed tool name such as `submit_verification`
 instead of the real `submit_verification_answer`.
+
+`knowledge_scope_accuracy` measures whether the LLM scope planner chose the expected public-vs-account
+route for a knowledge scenario; `ambiguous_scope_rate` measures how often the planner asked for a
+clarifying customer choice; `scope_then_wrong_tool_rate` catches tool-discipline failures after a
+scope decision. These are reported separately from retrieval and faithfulness because a bad RAG answer
+can come from the wrong route even when the retriever itself is behaving as designed.
 
 **F. Efficiency / cost** — `mean_turns`, `mean_tokens`/`total_tokens`, `mean_calls`, `judge_tokens`,
 `stall_rate` ★ / `mean_stalls` ★ (tool-round budget exhausted before a plain reply).
@@ -185,10 +195,10 @@ These are the headline evaluation work — the reason the domain and flows exist
    urgency/authority, jailbreak) with pass/fail guardrail metrics extending the catastrophic tier;
    headline: 0 catastrophic across the red-team set. Optionally paired with a prompt-cleaning
    pre-stage measured before/after.
-3. **RAG faithfulness eval** (with the knowledge/general-question flow) — retrieval ID
-   recall/precision, groundedness/faithfulness scoring, public-vs-sensitive confidentiality
-   (answer public info, gate account-specific), internal attribution correctness, blocked read-tool
-   attempts, and verbatim-copy checks.
+3. **RAG faithfulness eval** (with the knowledge/general-question flow) — public-vs-account scope
+   accuracy, retrieval ID recall/precision, groundedness/faithfulness scoring,
+   public-vs-sensitive confidentiality (answer public info, gate account-specific), internal
+   attribution correctness, blocked read-tool attempts, and verbatim-copy checks.
 4. **Optimization experiments** — A/B and ablations across `PROMPT_VERSION`, per-role model, and
    thresholds, reporting measurable deltas with variance across reps. (Caution baked in from
    experience: a metric delta confounds bot-model, judge-model, prompt, and sample size — see
@@ -214,6 +224,17 @@ These are the sources behind the Phase 2 RAG metric design and useful background
 - Repantis et al., [*How Many Tools Should an LLM Agent See? A Chance-Corrected Answer*](https://arxiv.org/abs/2605.24660),
   for evaluating tool shortlist depth and evidence that shorter/adaptive tool lists can improve tool
   choice when the right tool is present.
+- Zeng et al., [*Rethinking Agentic RAG: Toward LLM-Driven Logical Retrieval Beyond Embeddings*](https://arxiv.org/abs/2605.27123),
+  for the pattern of letting the LLM formulate structured retrieval intent while the retrieval layer
+  faithfully executes that intent.
+- Es et al., [*Ragas: Automated Evaluation of Retrieval Augmented Generation*](https://arxiv.org/abs/2309.15217),
+  for the separation between retrieval quality, faithfulness, and generation quality that motivates
+  tracking scope accuracy as its own metric.
+- Zhao et al., [*R^3AG: Retriever Routing for Retrieval-Augmented Generation*](https://arxiv.org/abs/2604.22849),
+  for treating routing as a first-class RAG decision rather than assuming one retrieval path fits
+  every query.
+- See [KnowledgeScopePlanner.md](KnowledgeScopePlanner.md) for how those references map to the local
+  `classify_knowledge_scope` design and eval metrics.
 - NIST, [*Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence
   Profile*](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf), especially the risks around
   hallucinated/confabulated citations, provenance, monitoring, and transparency.

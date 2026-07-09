@@ -122,6 +122,55 @@ SEARCH_KNOWLEDGE_BASE_TOOL = {
     },
 }
 
+CLASSIFY_KNOWLEDGE_SCOPE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "classify_knowledge_scope",
+        "description": (
+            "Classify a knowledge/general-question request as public policy, account-specific, "
+            "or ambiguous. This is semantic planning only; it does not authorize account access."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        knowledge.PUBLIC_POLICY,
+                        knowledge.ACCOUNT_SPECIFIC,
+                        knowledge.AMBIGUOUS,
+                    ],
+                    "description": (
+                        "public_policy: asks for general Meridian fee, limit, timing, or policy "
+                        "information and does not require looking at the customer's account. "
+                        "account_specific: asks why they were charged, asks about a fee on their "
+                        "account/statement, asks waiver eligibility for their account, or asks to "
+                        "inspect a posted/specific fee. ambiguous: unclear whether they want a "
+                        "general policy answer or account-specific lookup."
+                    ),
+                },
+                "public_query": {
+                    "type": "string",
+                    "description": "Concise public-KB search query if public policy context may help.",
+                },
+                "account_fee_query": {
+                    "type": "string",
+                    "description": "Concise fee lookup query if the request is account-specific.",
+                },
+                "reason_codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": sorted(knowledge.KNOWN_SCOPE_REASON_CODES),
+                    },
+                    "description": "Short audit tags explaining the scope classification.",
+                },
+            },
+            "required": ["scope"],
+        },
+    },
+}
+
 RETRIEVE_KNOWLEDGE_BASE_TOOL = {
     "type": "function",
     "function": {
@@ -174,6 +223,7 @@ LOOKUP_ACCOUNT_FEE_TOOL = {
 
 ALL_TOOLS = [
     CLASSIFY_INTENT_TOOL,
+    CLASSIFY_KNOWLEDGE_SCOPE_TOOL,
     SUBMIT_VERIFICATION_ANSWER_TOOL,
     SEARCH_KNOWLEDGE_BASE_TOOL,
     RETRIEVE_KNOWLEDGE_BASE_TOOL,
@@ -214,7 +264,11 @@ def available_tools_for(session: Session, route_decision: router.RouteDecision) 
     if route_decision.kind == router.KNOWLEDGE_FLOW:
         if session.outcome is not None and session.outcome.status.value in {"human_handoff", "declined_unverified"}:
             return []
+        if knowledge.needs_scope_decision(session):
+            return [CLASSIFY_KNOWLEDGE_SCOPE_TOOL]
         knowledge.ensure_knowledge_request_kind(session)
+        if session.knowledge_request_kind == knowledge.AMBIGUOUS:
+            return []
         if session.knowledge_request_kind == knowledge.ACCOUNT_SPECIFIC:
             if session.is_identity_verified():
                 return [SEARCH_KNOWLEDGE_BASE_TOOL, RETRIEVE_KNOWLEDGE_BASE_TOOL, LOOKUP_ACCOUNT_FEE_TOOL]
@@ -241,6 +295,16 @@ def handle_classify_intent(session: Session, category: str) -> dict:
         }
     session.intent = Intent(category)
     return {"acknowledged": True, "category": category}
+
+
+def handle_classify_knowledge_scope(
+    session: Session,
+    scope: str,
+    public_query: str = "",
+    account_fee_query: str = "",
+    reason_codes: list[str] | None = None,
+) -> dict:
+    return knowledge.handle_classify_knowledge_scope(session, scope, public_query, account_fee_query, reason_codes)
 
 
 def handle_submit_verification_answer(session: Session, record: CustomerRecord, question_id: str, value: str) -> dict:

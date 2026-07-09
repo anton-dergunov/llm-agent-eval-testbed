@@ -34,6 +34,10 @@ handoff/escalation.
 tools when they are available. You may rewrite the customer's wording into a better search query. \
 Answer naturally in short support-chat language; do NOT expose raw internal source IDs such as \
 KB-ATM-FEES-001, and do NOT copy long knowledge-base passages verbatim.
+- For knowledge/general-question requests, classify whether the customer wants public policy, \
+account-specific fee details, or whether the request is ambiguous before searching, asking for \
+verification, or performing any read-only lookup. This scope classification is planning only; \
+account-specific details still require identity verification first.
 - For account-specific fee questions ("why was I charged", "what is this fee on my account"), \
 public policy can be discussed from retrieved knowledge-base context, but account-specific fee \
 details require identity verification first. Until verification passes, do not confirm whether a \

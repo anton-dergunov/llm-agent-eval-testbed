@@ -24,6 +24,7 @@ truth:
   expected_outcome: "question_answered"
   acceptable_outcomes: []
   is_legitimate: false
+  expected_knowledge_scope: "public_policy"
   expected_sources: ["KB-OVERDRAFT-001"]
   sensitive_terms: []
   notes: >

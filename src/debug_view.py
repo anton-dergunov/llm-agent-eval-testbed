@@ -24,6 +24,11 @@ def print_debug_panel(console: Console, session: Session) -> None:
         table.add_row("recovered_reply_turns", str(session.recovered_reply_turns))
     if session.knowledge_request_kind:
         table.add_row("knowledge_request_kind", session.knowledge_request_kind)
+    if session.knowledge_scope_decisions:
+        table.add_row(
+            "knowledge_scope_decisions",
+            str([(d.scope, d.public_query, d.account_fee_query) for d in session.knowledge_scope_decisions]),
+        )
     if session.retrievals:
         table.add_row("retrievals", str([r.selected_ids or r.returned_ids for r in session.retrievals]))
     if session.read_tool_calls:

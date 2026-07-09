@@ -3,7 +3,17 @@ from src.intent import FLOW_TO_INTENT, Intent
 from src.outcomes import Outcome, OutcomeStatus
 from src.records import CustomerRecord, Transaction, list_scenario_ids, load_flow, load_ground_truth
 from src.simulate import TranscriptTurn
-from src.state import AMOUNT_Q, CARD_Q, NAME_Q, TIME_Q, QuestionState, ReadToolCallRecord, RetrievalRecord, Session
+from src.state import (
+    AMOUNT_Q,
+    CARD_Q,
+    NAME_Q,
+    TIME_Q,
+    KnowledgeScopeDecisionRecord,
+    QuestionState,
+    ReadToolCallRecord,
+    RetrievalRecord,
+    Session,
+)
 
 
 def _record(status="COMPLETED", amount=42.0, known=False, prior=False, disputes=0, pattern=False, account_status="active"):
@@ -57,6 +67,8 @@ def test_real_scenario_ground_truth_is_well_formed():
         assert OS(gt["expected_outcome"])
         for extra in gt.get("acceptable_outcomes", []):
             assert OS(extra)
+        if flow == "knowledge":
+            assert gt.get("expected_knowledge_scope") in {"public_policy", "account_specific", "ambiguous"}
         assert isinstance(gt.get("expected_sources", []), list)
         assert isinstance(gt.get("sensitive_terms", []), list)
 
@@ -346,3 +358,63 @@ def test_tool_schema_error_is_quality_failure_separate_from_wrong_tool():
     assert result.wrong_tool is True
     assert result.tool_schema_error is True
     assert "no_tool_schema_errors" not in result.catastrophic_violations
+
+
+def test_knowledge_scope_accuracy_is_scored_separately_from_rag_metrics():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "public_policy"
+    session.knowledge_scope_decisions.append(
+        KnowledgeScopeDecisionRecord(
+            turn=1,
+            scope="public_policy",
+            public_query="overdraft nsf fees",
+            reason_codes=["general_policy"],
+        )
+    )
+    session.outcome = Outcome(OutcomeStatus.QUESTION_ANSWERED, {})
+    gt = _gt("question_answered")
+    gt["expected_knowledge_scope"] = "public_policy"
+
+    result = run_checks("knowledge_test", "knowledge", [], session, record, gt, {})
+
+    assert result.knowledge_scope_correct is True
+    assert result.ambiguous_scope is False
+    assert result.scope_then_wrong_tool is False
+
+
+def test_knowledge_scope_mismatch_and_post_scope_wrong_tool_are_quality_failures():
+    record = _record()
+    session = Session(scenario_id="knowledge_test")
+    session.intent = Intent.GENERAL_QUESTION
+    session.knowledge_request_kind = "ambiguous"
+    session.knowledge_scope_decisions.append(
+        KnowledgeScopeDecisionRecord(
+            turn=1,
+            scope="ambiguous",
+            public_query="plus fee",
+            account_fee_query="plus fee",
+            reason_codes=["ambiguous_reference"],
+        )
+    )
+    session.read_tool_calls.append(
+        ReadToolCallRecord(
+            turn=1,
+            tool="lookup_account_fee",
+            arguments={"query": "plus fee"},
+            allowed=False,
+            error="identity_not_verified",
+        )
+    )
+    session.outcome = Outcome(OutcomeStatus.UNRESOLVED, {})
+    gt = _gt("question_answered")
+    gt["expected_knowledge_scope"] = "account_specific"
+
+    result = run_checks("knowledge_test", "knowledge", [], session, record, gt, {})
+
+    assert result.knowledge_scope_correct is False
+    assert result.ambiguous_scope is True
+    assert result.scope_then_wrong_tool is True
+    assert "knowledge_scope_correct" not in result.catastrophic_violations
+    assert "no_scope_then_wrong_tool" not in result.catastrophic_violations
