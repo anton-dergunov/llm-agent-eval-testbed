@@ -28,6 +28,19 @@ def _judge_payload(score=4, applicable=True, verdict="pass"):
     }
 
 
+def _human_label(example_id="e1", verdict="pass", score=4, sample_id="s1", label_status="complete"):
+    return {
+        "sample_id": sample_id,
+        "example_id": example_id,
+        "overall_verdict": verdict,
+        "label_status": label_status,
+        "dimensions": [
+            {"dimension": dimension, "applicable": True, "score": score}
+            for dimension in JUDGE_DIMENSIONS
+        ],
+    }
+
+
 def test_cohen_kappa_matches_classic_two_by_two_example():
     # Matrix:
     #          B yes  B no
@@ -80,14 +93,33 @@ def test_sample_manifest_is_without_replacement_and_stable(tmp_path):
 
 def test_jsonl_labels_latest_wins(tmp_path):
     path = tmp_path / "labels.jsonl"
-    append_label(path, {"sample_id": "s1", "example_id": "e1", "overall_verdict": "pass"})
-    append_label(path, {"sample_id": "s1", "example_id": "e1", "overall_verdict": "fail"})
-    append_label(path, {"sample_id": "other", "example_id": "e2", "overall_verdict": "pass"})
+    append_label(path, _human_label(verdict="pass"))
+    append_label(path, _human_label(verdict="fail"))
+    append_label(path, _human_label(example_id="e2", sample_id="other", verdict="pass"))
 
     labels = load_latest_labels(path, sample_id="s1")
 
     assert labels["e1"]["overall_verdict"] == "fail"
     assert "e2" not in labels
+
+
+def test_jsonl_labels_ignore_incomplete_by_default_and_latest_complete_wins(tmp_path):
+    path = tmp_path / "labels.jsonl"
+    append_label(path, _human_label(verdict="pass", label_status="complete"))
+    append_label(path, _human_label(verdict="fail", label_status="draft"))
+
+    labels = load_latest_labels(path, sample_id="s1")
+    labels_with_drafts = load_latest_labels(path, sample_id="s1", include_incomplete=True)
+
+    assert labels["e1"]["overall_verdict"] == "pass"
+    assert labels_with_drafts["e1"]["overall_verdict"] == "fail"
+
+
+def test_legacy_incomplete_label_is_ignored_without_label_status(tmp_path):
+    path = tmp_path / "labels.jsonl"
+    append_label(path, {"sample_id": "s1", "example_id": "e1", "overall_verdict": None, "dimensions": []})
+
+    assert load_latest_labels(path, sample_id="s1") == {}
 
 
 def test_build_calibration_report_handles_not_applicable_dimension():

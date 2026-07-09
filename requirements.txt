@@ -4,4 +4,4 @@ pyyaml
 rich
 tqdm
 pytest
-streamlit
+gradio

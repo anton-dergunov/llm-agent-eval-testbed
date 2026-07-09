@@ -244,7 +244,29 @@ def append_label(path: str | Path, label: dict) -> None:
         f.write(json.dumps(label, ensure_ascii=False, default=str) + "\n")
 
 
-def load_latest_labels(path: str | Path, sample_id: str | None = None) -> dict[str, dict]:
+def _is_complete_label(label: dict) -> bool:
+    if "label_status" in label:
+        return label.get("label_status") == "complete"
+    if label.get("overall_verdict") not in VERDICTS:
+        return False
+    by_dim = {item.get("dimension"): item for item in label.get("dimensions", [])}
+    for dimension in JUDGE_DIMENSIONS:
+        item = by_dim.get(dimension)
+        if not item:
+            return False
+        if item.get("applicable") is False:
+            continue
+        if item.get("applicable") is True and item.get("score") in SCORES:
+            continue
+        return False
+    return True
+
+
+def load_latest_labels(
+    path: str | Path,
+    sample_id: str | None = None,
+    include_incomplete: bool = False,
+) -> dict[str, dict]:
     path = Path(path)
     latest: dict[str, dict] = {}
     if not path.exists():
@@ -256,6 +278,8 @@ def load_latest_labels(path: str | Path, sample_id: str | None = None) -> dict[s
                 continue
             label = json.loads(line)
             if sample_id and label.get("sample_id") != sample_id:
+                continue
+            if not include_incomplete and not _is_complete_label(label):
                 continue
             latest[label["example_id"]] = label
     return latest

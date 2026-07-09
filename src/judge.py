@@ -105,7 +105,7 @@ def judge_rubric() -> list[dict]:
     """Public rubric surface for human labeling tools.
 
     Keep this as the single source used by both the LLM judge prompt and the
-    Streamlit gold-label UI so humans label against the same dimension wording
+    gold-label UI so humans label against the same dimension wording
     the judge receives.
     """
     return [{"dimension": name, "guide": _DIMENSION_GUIDE[name]} for name in JUDGE_DIMENSIONS]

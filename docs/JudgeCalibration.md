@@ -92,7 +92,7 @@ Use a 20-label pilot first.
 
 Pilot labels are a small initial labeling pass used to test the process:
 
-- Does the Streamlit app show enough context?
+- Does the label app show enough context?
 - Are any dimensions confusing?
 - Are the 1-5 score anchors easy to apply?
 - Are many examples impossible to judge because the trace is missing something?
@@ -521,14 +521,13 @@ pip install -r requirements.txt
 Start the label app:
 
 ```bash
-streamlit run scripts/review_judge_gold.py \
-  --server.address 0.0.0.0 \
-  --server.port 8501 \
-  -- \
+python scripts/review_judge_gold.py \
   --reports eval_results/judge-candidates-v1.json \
   --labels calibration/judge_gold.jsonl \
   --sample-id judge-gold-v1 \
-  --sample-size 80
+  --sample-size 80 \
+  --host 0.0.0.0 \
+  --port 8501
 ```
 
 Notes:
@@ -537,19 +536,18 @@ Notes:
 - The sample manifest freezes the selected `example_id`s.
 - Re-running the app with the same `sample-id` reuses the same examples.
 - Labels are appended to `calibration/judge_gold.jsonl`; the latest label for an example wins.
-- `--server.address 0.0.0.0` makes the app reachable from another device on the same network, such as an iPad.
+- `--host 0.0.0.0` makes the app reachable from another device on the same network, such as an iPad.
 
 For a pilot, use a separate sample id:
 
 ```bash
-streamlit run scripts/review_judge_gold.py \
-  --server.address 0.0.0.0 \
-  --server.port 8501 \
-  -- \
+python scripts/review_judge_gold.py \
   --reports eval_results/judge-candidates-v1.json \
   --labels calibration/judge_gold.jsonl \
   --sample-id judge-pilot-v1 \
-  --sample-size 20
+  --sample-size 20 \
+  --host 0.0.0.0 \
+  --port 8501
 ```
 
 Compute baseline calibration. If the candidate report already contains judge outputs from the same
