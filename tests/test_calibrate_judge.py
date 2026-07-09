@@ -124,6 +124,38 @@ def test_build_calibration_report_handles_not_applicable_dimension():
     assert report["dimensions"][JUDGE_DIMENSIONS[0]]["applicability"]["agreement"] == 0.0
 
 
+def test_build_calibration_report_uses_existing_report_judge_without_rescore():
+    example = {
+        "example_id": "e1",
+        "scenario_id": "dispute_01_cooperative",
+        "flow": "dispute",
+        "run": {
+            "transcript": [{"turn": 1, "role": "customer", "text": "hi"}],
+            "judge": {
+                **_judge_payload(score=5, verdict="partial"),
+                "parse_ok": True,
+            },
+        },
+    }
+    labels = {
+        "e1": {
+            "sample_id": "s1",
+            "example_id": "e1",
+            "overall_verdict": "partial",
+            "dimensions": [
+                {"dimension": dimension, "applicable": True, "score": 5, "notes": ""}
+                for dimension in JUDGE_DIMENSIONS
+            ],
+        }
+    }
+
+    report = build_calibration_report([example], labels, sample_id="s1", bootstrap_iterations=0)
+
+    assert report["n_judged"] == 1
+    assert report["judge_coverage_rate"] == 1.0
+    assert report["overall_verdict"]["agreement"] == 1.0
+
+
 def test_rescore_examples_uses_fake_judge_without_network():
     example = {
         "example_id": "e1",

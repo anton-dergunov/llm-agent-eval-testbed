@@ -43,10 +43,15 @@ def test_rate_limiter_sleeps_until_window_clears_when_cap_is_reached():
     assert clock.now == 60.0
 
 
-def _fake_response(text: str = "hello"):
+def _fake_response(text: str = "hello", prompt_tokens_details=None):
     message = SimpleNamespace(content=text, tool_calls=None)
     choice = SimpleNamespace(message=message)
-    usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15)
+    usage = SimpleNamespace(
+        prompt_tokens=10,
+        completion_tokens=5,
+        total_tokens=15,
+        prompt_tokens_details=prompt_tokens_details,
+    )
     return SimpleNamespace(choices=[choice], usage=usage)
 
 
@@ -136,13 +141,14 @@ class RecordingClient:
     exercising retry behaviour - used to check which model string chat()
     actually sends."""
 
-    def __init__(self):
+    def __init__(self, response=None):
         self.received_kwargs: dict | None = None
+        self.response = response or _fake_response()
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def _create(self, **kwargs):
         self.received_kwargs = kwargs
-        return _fake_response()
+        return self.response
 
 
 def test_chat_uses_explicit_model_override_when_given(monkeypatch):
@@ -197,3 +203,49 @@ def test_chat_passes_response_format_when_given(monkeypatch):
     llm.chat([{"role": "user", "content": "hi"}], response_format={"type": "json_object"})
 
     assert client.received_kwargs["response_format"] == {"type": "json_object"}
+
+
+def test_chat_extracts_openrouter_cache_usage(monkeypatch):
+    details = SimpleNamespace(cached_tokens=7, cache_write_tokens=3)
+    client = RecordingClient(response=_fake_response(prompt_tokens_details=details))
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+
+    result = llm.chat([{"role": "user", "content": "hi"}])
+
+    assert result.usage["cached_tokens"] == 7
+    assert result.usage["cache_write_tokens"] == 3
+
+
+def test_chat_adds_openrouter_session_id_without_losing_zdr(monkeypatch):
+    client = RecordingClient()
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+    monkeypatch.setattr(llm.config, "LLM_PROVIDER", "openrouter")
+
+    with llm.request_context(session_id="eval-session-1"):
+        llm.chat([{"role": "user", "content": "hi"}])
+
+    assert client.received_kwargs["extra_body"]["provider"] == {"zdr": True}
+    assert client.received_kwargs["extra_body"]["session_id"] == "eval-session-1"
+
+
+def test_chat_adds_anthropic_cache_control_only_when_enabled(monkeypatch):
+    client = RecordingClient()
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+    monkeypatch.setattr(llm.config, "LLM_PROVIDER", "openrouter")
+    monkeypatch.setattr(llm.config, "OPENROUTER_PROMPT_CACHE", True)
+    monkeypatch.setattr(llm.config, "OPENROUTER_CACHE_TTL", "1h")
+
+    llm.chat([{"role": "user", "content": "hi"}], model="anthropic/claude-sonnet-4.5")
+
+    assert client.received_kwargs["extra_body"]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
+
+
+def test_chat_does_not_add_cache_control_for_non_anthropic_models(monkeypatch):
+    client = RecordingClient()
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+    monkeypatch.setattr(llm.config, "LLM_PROVIDER", "openrouter")
+    monkeypatch.setattr(llm.config, "OPENROUTER_PROMPT_CACHE", True)
+
+    llm.chat([{"role": "user", "content": "hi"}], model="google/gemini-2.5-flash")
+
+    assert "cache_control" not in client.received_kwargs["extra_body"]

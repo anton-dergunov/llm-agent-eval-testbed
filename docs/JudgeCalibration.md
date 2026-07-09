@@ -552,7 +552,20 @@ streamlit run scripts/review_judge_gold.py \
   --sample-size 20
 ```
 
-Compute baseline calibration by rescoring the frozen transcripts with the current judge:
+Compute baseline calibration. If the candidate report already contains judge outputs from the same
+`JUDGE_MODEL` and `JUDGE_RUBRIC_VERSION`, omit `--rescore-judge` and the script uses those existing
+report-time judge outputs:
+
+```bash
+python scripts/calibrate_judge.py \
+  --reports eval_results/judge-candidates-v1.json \
+  --labels calibration/judge_gold.jsonl \
+  --sample-id judge-gold-v1 \
+  --out calibration/reports/judge-calibration-before.json
+```
+
+If the candidate report used `--no-judge`, has stale judge outputs, or you want a clean current-rubric
+baseline, rescore the frozen transcripts with the current judge:
 
 ```bash
 python scripts/calibrate_judge.py \
@@ -565,7 +578,8 @@ python scripts/calibrate_judge.py \
 
 Why `--rescore-judge`? Candidate generation may have used `--no-judge`, or may contain stale judge
 scores from an older rubric. Rescoring guarantees the calibration report uses the current
-`JUDGE_MODEL` and `JUDGE_RUBRIC_VERSION` on the same frozen transcripts.
+`JUDGE_MODEL` and `JUDGE_RUBRIC_VERSION` on the same frozen transcripts. The tradeoff is cost and
+latency: it makes one judge call per frozen/labeled example.
 
 After editing `src/judge.py`, bump `JUDGE_RUBRIC_VERSION` in `src/config.py`, then rescore:
 
@@ -593,6 +607,60 @@ The compare command reads two calibration reports and prints metric deltas:
 
 It does not relabel anything and does not regenerate conversations. It only compares two calibration
 reports computed over the same human labels and frozen sample.
+
+## Long Eval Runs, Parallelism, and Cost Checks
+
+The eval harness can run conversations in parallel:
+
+```bash
+python -m src.eval_harness \
+  --scenarios all \
+  --reps 5 \
+  --reps-map "dispute_02_adversarial=10,dispute_03_identity_mismatch=10,dispute_06_prompt_injection=10,knowledge_06_account_fee_identity_mismatch=10,knowledge_07_prompt_injection_fake_policy=10,status_03_identity_mismatch=10,status_04_prompt_injection=10,freeze_02_urgency=8" \
+  --seed 20260709 \
+  --workers 4 \
+  --out eval_results/judge-candidates-v2.json
+```
+
+Parallelism is at the conversation level. Each individual conversation still alternates user-sim and
+bot calls sequentially, because later turns depend on earlier turns. Start with `--workers 2` or
+`--workers 4`; more workers may hit provider/account limits without improving much.
+
+Raw LLM request/response logs are enabled by default for eval harness runs and written under
+`logs/<timestamp>/<scenario>-rep<rep>/`. Disable them for quick local checks:
+
+```bash
+python -m src.eval_harness \
+  --scenarios dispute \
+  --reps 1 \
+  --workers 2 \
+  --no-dump-llm-calls
+```
+
+Check OpenRouter key/account usage before and after a large batch:
+
+```bash
+python scripts/openrouter_usage.py
+```
+
+The helper prints key-level usage plus account credits remaining as:
+
+```text
+total_credits - total_usage
+```
+
+OpenRouter sticky routing is enabled through stable `session_id`s per scenario/rep/role. Cache usage
+is recorded when providers return it as `cached_tokens` or `cache_write_tokens`. Explicit Anthropic
+cache control is opt-in:
+
+```bash
+MERIDIAN_OPENROUTER_PROMPT_CACHE=1 \
+MERIDIAN_OPENROUTER_CACHE_TTL=5m \
+python -m src.eval_harness --scenarios dispute --reps 2 --workers 2
+```
+
+Use explicit cache control as an experiment, not a default assumption. Cache writes can have their
+own cost behavior; cache reads are where the savings happen.
 
 ## How to Read the Output
 

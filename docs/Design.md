@@ -275,7 +275,7 @@ src/
   config.py           # env/model/temperature/threshold constants (bot, user-sim, judge - all separate)
   prompts.py          # the bot's system prompt + the user-simulator's role-play template
   llm.py              # OpenRouter/Gemini client: rate limiting, retries, usage tracking
-  llm_logging.py      # optional --dump-llm-calls raw request/response dumper
+  llm_logging.py      # raw request/response dumper for eval auditing and optional CLI/simulate debugging
   records.py          # loads the account / user / ground-truth slices - each for its one sanctioned reader
   state.py            # Session: conversation state, per-flow verification questions, audit trail
   intent.py / router.py   # intent classification -> routing
@@ -292,7 +292,7 @@ src/
   simulate.py         # LLM-vs-bot conversation runner: python -m src.simulate
   checks.py           # deterministic eval checks (ground-truth-driven; severity split)
   judge.py            # LLM-as-judge: fuzzy quality dimensions, distinct model, scores + explanations
-  eval_harness.py     # eval orchestration/aggregation/CLI/JSON report: python -m src.eval_harness
+  eval_harness.py     # eval orchestration/parallelism/aggregation/CLI/JSON report: python -m src.eval_harness
 knowledge_base/*.yaml   # public Meridian policy chunks with stable source IDs
 scenarios/<flow>/*.yaml # one file per scenario; the three-role info split
 tests/                  # pytest - one file per module above

@@ -63,6 +63,12 @@ RATE_LIMIT_RPM = int(os.environ.get("MERIDIAN_RATE_LIMIT_RPM", "15" if LLM_PROVI
 LLM_MAX_RETRIES = 4
 LLM_RETRY_BASE_DELAY_SECONDS = 1.0
 
+# OpenRouter prompt caching controls. Sticky routing via session_id is safe and
+# handled by the eval harness; explicit cache_control is opt-in because cache
+# writes can affect routing and cost on providers such as Anthropic.
+OPENROUTER_PROMPT_CACHE = os.environ.get("MERIDIAN_OPENROUTER_PROMPT_CACHE", "0") == "1"
+OPENROUTER_CACHE_TTL = os.environ.get("MERIDIAN_OPENROUTER_CACHE_TTL", "5m")
+
 # Verification tolerances
 AMOUNT_TOLERANCE_PCT = 0.10
 NAME_FUZZY_THRESHOLD = 0.85

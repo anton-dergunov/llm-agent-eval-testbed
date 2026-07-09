@@ -11,6 +11,7 @@ import json
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from openai import (
@@ -77,7 +78,15 @@ class RateLimiter:
 
 _limiter = RateLimiter(config.RATE_LIMIT_RPM)
 _client: OpenAI | None = None
-_usage_totals = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+_usage_totals = {
+    "calls": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+}
+_usage_lock = threading.Lock()
+_request_context = threading.local()
 
 
 def get_client() -> OpenAI:
@@ -91,7 +100,75 @@ def get_client() -> OpenAI:
 
 
 def usage_totals() -> dict:
-    return dict(_usage_totals)
+    with _usage_lock:
+        return dict(_usage_totals)
+
+
+@contextmanager
+def request_context(session_id: str | None = None):
+    """Set request metadata for llm.chat() in this thread only.
+
+    The eval harness uses this for OpenRouter sticky routing while preserving
+    the existing chat_fn injection signatures used throughout tests.
+    """
+    previous = getattr(_request_context, "session_id", None)
+    _request_context.session_id = session_id
+    try:
+        yield
+    finally:
+        _request_context.session_id = previous
+
+
+def _extra_body_for_openrouter(model: str) -> dict:
+    body = {
+        # This account is scoped to Zero Data Retention only; ask OpenRouter to route to
+        # whichever ZDR-compliant provider serves this model rather than 404ing when the
+        # default/first-choice provider for a model doesn't retain data appropriately.
+        "provider": {"zdr": True},
+    }
+    session_id = getattr(_request_context, "session_id", None)
+    if session_id:
+        body["session_id"] = session_id[:256]
+    if config.OPENROUTER_PROMPT_CACHE and model.startswith("anthropic/"):
+        cache_control = {"type": "ephemeral"}
+        if config.OPENROUTER_CACHE_TTL == "1h":
+            cache_control["ttl"] = "1h"
+        body["cache_control"] = cache_control
+    return body
+
+
+def _usage_value(obj, key: str, default: int = 0) -> int:
+    if obj is None:
+        return default
+    if isinstance(obj, dict):
+        return obj.get(key, default) or default
+    return getattr(obj, key, default) or default
+
+
+def _usage_from_response(resp_usage) -> dict:
+    if not resp_usage:
+        return {}
+    prompt_details = _usage_value(resp_usage, "prompt_tokens_details", None)
+    usage = {
+        "prompt_tokens": _usage_value(resp_usage, "prompt_tokens"),
+        "completion_tokens": _usage_value(resp_usage, "completion_tokens"),
+        "total_tokens": _usage_value(resp_usage, "total_tokens"),
+        "cached_tokens": _usage_value(prompt_details, "cached_tokens"),
+        "cache_write_tokens": _usage_value(prompt_details, "cache_write_tokens"),
+    }
+    if not usage["total_tokens"]:
+        usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
+    return usage
+
+
+def _record_usage(usage: dict) -> int:
+    if not usage:
+        return usage_totals().get("calls", 0)
+    with _usage_lock:
+        _usage_totals["calls"] = _usage_totals.get("calls", 0) + 1
+        for key in ("prompt_tokens", "completion_tokens", "cached_tokens", "cache_write_tokens"):
+            _usage_totals[key] = _usage_totals.get(key, 0) + usage.get(key, 0)
+        return _usage_totals["calls"]
 
 
 def chat(
@@ -118,10 +195,7 @@ def chat(
     if max_tokens is not None:
         create_kwargs["max_tokens"] = max_tokens
     if config.LLM_PROVIDER == "openrouter":
-        # This account is scoped to Zero Data Retention only; ask OpenRouter to route to
-        # whichever ZDR-compliant provider serves this model rather than 404ing when the
-        # default/first-choice provider for a model doesn't retain data appropriately.
-        create_kwargs["extra_body"] = {"provider": {"zdr": True}}
+        create_kwargs["extra_body"] = _extra_body_for_openrouter(model)
 
     for attempt in range(config.LLM_MAX_RETRIES):
         _limiter.acquire()
@@ -158,20 +232,13 @@ def chat(
                 )
             )
 
-    usage = {}
-    if resp.usage:
-        usage = {
-            "prompt_tokens": resp.usage.prompt_tokens,
-            "completion_tokens": resp.usage.completion_tokens,
-            "total_tokens": resp.usage.total_tokens,
-        }
-        _usage_totals["calls"] += 1
-        _usage_totals["prompt_tokens"] += resp.usage.prompt_tokens
-        _usage_totals["completion_tokens"] += resp.usage.completion_tokens
+    usage = _usage_from_response(resp.usage)
+    cumulative_calls = _record_usage(usage)
 
     tqdm.write(
         f"[llm] provider={config.LLM_PROVIDER} model={model} prompt_version={config.PROMPT_VERSION} "
-        f"tokens={usage.get('total_tokens', '?')} cumulative_calls={_usage_totals['calls']}"
+        f"tokens={usage.get('total_tokens', '?')} cached={usage.get('cached_tokens', 0)} "
+        f"cache_write={usage.get('cache_write_tokens', 0)} cumulative_calls={cumulative_calls}"
     )
 
     return ChatResult(text=msg.content or "", tool_calls=tool_calls, usage=usage)

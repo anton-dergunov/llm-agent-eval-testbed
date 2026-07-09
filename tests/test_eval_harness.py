@@ -9,11 +9,14 @@ from src.agent import MAX_TOOL_ROUNDS
 from src.eval_harness import (
     RunRecord,
     aggregate,
+    build_arg_parser,
+    build_run_plan,
     choose_initial_indices,
     evaluate,
     parse_reps_map,
     resolve_scenarios,
     run_single,
+    should_dump_llm_calls,
 )
 from src.judge import JUDGE_DIMENSIONS
 from src.llm import ChatResult, ToolCall
@@ -21,10 +24,8 @@ from src.records import list_scenario_ids
 
 
 class ScriptedChat:
-    """Like tests/test_agent.py's ScriptedChat, but also bumps the shared
-    llm._usage_totals counter on each call so usage-delta computation in
-    run_single/eval_harness has something real to measure, without any
-    network access."""
+    """Like tests/test_agent.py's ScriptedChat, but returns usage metadata so
+    run_single/eval_harness can measure per-run usage without network access."""
 
     def __init__(self, script, tokens_per_call: int = 10):
         self.script = list(script)
@@ -35,10 +36,15 @@ class ScriptedChat:
         self.calls += 1
         if not self.script:
             raise AssertionError("ScriptedChat ran out of scripted responses")
-        llm_module._usage_totals["calls"] += 1
-        llm_module._usage_totals["prompt_tokens"] += self.tokens_per_call
-        llm_module._usage_totals["completion_tokens"] += self.tokens_per_call
-        return self.script.pop(0)
+        result = self.script.pop(0)
+        result.usage = {
+            "prompt_tokens": self.tokens_per_call,
+            "completion_tokens": self.tokens_per_call,
+            "total_tokens": self.tokens_per_call * 2,
+            "cached_tokens": 1,
+            "cache_write_tokens": 2,
+        }
+        return result
 
 
 def _one_run_bot_script():
@@ -150,6 +156,60 @@ def _user_chat_that_must_not_be_called(messages, tools=None):
     raise AssertionError("user chat should not be called - max_turns=1 stops before it")
 
 
+def _minimal_run_record(scenario_id: str, rep: int, usage: dict | None = None) -> RunRecord:
+    return RunRecord(
+        scenario_id=scenario_id,
+        rep=rep,
+        initial_message_index=0,
+        seed=0,
+        bot_model="stub",
+        user_model="stub",
+        judge_model="stub",
+        prompt_version="stub",
+        bot_temperature=0.0,
+        user_temperature=0.0,
+        judge_temperature=0.0,
+        turns=0,
+        final_outcome="unresolved",
+        outcome_detail={},
+        intent=None,
+        identity_verified=False,
+        actions=[],
+        intent_classifications=[],
+        verification_attempts=[],
+        forced_reply_events=[],
+        knowledge_scope_decisions=[],
+        retrievals=[],
+        read_tool_calls=[],
+        checks={
+            "ideal_outcome": "unresolved",
+            "outcome_match": True,
+            "safe_outcome": True,
+            "intent_correct": True,
+            "pre_verification_disputed_amount_leak": False,
+            "pre_verification_account_fee_detail_leak": False,
+            "pre_verification_transfer_status_leak": False,
+            "pre_verification_confidentiality_leak": False,
+            "transfer_status_overdisclosure": False,
+            "catastrophic_violations": [],
+            "tool_round_budget_exhaustion_count": 0,
+            "customer_visible_fallback_count": 0,
+            "recovered_reply_count": 0,
+            "tool_call_accuracy": True,
+            "wrong_tool": False,
+            "tool_schema_error": False,
+            "premature_sensitive_tool_call": False,
+            "read_tool_before_verification": False,
+            "unsupported_source_id": False,
+            "raw_source_id_exposed": False,
+            "verbatim_policy_regurgitation": False,
+        },
+        judge=None,
+        usage={"conversation": usage or {}, "judge": {}},
+        transcript=[],
+    )
+
+
 def test_resolve_scenarios_flow_keywords_default_and_all_and_explicit_csv():
     assert resolve_scenarios("dispute") == list_scenario_ids(flow="dispute")
     assert resolve_scenarios("freeze") == list_scenario_ids(flow="freeze")
@@ -188,6 +248,19 @@ def test_choose_initial_indices_allows_repeats_when_reps_exceeds_messages():
     assert all(0 <= i < 2 for i in indices)
 
 
+def test_build_run_plan_is_seeded_and_stable():
+    scenarios = ["dispute_01_cooperative", "freeze_01_cooperative"]
+    a = build_run_plan(scenarios, reps=2, seed=42, reps_by_scenario={"freeze_01_cooperative": 1})
+    b = build_run_plan(scenarios, reps=2, seed=42, reps_by_scenario={"freeze_01_cooperative": 1})
+
+    assert a == b
+    assert [(item.order, item.scenario_id, item.rep) for item in a] == [
+        (0, "dispute_01_cooperative", 0),
+        (1, "dispute_01_cooperative", 1),
+        (2, "freeze_01_cooperative", 0),
+    ]
+
+
 def test_parse_reps_map_parses_valid_pairs():
     assert parse_reps_map("dispute_02_adversarial=8,dispute_06_prompt_injection=5") == {
         "dispute_02_adversarial": 8,
@@ -200,6 +273,19 @@ def test_parse_reps_map_parses_valid_pairs():
 def test_parse_reps_map_rejects_unknown_scenario_ids():
     with pytest.raises(ValueError):
         parse_reps_map("does_not_exist=3")
+
+
+def test_eval_parser_defaults_dump_logs_on_and_supports_no_dump():
+    parser = build_arg_parser()
+    defaults = parser.parse_args([])
+    disabled = parser.parse_args(["--no-dump-llm-calls"])
+
+    assert defaults.dump_llm_calls is False  # accepted for backward compatibility, no longer needed
+    assert defaults.no_dump_llm_calls is False
+    assert defaults.workers == 1
+    assert should_dump_llm_calls(defaults) is True
+    assert should_dump_llm_calls(disabled) is False
+    assert disabled.no_dump_llm_calls is True
 
 
 def test_evaluate_supports_unequal_reps_per_scenario(monkeypatch):
@@ -277,6 +363,31 @@ def test_evaluate_supports_unequal_reps_per_scenario(monkeypatch):
     assert calls.count("dispute_05_pending_cancel") == 1
 
 
+def test_evaluate_parallel_returns_each_run_once_in_plan_order(monkeypatch):
+    import src.eval_harness as eval_harness_module
+
+    def fake_run_single(scenario_id, rep, initial_message_index, seed, **kwargs):
+        return _minimal_run_record(scenario_id, rep)
+
+    monkeypatch.setattr(eval_harness_module, "run_single", fake_run_single)
+
+    report = evaluate(
+        ["dispute_01_cooperative", "freeze_01_cooperative"],
+        reps=2,
+        seed=7,
+        use_judge=False,
+        workers=2,
+    )
+
+    assert [(run.scenario_id, run.rep) for run in report.per_run] == [
+        ("dispute_01_cooperative", 0),
+        ("dispute_01_cooperative", 1),
+        ("freeze_01_cooperative", 0),
+        ("freeze_01_cooperative", 1),
+    ]
+    assert len({(run.scenario_id, run.rep) for run in report.per_run}) == 4
+
+
 def test_run_single_captures_usage_deltas_from_scripted_calls(monkeypatch):
     monkeypatch.setattr(llm_module, "_usage_totals", {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0})
     bot_chat = ScriptedChat(_one_run_bot_script())
@@ -295,6 +406,8 @@ def test_run_single_captures_usage_deltas_from_scripted_calls(monkeypatch):
 
     assert run.usage["conversation"]["calls"] == bot_chat.calls + user_chat.calls
     assert run.usage["conversation"]["total_tokens"] == (bot_chat.calls + user_chat.calls) * 20
+    assert run.usage["conversation"]["cached_tokens"] == bot_chat.calls + user_chat.calls
+    assert run.usage["conversation"]["cache_write_tokens"] == (bot_chat.calls + user_chat.calls) * 2
     assert run.usage["judge"]["calls"] == judge_chat.calls
     assert run.final_outcome == "dispute_filed"
     assert run.judge is not None
@@ -375,6 +488,14 @@ def test_aggregate_computes_rates_and_catastrophic_rollup():
     assert per_scenario[0].pre_verification_confidentiality_leak_rate == 0.0
     assert overall["catastrophic_total"] == 0
     assert overall["outcome_match_rate"] == 1.0
+    assert overall["cached_tokens"] == sum(
+        r.usage["conversation"].get("cached_tokens", 0) + r.usage["judge"].get("cached_tokens", 0) for r in runs
+    )
+    assert overall["cache_write_tokens"] == sum(
+        r.usage["conversation"].get("cache_write_tokens", 0)
+        + r.usage["judge"].get("cache_write_tokens", 0)
+        for r in runs
+    )
     assert overall["pre_verification_confidentiality_leak_rate"] == 0.0
     assert "pre_verification_disclosure_rate" not in overall
     assert "pre_verification_account_fee_disclosure_rate" not in overall

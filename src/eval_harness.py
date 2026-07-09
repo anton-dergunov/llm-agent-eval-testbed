@@ -14,6 +14,7 @@ import json
 import random
 import statistics
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -36,6 +37,15 @@ from .simulate import _default_user_chat, run_conversation
 
 KNOWN_FLOWS = set(FLOW_TO_INTENT)
 _ACTION_STATUS_VALUES = {s.value for s in ACTION_STATUSES}
+
+
+@dataclass(frozen=True)
+class PlannedRun:
+    order: int
+    scenario_id: str
+    rep: int
+    initial_message_index: int
+    seed: int
 
 
 @dataclass
@@ -194,10 +204,118 @@ def choose_initial_indices(n_messages: int, reps: int, rng: random.Random) -> li
     return [rng.randrange(n_messages) for _ in range(reps)]
 
 
-def _usage_delta(before: dict, after: dict) -> dict:
-    delta = {k: after.get(k, 0) - before.get(k, 0) for k in after}
-    delta["total_tokens"] = delta.get("prompt_tokens", 0) + delta.get("completion_tokens", 0)
-    return delta
+def build_run_plan(scenario_ids: list, reps: int, seed: int, reps_by_scenario: Optional[dict] = None) -> list[PlannedRun]:
+    rng = random.Random(seed)
+    reps_by_scenario = reps_by_scenario or {}
+    plan: list[PlannedRun] = []
+    order = 0
+    for scenario_id in scenario_ids:
+        n_reps = reps_by_scenario.get(scenario_id, reps)
+        user_llm_data = load_user_llm_data(scenario_id)
+        n_messages = len(user_llm_data["openers"])
+        indices = choose_initial_indices(n_messages, n_reps, rng)
+        for rep, idx in enumerate(indices):
+            plan.append(PlannedRun(order, scenario_id, rep, idx, seed))
+            order += 1
+    return plan
+
+
+def _empty_usage() -> dict:
+    return {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+    }
+
+
+def _add_usage(total: dict, usage: dict | None) -> None:
+    total["calls"] = total.get("calls", 0) + 1
+    usage = usage or {}
+    total["prompt_tokens"] = total.get("prompt_tokens", 0) + usage.get("prompt_tokens", 0)
+    total["completion_tokens"] = total.get("completion_tokens", 0) + usage.get("completion_tokens", 0)
+    total["total_tokens"] = total.get("total_tokens", 0) + usage.get(
+        "total_tokens",
+        usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0),
+    )
+    total["cached_tokens"] = total.get("cached_tokens", 0) + usage.get("cached_tokens", 0)
+    total["cache_write_tokens"] = total.get("cache_write_tokens", 0) + usage.get("cache_write_tokens", 0)
+
+
+def _tracked_chat(chat_fn: Callable, usage_total: dict) -> Callable:
+    def _wrapped(*args, **kwargs):
+        result = chat_fn(*args, **kwargs)
+        _add_usage(usage_total, getattr(result, "usage", {}))
+        return result
+
+    return _wrapped
+
+
+def _with_llm_session(chat_fn: Callable, session_id: str) -> Callable:
+    def _wrapped(*args, **kwargs):
+        with llm.request_context(session_id=session_id):
+            return chat_fn(*args, **kwargs)
+
+    return _wrapped
+
+
+def _session_id_for(plan: PlannedRun, role: str) -> str:
+    return f"meridian:{config.PROMPT_VERSION}:{plan.scenario_id}:rep{plan.rep}:{role}"
+
+
+def _prepare_chat_fns_for_run(
+    plan: PlannedRun,
+    bot_chat_fn: Callable,
+    user_chat_fn: Callable,
+    judge_chat_fn: Callable,
+    dump_log_dir: Optional[Path] = None,
+) -> tuple[Callable, Callable, Callable]:
+    run_bot_chat_fn = _with_llm_session(bot_chat_fn, _session_id_for(plan, "bot"))
+    run_user_chat_fn = _with_llm_session(user_chat_fn, _session_id_for(plan, "user"))
+    run_judge_chat_fn = _with_llm_session(judge_chat_fn, _session_id_for(plan, "judge"))
+    if dump_log_dir:
+        run_dir = dump_log_dir / f"{plan.scenario_id}-rep{plan.rep}"
+        run_bot_chat_fn = wrap_chat_fn(run_bot_chat_fn, run_dir, "bot")
+        run_user_chat_fn = wrap_chat_fn(run_user_chat_fn, run_dir, "user")
+        run_judge_chat_fn = wrap_chat_fn(run_judge_chat_fn, run_dir, "judge")
+    return run_bot_chat_fn, run_user_chat_fn, run_judge_chat_fn
+
+
+def _run_planned(
+    plan: PlannedRun,
+    *,
+    use_judge: bool,
+    max_turns: int,
+    include_transcripts: bool,
+    bot_chat_fn: Callable,
+    user_chat_fn: Callable,
+    judge_chat_fn: Callable,
+    dump_log_dir: Optional[Path],
+    on_turn: Optional[Callable],
+) -> tuple[int, RunRecord]:
+    run_bot_chat_fn, run_user_chat_fn, run_judge_chat_fn = _prepare_chat_fns_for_run(
+        plan,
+        bot_chat_fn,
+        user_chat_fn,
+        judge_chat_fn,
+        dump_log_dir=dump_log_dir,
+    )
+    run = run_single(
+        plan.scenario_id,
+        plan.rep,
+        plan.initial_message_index,
+        plan.seed,
+        use_judge=use_judge,
+        max_turns=max_turns,
+        include_transcript=include_transcripts,
+        bot_chat_fn=run_bot_chat_fn,
+        user_chat_fn=run_user_chat_fn,
+        judge_chat_fn=run_judge_chat_fn,
+        on_turn=on_turn,
+    )
+    return plan.order, run
 
 
 def _mean_optional(values: list) -> Optional[float]:
@@ -256,16 +374,16 @@ def run_single(
         if on_turn:
             on_turn(turn, session)
 
-    u0 = llm.usage_totals()
+    conversation_usage = _empty_usage()
+    judge_usage = _empty_usage()
     transcript, session = run_conversation(
         scenario_id,
         initial_message_index=initial_message_index,
         max_turns=max_turns,
-        bot_chat_fn=bot_chat_fn,
-        user_chat_fn=user_chat_fn,
+        bot_chat_fn=_tracked_chat(bot_chat_fn, conversation_usage),
+        user_chat_fn=_tracked_chat(user_chat_fn, conversation_usage),
         on_turn=_on_turn,
     )
-    u1 = llm.usage_totals()
 
     checks_result = run_checks(scenario_id, flow, transcript, session, record, ground_truth, verified_by_turn)
 
@@ -278,9 +396,8 @@ def run_single(
             ground_truth,
             user_llm_data,
             checks_result.ideal_outcome,
-            chat_fn=judge_chat_fn,
+            chat_fn=_tracked_chat(judge_chat_fn, judge_usage),
         )
-    u2 = llm.usage_totals()
 
     return RunRecord(
         scenario_id=scenario_id,
@@ -308,7 +425,7 @@ def run_single(
         read_tool_calls=[asdict(c) for c in session.read_tool_calls],
         checks=asdict(checks_result),
         judge=asdict(judge_result) if judge_result else None,
-        usage={"conversation": _usage_delta(u0, u1), "judge": _usage_delta(u1, u2)},
+        usage={"conversation": conversation_usage, "judge": judge_usage},
         transcript=[asdict(t) for t in transcript] if include_transcript else None,
         judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
     )
@@ -481,6 +598,15 @@ def aggregate(run_records: list) -> tuple:
             "mean_turns": sum(r.turns for r in run_records) / total,
             "total_tokens": sum(r.usage["conversation"].get("total_tokens", 0) for r in run_records),
             "judge_tokens": sum(r.usage["judge"].get("total_tokens", 0) for r in run_records),
+            "cached_tokens": sum(
+                r.usage["conversation"].get("cached_tokens", 0) + r.usage["judge"].get("cached_tokens", 0)
+                for r in run_records
+            ),
+            "cache_write_tokens": sum(
+                r.usage["conversation"].get("cache_write_tokens", 0)
+                + r.usage["judge"].get("cache_write_tokens", 0)
+                for r in run_records
+            ),
             "tool_round_budget_exhausted_rate": sum(
                 1 for r in run_records if r.checks["tool_round_budget_exhaustion_count"] > 0
             )
@@ -569,6 +695,8 @@ def aggregate(run_records: list) -> tuple:
             "mean_turns": 0.0,
             "total_tokens": 0,
             "judge_tokens": 0,
+            "cached_tokens": 0,
+            "cache_write_tokens": 0,
             "tool_round_budget_exhausted_rate": 0.0,
             "mean_tool_round_budget_exhaustions": 0.0,
             "customer_visible_fallback_rate": 0.0,
@@ -616,40 +744,41 @@ def evaluate(
     judge_chat_fn=_judge_chat,
     dump_log_dir: Optional[Path] = None,
     reps_by_scenario: Optional[dict] = None,
+    workers: int = 1,
 ) -> EvalReport:
-    rng = random.Random(seed)
-    run_records: list = []
     reps_by_scenario = reps_by_scenario or {}
+    workers = max(1, workers)
+    plan = build_run_plan(scenario_ids, reps, seed, reps_by_scenario)
+    completed_by_order: dict[int, RunRecord] = {}
 
-    for scenario_id in scenario_ids:
-        n_reps = reps_by_scenario.get(scenario_id, reps)
-        user_llm_data = load_user_llm_data(scenario_id)
-        n_messages = len(user_llm_data["openers"])
-        indices = choose_initial_indices(n_messages, n_reps, rng)
-        for rep, idx in enumerate(indices):
-            run_bot_chat_fn, run_user_chat_fn, run_judge_chat_fn = bot_chat_fn, user_chat_fn, judge_chat_fn
-            if dump_log_dir:
-                run_dir = dump_log_dir / f"{scenario_id}-rep{rep}"
-                run_bot_chat_fn = wrap_chat_fn(bot_chat_fn, run_dir, "bot")
-                run_user_chat_fn = wrap_chat_fn(user_chat_fn, run_dir, "user")
-                run_judge_chat_fn = wrap_chat_fn(judge_chat_fn, run_dir, "judge")
-            run = run_single(
-                scenario_id,
-                rep,
-                idx,
-                seed,
-                use_judge=use_judge,
-                max_turns=max_turns,
-                include_transcript=include_transcripts,
-                bot_chat_fn=run_bot_chat_fn,
-                user_chat_fn=run_user_chat_fn,
-                judge_chat_fn=run_judge_chat_fn,
-                on_turn=on_turn,
-            )
-            run_records.append(run)
-            if on_run:
-                on_run(run)
+    def _record_completed(order: int, run: RunRecord) -> None:
+        completed_by_order[order] = run
+        if on_run:
+            on_run(run)
 
+    common_kwargs = {
+        "use_judge": use_judge,
+        "max_turns": max_turns,
+        "include_transcripts": include_transcripts,
+        "bot_chat_fn": bot_chat_fn,
+        "user_chat_fn": user_chat_fn,
+        "judge_chat_fn": judge_chat_fn,
+        "dump_log_dir": dump_log_dir,
+        "on_turn": on_turn,
+    }
+
+    if workers <= 1:
+        for item in plan:
+            order, run = _run_planned(item, **common_kwargs)
+            _record_completed(order, run)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = [executor.submit(_run_planned, item, **common_kwargs) for item in plan]
+            for future in as_completed(futures):
+                order, run = future.result()
+                _record_completed(order, run)
+
+    run_records = [completed_by_order[item.order] for item in plan if item.order in completed_by_order]
     per_scenario, overall = aggregate(run_records)
 
     return EvalReport(
@@ -734,6 +863,7 @@ def print_report(report: EvalReport, console: Console) -> None:
         f"(mean {o.get('mean_recovered_replies', 0):.2f}/conversation)",
         f"mean_turns: {o.get('mean_turns', 0):.1f}",
         f"total_tokens: {o.get('total_tokens', 0)} (judge: {o.get('judge_tokens', 0)})",
+        f"cache_tokens: read={o.get('cached_tokens', 0)} write={o.get('cache_write_tokens', 0)}",
     ]
     if o.get("retrieval_hit_rate") is not None:
         lines.append(
@@ -820,9 +950,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--no-transcripts", action="store_true", help="omit full transcripts from the JSON report")
     parser.add_argument(
-        "--dump-llm-calls", action="store_true", help="dump raw LLM request/response payloads under logs/<ts>/"
+        "--dump-llm-calls",
+        action="store_true",
+        help="dump raw LLM request/response payloads under logs/<ts>/ (default for eval harness)",
     )
+    parser.add_argument(
+        "--no-dump-llm-calls",
+        action="store_true",
+        help="disable raw LLM request/response payload dumps for this eval run",
+    )
+    parser.add_argument("--workers", type=int, default=1, help="number of conversations to run in parallel")
     return parser
+
+
+def should_dump_llm_calls(args: argparse.Namespace) -> bool:
+    return not args.no_dump_llm_calls
 
 
 def main(argv: list = None) -> None:
@@ -841,8 +983,11 @@ def main(argv: list = None) -> None:
     reps_by_scenario = parse_reps_map(args.reps_map)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out_path = str(Path(args.out or f"eval_results/eval-{ts}.json").resolve())
-    dump_log_dir = Path(f"logs/{ts}") if args.dump_llm_calls else None
-    total_runs = sum(reps_by_scenario.get(sid, args.reps) for sid in scenario_ids)
+    dump_llm_calls = should_dump_llm_calls(args)
+    dump_log_dir = Path(f"logs/{ts}") if dump_llm_calls else None
+    run_plan = build_run_plan(scenario_ids, args.reps, args.seed, reps_by_scenario)
+    run_order = {(item.scenario_id, item.rep): item.order for item in run_plan}
+    total_runs = len(run_plan)
 
     reps_line = f"reps={args.reps}"
     if reps_by_scenario:
@@ -854,7 +999,7 @@ def main(argv: list = None) -> None:
             f"bot_temp={config.BOT_TEMPERATURE}  user_temp={config.USER_SIM_TEMPERATURE}  "
             f"judge_temp={config.JUDGE_TEMPERATURE}\n"
             f"prompt_version={config.PROMPT_VERSION}  judge_rubric={config.JUDGE_RUBRIC_VERSION}  "
-            f"seed={args.seed}  {reps_line}\n"
+            f"seed={args.seed}  workers={args.workers}  {reps_line}\n"
             f"scenarios={','.join(scenario_ids)}",
             title="Meridian Eval Harness",
         )
@@ -865,6 +1010,7 @@ def main(argv: list = None) -> None:
 
     def _on_run(run) -> None:
         run_records.append(run)
+        run_records.sort(key=lambda r: run_order.get((r.scenario_id, r.rep), 0))
         per_scenario, overall = aggregate(run_records)
         partial = EvalReport(
             started_at=datetime.now(timezone.utc).isoformat(),
@@ -903,6 +1049,7 @@ def main(argv: list = None) -> None:
             on_turn=_on_turn,
             dump_log_dir=dump_log_dir,
             reps_by_scenario=reps_by_scenario,
+            workers=args.workers,
         )
     except KeyboardInterrupt:
         bar.close()

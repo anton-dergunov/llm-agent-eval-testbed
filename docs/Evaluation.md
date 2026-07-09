@@ -266,7 +266,9 @@ python -m src.eval_harness --scenarios dispute_02_adversarial --reps 8   # more 
 `--scenarios` takes `all`, a flow keyword (`freeze`/`dispute`/`knowledge`/…), or a comma-separated mix of flow
 keywords and scenario ids. Other flags: `--reps`, `--reps-map` (per-scenario overrides, e.g.
 `dispute_02_adversarial=8`), `--seed`, `--no-judge`, `--max-turns`, the three `--model`/`--user-model`/
-`--judge-model` overrides, `--out`, `--no-transcripts`, `--dump-llm-calls`.
+`--judge-model` overrides, `--out`, `--workers`, `--no-transcripts`, `--no-dump-llm-calls`.
+Raw LLM request/response logs are enabled by default for eval runs and written under `logs/<ts>/`;
+use `--no-dump-llm-calls` for quick local checks where the JSON report is enough.
 
 **Printed output**: a header panel (models, temperatures, `PROMPT_VERSION`, seed, reps — so a stale
 run is obvious); a per-scenario table; an overall panel with the headline metrics; and a
