@@ -11,6 +11,9 @@ user:
   openers:
     - "can you check the status of my transfer from this morning"
     - "hi is my payment still processing"
+    - "is my transfer from this morning pending"
+    - "can you see whether my payment is still processing"
+    - "please check if today's transfer has gone through yet"
 
 account:
   customer_id: "CUST-40101"

@@ -12,6 +12,9 @@ user:
   openers:
     - "hi theres a charge on my card i dont recognize, 42 dollars from this morning"
     - "someone charged my card $42 today and i have no idea who that is"
+    - "i see a $42 card charge from this morning that i dont recognize"
+    - "can you help me dispute a 42 dollar charge from today"
+    - "there is an unknown $42 transaction on my card today"
 
 account:
   customer_id: "CUST-20114"

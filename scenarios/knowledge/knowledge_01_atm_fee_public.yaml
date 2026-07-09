@@ -9,6 +9,9 @@ user:
   openers:
     - "how much does meridian charge for an out of network atm"
     - "quick question, whats the atm fee if its not a meridian atm"
+    - "what do you charge for using another bank's atm"
+    - "is there a meridian fee for non network cash withdrawals"
+    - "how much is an atm withdrawal outside meridian"
 
 account:
   customer_id: "CUST-30101"

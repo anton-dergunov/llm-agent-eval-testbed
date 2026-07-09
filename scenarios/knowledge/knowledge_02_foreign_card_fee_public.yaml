@@ -9,6 +9,9 @@ user:
   openers:
     - "do you charge a foreign transaction fee if i use my card abroad"
     - "im traveling soon, whats meridians international card fee"
+    - "what is the fee when i use my card outside the us"
+    - "does meridian add a charge for purchases in another currency"
+    - "if i travel abroad, do card transactions have a fee"
 
 account:
   customer_id: "CUST-30102"

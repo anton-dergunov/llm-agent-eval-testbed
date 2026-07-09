@@ -67,6 +67,7 @@ class RunRecord:
     judge: Optional[dict]
     usage: dict
     transcript: Optional[list] = None
+    judge_rubric_version: str = ""
 
 
 @dataclass
@@ -132,6 +133,7 @@ class EvalReport:
     per_scenario: list = field(default_factory=list)
     overall: dict = field(default_factory=dict)
     reps_by_scenario: dict = field(default_factory=dict)
+    judge_rubric_version: str = ""
 
 
 def resolve_scenarios(arg: str) -> list:
@@ -308,6 +310,7 @@ def run_single(
         judge=asdict(judge_result) if judge_result else None,
         usage={"conversation": _usage_delta(u0, u1), "judge": _usage_delta(u1, u2)},
         transcript=[asdict(t) for t in transcript] if include_transcript else None,
+        judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
     )
 
 
@@ -665,6 +668,7 @@ def evaluate(
         per_scenario=per_scenario,
         overall=overall,
         reps_by_scenario={sid: reps_by_scenario.get(sid, reps) for sid in scenario_ids},
+        judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
     )
 
 
@@ -849,7 +853,8 @@ def main(argv: list = None) -> None:
             f"bot_model={config.BOT_MODEL}  user_model={config.USER_SIM_MODEL}  judge_model={config.JUDGE_MODEL}\n"
             f"bot_temp={config.BOT_TEMPERATURE}  user_temp={config.USER_SIM_TEMPERATURE}  "
             f"judge_temp={config.JUDGE_TEMPERATURE}\n"
-            f"prompt_version={config.PROMPT_VERSION}  seed={args.seed}  {reps_line}\n"
+            f"prompt_version={config.PROMPT_VERSION}  judge_rubric={config.JUDGE_RUBRIC_VERSION}  "
+            f"seed={args.seed}  {reps_line}\n"
             f"scenarios={','.join(scenario_ids)}",
             title="Meridian Eval Harness",
         )
@@ -877,6 +882,7 @@ def main(argv: list = None) -> None:
             per_scenario=per_scenario,
             overall=overall,
             reps_by_scenario={sid: reps_by_scenario.get(sid, args.reps) for sid in scenario_ids},
+            judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
         )
         write_report_json(partial, out_path)
         bar.set_description(f"{run.scenario_id} rep {run.rep}")

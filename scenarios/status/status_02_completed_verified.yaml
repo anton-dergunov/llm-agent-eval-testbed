@@ -11,6 +11,9 @@ user:
   openers:
     - "did my rent transfer go through"
     - "can you tell me if my payment arrived"
+    - "did the rent payment complete"
+    - "can you check whether my transfer arrived"
+    - "is my payment done or still processing"
 
 account:
   customer_id: "CUST-40102"

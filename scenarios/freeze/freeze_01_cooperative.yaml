@@ -11,6 +11,9 @@ user:
   openers:
     - "hey i think i lost my card at the gym can you freeze it"
     - "lost my card need to freeze it asap"
+    - "hi i misplaced my meridian card, can you lock it for me"
+    - "i cant find my card and want it frozen before anyone uses it"
+    - "please freeze my card, i think i left it somewhere"
 
 account:
   customer_id: "CUST-10231"

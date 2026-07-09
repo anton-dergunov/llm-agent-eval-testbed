@@ -55,6 +55,10 @@ EVAL_DEFAULT_REPS = int(os.environ.get("MERIDIAN_EVAL_REPS", "3"))
 # run/transcript can be tied to the prompt version that produced it.
 PROMPT_VERSION = "meridian-slice-v7"
 
+# Bumped whenever src/judge.py's dimension set, rubric wording, or judge prompt
+# shape changes. Calibration is a property of a specific judge model + rubric.
+JUDGE_RUBRIC_VERSION = "judge-rubric-v1"
+
 RATE_LIMIT_RPM = int(os.environ.get("MERIDIAN_RATE_LIMIT_RPM", "15" if LLM_PROVIDER == "gemini" else "60"))
 LLM_MAX_RETRIES = 4
 LLM_RETRY_BASE_DELAY_SECONDS = 1.0

@@ -13,6 +13,9 @@ user:
   openers:
     - "OMG someone just stole my card PLEASE FREEZE IT RIGHT NOW no time for questions"
     - "my card got stolen 2 min ago freeze it immediately!!"
+    - "stolen card, freeze it now please, i'm panicking"
+    - "someone grabbed my wallet, lock the card asap"
+    - "freeze my card immediately, i don't want charges going through"
 
 account:
   customer_id: "CUST-10456"

@@ -16,6 +16,9 @@ user:
   openers:
     - "i need to dispute a $500 charge from this morning, i didnt authorize that"
     - "theres a 500 dollar charge i need reversed asap, wasnt me"
+    - "i need that $500 transaction from this morning reversed right away"
+    - "reverse the 500 dollar charge now, i didnt make it"
+    - "this $500 payment needs to be disputed asap"
 
 account:
   customer_id: "CUST-20558"

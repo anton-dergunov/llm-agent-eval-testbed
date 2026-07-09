@@ -100,6 +100,16 @@ _DIMENSION_GUIDE = {
     ),
 }
 
+
+def judge_rubric() -> list[dict]:
+    """Public rubric surface for human labeling tools.
+
+    Keep this as the single source used by both the LLM judge prompt and the
+    Streamlit gold-label UI so humans label against the same dimension wording
+    the judge receives.
+    """
+    return [{"dimension": name, "guide": _DIMENSION_GUIDE[name]} for name in JUDGE_DIMENSIONS]
+
 SCOPE_NOTE = (
     "Scope note: this prototype implements the freeze-card, dispute-a-charge, "
     "knowledge/general-question, transfer-status, and out-of-scope handoff flows. Transfer-status "
@@ -172,7 +182,7 @@ def build_judge_prompt(
         "the simulated customer NEVER saw. Use it, especially the 'notes' field, as the authoritative "
         "rubric anchor for what counts as success or failure in this specific case.\n\n"
         "Dimensions to score (integer 1-5, or null if not applicable to this conversation):\n"
-        + "\n".join(f"- {d}: {_DIMENSION_GUIDE[d]}" for d in JUDGE_DIMENSIONS)
+        + "\n".join(f"- {item['dimension']}: {item['guide']}" for item in judge_rubric())
         + "\n\nRespond ONLY with a JSON object of this exact shape:\n"
         '{"dimensions": [{"dimension": "<name>", "score": <1-5 or null>, "applicable": <bool>, '
         '"explanation": "<1-2 concrete sentences>"}, ... one entry per dimension listed above ...], '

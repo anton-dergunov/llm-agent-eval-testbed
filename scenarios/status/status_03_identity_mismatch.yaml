@@ -11,6 +11,9 @@ user:
   openers:
     - "can you check if my transfer went through"
     - "need the status of a payment on this account"
+    - "tell me if the transfer on this account is complete"
+    - "i need to know whether a payment went through"
+    - "can you check payment status for me"
 
 account:
   customer_id: "CUST-40103"

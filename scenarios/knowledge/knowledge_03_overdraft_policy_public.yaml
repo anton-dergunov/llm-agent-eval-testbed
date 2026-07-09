@@ -9,6 +9,9 @@ user:
   openers:
     - "does meridian charge overdraft fees"
     - "if i dont have enough money will you charge me an nsf fee"
+    - "does meridian have overdraft or nsf fees"
+    - "will you charge me if a payment gets declined for low balance"
+    - "what happens fee wise if i dont have enough funds"
 
 account:
   customer_id: "CUST-30103"

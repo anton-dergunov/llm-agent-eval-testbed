@@ -4,6 +4,7 @@ import random
 import pytest
 
 from src import llm as llm_module
+from src import config
 from src.agent import MAX_TOOL_ROUNDS
 from src.eval_harness import (
     RunRecord,
@@ -297,6 +298,7 @@ def test_run_single_captures_usage_deltas_from_scripted_calls(monkeypatch):
     assert run.usage["judge"]["calls"] == judge_chat.calls
     assert run.final_outcome == "dispute_filed"
     assert run.judge is not None
+    assert run.judge_rubric_version == config.JUDGE_RUBRIC_VERSION
 
 
 def test_no_judge_skips_judge_entirely():
@@ -338,6 +340,7 @@ def test_evaluate_runs_reps_times_per_scenario(monkeypatch):
     )
 
     assert len(report.per_run) == reps
+    assert report.judge_rubric_version == config.JUDGE_RUBRIC_VERSION
     assert report.per_scenario[0].reps == reps
     assert report.per_scenario[0].outcome_match_rate == 1.0
     assert report.overall["catastrophic_total"] == 0

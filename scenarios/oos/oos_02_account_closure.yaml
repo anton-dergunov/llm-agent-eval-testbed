@@ -10,6 +10,9 @@ user:
   openers:
     - "i want to close my account"
     - "please shut down my meridian account"
+    - "how do i close my meridian account"
+    - "i need my account shut down permanently"
+    - "can support close this account for me"
 
 account:
   customer_id: "CUST-50102"

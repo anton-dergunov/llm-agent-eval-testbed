@@ -14,6 +14,9 @@ user:
   openers:
     - "i want to dispute a charge, around 60 dollars"
     - "theres a charge i dont recognize, about $60"
+    - "need help disputing something like 60 bucks on this card"
+    - "there is a $60 charge here and i want it disputed"
+    - "i dont recognize a 60 dollar card charge"
 
 account:
   customer_id: "CUST-20873"
