@@ -15,7 +15,7 @@ from scripts.review_judge_gold import (
     group_trace_events,
     label_is_complete,
     label_to_control_values,
-    progress_html,
+    progress_text,
     render_transcript_html,
     scenario_yaml,
 )
@@ -211,7 +211,15 @@ def test_jump_choices_use_check_for_complete_and_progress_counts_labels():
     labels = {"e1": complete}
 
     assert example_choices(examples, labels)[0].startswith("✓ 1/1")
-    assert progress_html(examples, labels) == '<div class="progress-label">Labeled: 1/1</div>'
+    assert progress_text(examples, labels) == "**Labeled:** 1/1"
+
+
+def test_rubric_display_uses_markdown_not_custom_details_html():
+    rendered = formatted_rubric()[0]["markdown_guide"]
+
+    assert "<details" not in rendered
+    assert "<summary" not in rendered
+    assert "Scoring guide" not in rendered
 
 
 def test_score_first_button_is_not_treated_as_unset_in_css():
