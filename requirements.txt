@@ -5,3 +5,5 @@ rich
 tqdm
 pytest
 gradio
+transformers
+torch

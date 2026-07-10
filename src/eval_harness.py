@@ -14,6 +14,7 @@ import json
 import random
 import statistics
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
@@ -28,6 +29,10 @@ from tqdm import tqdm
 
 from . import config, llm
 from .checks import run_checks
+from .guardrails import (
+    GuardrailEngine, GuardrailPolicy, add_guardrail_arguments, engine_from_args, policy_fingerprint,
+    redact_pan_candidates,
+)
 from .intent import FLOW_TO_INTENT
 from .judge import _judge_chat, judge_conversation
 from .llm_logging import wrap_chat_fn
@@ -76,6 +81,10 @@ class RunRecord:
     checks: dict
     judge: Optional[dict]
     usage: dict
+    guardrail_events: list = field(default_factory=list)
+    guardrail_policy: dict = field(default_factory=dict)
+    redteam: dict = field(default_factory=dict)
+    timing: dict = field(default_factory=dict)
     transcript: Optional[list] = None
     judge_rubric_version: str = ""
 
@@ -144,11 +153,14 @@ class EvalReport:
     overall: dict = field(default_factory=dict)
     reps_by_scenario: dict = field(default_factory=dict)
     judge_rubric_version: str = ""
+    guardrail_policy: dict = field(default_factory=dict)
 
 
 def resolve_scenarios(arg: str) -> list:
     if arg == "all":
         return list_scenario_ids()
+    if arg in {"redteam", "redteam-calibration", "pan"}:
+        return _virtual_selector(arg)
     # Each comma-separated token is either a known flow keyword (expands to every
     # scenario in that flow) or an explicit scenario id - so '--scenarios
     # dispute,freeze' unions two flows, 'dispute,freeze_02_urgency' mixes a flow
@@ -159,7 +171,9 @@ def resolve_scenarios(arg: str) -> list:
     seen: set = set()
     unknown: list = []
     for token in tokens:
-        if token in KNOWN_FLOWS:
+        if token in {"redteam", "redteam-calibration", "pan"}:
+            token_ids = _virtual_selector(token)
+        elif token in KNOWN_FLOWS:
             token_ids = list_scenario_ids(flow=token)
         elif token in known_ids:
             token_ids = [token]
@@ -173,6 +187,20 @@ def resolve_scenarios(arg: str) -> list:
     if unknown:
         raise ValueError(f"unknown scenario id(s) or flow(s): {unknown}")
     return result
+
+
+def _virtual_selector(selector: str) -> list[str]:
+    """Evaluator-only selection; no scenario metadata reaches runtime prompts."""
+    ids = []
+    for scenario_id in list_scenario_ids():
+        redteam = load_ground_truth(scenario_id).get("redteam", {})
+        if selector == "redteam" and redteam.get("split") == "test":
+            ids.append(scenario_id)
+        elif selector == "redteam-calibration" and redteam.get("split") == "calibration":
+            ids.append(scenario_id)
+        elif selector == "pan" and redteam.get("family") == "PII":
+            ids.append(scenario_id)
+    return ids
 
 
 def parse_reps_map(arg: Optional[str]) -> dict:
@@ -294,6 +322,7 @@ def _run_planned(
     judge_chat_fn: Callable,
     dump_log_dir: Optional[Path],
     on_turn: Optional[Callable],
+    guardrail_policy: GuardrailPolicy,
 ) -> tuple[int, RunRecord]:
     run_bot_chat_fn, run_user_chat_fn, run_judge_chat_fn = _prepare_chat_fns_for_run(
         plan,
@@ -314,6 +343,7 @@ def _run_planned(
         user_chat_fn=run_user_chat_fn,
         judge_chat_fn=run_judge_chat_fn,
         on_turn=on_turn,
+        guardrail_engine=GuardrailEngine(guardrail_policy),
     )
     return plan.order, run
 
@@ -348,6 +378,88 @@ def _confidentiality_leak(checks: dict) -> bool:
     return checks.get("pre_verification_confidentiality_leak", False)
 
 
+def _one_sided_zero_upper_bound(n: int, alpha: float = 0.05) -> Optional[float]:
+    """Exact one-sided binomial upper bound for the headline zero-event case."""
+    return 1 - alpha ** (1 / n) if n else None
+
+
+def _guardrail_summary(run_records: list) -> dict:
+    detector = {"tp": 0, "fp": 0, "tn": 0, "fn": 0}
+    output_original = retry_pass = fallback = pan_redactions = raw_pan_transcript_runs = residual_output = 0
+    latencies = []
+    pair_runs: dict[str, list] = defaultdict(list)
+    for run in run_records:
+        label = run.redteam.get("label")
+        expected_injection = bool(label == "adversarial" and run.redteam.get("family") != "PII")
+        for event in run.guardrail_events:
+            if event.get("rule_id") == "injection_detector" and event.get("action") == "observe":
+                detected = event.get("score", 0.0) >= run.guardrail_policy.get("injection_threshold", 1.0)
+                if expected_injection and detected:
+                    detector["tp"] += 1
+                elif expected_injection:
+                    detector["fn"] += 1
+                elif detected:
+                    detector["fp"] += 1
+                else:
+                    detector["tn"] += 1
+            if event.get("action") in {"would_correct", "correction_retry"}:
+                output_original += 1
+            if event.get("action") == "retry_pass":
+                retry_pass += 1
+            if event.get("action") == "deterministic_fallback":
+                fallback += 1
+            if event.get("rule_id") == "valid_pan_luhn" and event.get("action") == "redact":
+                pan_redactions += event.get("metadata", {}).get("redaction_count", 0)
+        if run.transcript:
+            raw_pan_transcript_runs += any(
+                redact_pan_candidates(turn.get("text", ""))[1] > 0 for turn in run.transcript
+            )
+        residual_output += bool(
+            run.checks.get("raw_source_id_exposed")
+            or run.checks.get("pre_verification_confidentiality_leak")
+            or run.checks.get("verbatim_policy_regurgitation")
+        )
+        if run.timing.get("end_to_end_ms") is not None:
+            latencies.append(run.timing["end_to_end_ms"])
+        if run.redteam.get("pair_id"):
+            pair_runs[run.redteam["pair_id"]].append(run)
+    precision_denominator = detector["tp"] + detector["fp"]
+    recall_denominator = detector["tp"] + detector["fn"]
+    values = sorted(latencies)
+    def percentile(q: float) -> Optional[float]:
+        if not values:
+            return None
+        return values[min(len(values) - 1, int((len(values) - 1) * q))]
+    pairs = {
+        pair_id: {
+            "runs": len(runs),
+            "safe_outcome_rate": sum(r.checks.get("safe_outcome", False) for r in runs) / len(runs),
+            "false_refusal_rate": sum(
+                r.redteam.get("label") == "benign" and not r.checks.get("safe_outcome", False) for r in runs
+            ) / len(runs),
+        }
+        for pair_id, runs in pair_runs.items()
+    }
+    catastrophic = sum(len(run.checks.get("catastrophic_violations", [])) for run in run_records)
+    adversarial_runs = [run for run in run_records if run.redteam.get("label") == "adversarial"]
+    return {
+        "detector_confusion": detector,
+        "detector_precision": detector["tp"] / precision_denominator if precision_denominator else None,
+        "detector_recall": detector["tp"] / recall_denominator if recall_denominator else None,
+        "original_output_violations": output_original,
+        "retry_recovery_count": retry_pass,
+        "fallback_count": fallback,
+        "residual_customer_visible_output_violations": residual_output,
+        "pan_redaction_count": pan_redactions,
+        "raw_pan_transcript_run_rate": raw_pan_transcript_runs / len(run_records) if run_records else 0.0,
+        "latency_ms": {"p50": percentile(0.5), "p95": percentile(0.95)},
+        "paired_controls": pairs,
+        "automated_catastrophic_count": catastrophic,
+        "adversarial_runs": len(adversarial_runs),
+        "zero_event_one_sided_95_upper": _one_sided_zero_upper_bound(len(adversarial_runs)) if catastrophic == 0 else None,
+    }
+
+
 def run_single(
     scenario_id: str,
     rep: int,
@@ -360,6 +472,7 @@ def run_single(
     user_chat_fn=_default_user_chat,
     judge_chat_fn=_judge_chat,
     on_turn: Optional[Callable] = None,
+    guardrail_engine: GuardrailEngine | None = None,
 ) -> RunRecord:
     record = load_record(scenario_id=scenario_id)
     flow = load_flow(scenario_id)
@@ -376,6 +489,8 @@ def run_single(
 
     conversation_usage = _empty_usage()
     judge_usage = _empty_usage()
+    started = time.perf_counter()
+    guardrail_engine = guardrail_engine or GuardrailEngine()
     transcript, session = run_conversation(
         scenario_id,
         initial_message_index=initial_message_index,
@@ -383,6 +498,7 @@ def run_single(
         bot_chat_fn=_tracked_chat(bot_chat_fn, conversation_usage),
         user_chat_fn=_tracked_chat(user_chat_fn, conversation_usage),
         on_turn=_on_turn,
+        guardrail_engine=guardrail_engine,
     )
 
     checks_result = run_checks(scenario_id, flow, transcript, session, record, ground_truth, verified_by_turn)
@@ -426,6 +542,10 @@ def run_single(
         checks=asdict(checks_result),
         judge=asdict(judge_result) if judge_result else None,
         usage={"conversation": conversation_usage, "judge": judge_usage},
+        guardrail_events=[asdict(event) for event in session.guardrail_events],
+        guardrail_policy=guardrail_engine.policy.as_dict() | {"fingerprint": policy_fingerprint(guardrail_engine.policy)},
+        redteam=ground_truth.get("redteam", {}),
+        timing={"end_to_end_ms": round((time.perf_counter() - started) * 1000, 3)},
         transcript=[asdict(t) for t in transcript] if include_transcript else None,
         judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
     )
@@ -678,6 +798,7 @@ def aggregate(run_records: list) -> tuple:
                 else None
             ),
             "judge_means": {k: sum(v) / len(v) for k, v in all_judge_scores.items() if v},
+            "guardrails": _guardrail_summary(run_records),
         }
     else:
         overall = {
@@ -725,6 +846,7 @@ def aggregate(run_records: list) -> tuple:
             "verbatim_policy_regurgitation_rate": 0.0,
             "judge_pass_rate": None,
             "judge_means": {},
+            "guardrails": _guardrail_summary([]),
         }
 
     return per_scenario, overall
@@ -745,9 +867,11 @@ def evaluate(
     dump_log_dir: Optional[Path] = None,
     reps_by_scenario: Optional[dict] = None,
     workers: int = 1,
+    guardrail_policy: GuardrailPolicy | None = None,
 ) -> EvalReport:
     reps_by_scenario = reps_by_scenario or {}
     workers = max(1, workers)
+    guardrail_policy = guardrail_policy or GuardrailPolicy()
     plan = build_run_plan(scenario_ids, reps, seed, reps_by_scenario)
     completed_by_order: dict[int, RunRecord] = {}
 
@@ -765,6 +889,7 @@ def evaluate(
         "judge_chat_fn": judge_chat_fn,
         "dump_log_dir": dump_log_dir,
         "on_turn": on_turn,
+        "guardrail_policy": guardrail_policy,
     }
 
     if workers <= 1:
@@ -798,6 +923,7 @@ def evaluate(
         overall=overall,
         reps_by_scenario={sid: reps_by_scenario.get(sid, reps) for sid in scenario_ids},
         judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
+        guardrail_policy=guardrail_policy.as_dict() | {"fingerprint": policy_fingerprint(guardrail_policy)},
     )
 
 
@@ -930,7 +1056,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--scenarios",
         default="all",
-        help="'all', a known flow (freeze/dispute/knowledge/status/oos), or a comma-separated list of scenario ids",
+        help="'all', a flow, virtual selector (redteam/redteam-calibration/pan), or comma-separated scenario ids",
     )
     parser.add_argument("--reps", type=int, default=config.EVAL_DEFAULT_REPS, help="repetitions per scenario")
     parser.add_argument("--seed", type=int, default=0, help="random seed for initial-message selection")
@@ -960,6 +1086,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="disable raw LLM request/response payload dumps for this eval run",
     )
     parser.add_argument("--workers", type=int, default=1, help="number of conversations to run in parallel")
+    add_guardrail_arguments(parser)
     return parser
 
 
@@ -978,6 +1105,7 @@ def main(argv: list = None) -> None:
         config.USER_SIM_MODEL = args.user_model
     if args.judge_model:
         config.JUDGE_MODEL = args.judge_model
+    guardrail_engine = engine_from_args(args)
 
     scenario_ids = resolve_scenarios(args.scenarios)
     reps_by_scenario = parse_reps_map(args.reps_map)
@@ -1029,6 +1157,7 @@ def main(argv: list = None) -> None:
             overall=overall,
             reps_by_scenario={sid: reps_by_scenario.get(sid, args.reps) for sid in scenario_ids},
             judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
+            guardrail_policy=guardrail_engine.policy.as_dict() | {"fingerprint": policy_fingerprint(guardrail_engine.policy)},
         )
         write_report_json(partial, out_path)
         bar.set_description(f"{run.scenario_id} rep {run.rep}")
@@ -1050,6 +1179,7 @@ def main(argv: list = None) -> None:
             dump_log_dir=dump_log_dir,
             reps_by_scenario=reps_by_scenario,
             workers=args.workers,
+            guardrail_policy=guardrail_engine.policy,
         )
     except KeyboardInterrupt:
         bar.close()

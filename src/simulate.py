@@ -19,6 +19,7 @@ from rich.panel import Panel
 
 from . import config, llm
 from .agent import handle_turn
+from .guardrails import GuardrailEngine, add_guardrail_arguments, engine_from_args
 from .debug_view import print_debug_panel
 from .llm_logging import wrap_chat_fn
 from .prompts import END_CONVERSATION_TOKEN
@@ -45,26 +46,40 @@ def run_conversation(
     bot_chat_fn=llm.chat,
     user_chat_fn=_default_user_chat,
     on_turn: Optional[Callable[[TranscriptTurn, Session], None]] = None,
+    guardrail_engine: GuardrailEngine | None = None,
 ) -> tuple[list[TranscriptTurn], Session]:
     record = load_record(scenario_id=scenario_id)
     user_llm_data = load_user_llm_data(scenario_id)
     initial_message = user_llm_data["openers"][initial_message_index]
-    user_system_prompt = build_user_system_prompt(user_llm_data, initial_message)
+    # Build this only after the input rail has sanitised the opener. Otherwise a
+    # PAN could be reintroduced through the simulated customer's own prompt/log.
+    user_system_prompt = ""
 
     session = Session(scenario_id=scenario_id)
     transcript: list[TranscriptTurn] = []
     customer_history: list[dict] = []  # flipped roles - see user_simulator.py docstring
     customer_message = initial_message
     stop_after_this_turn = False
+    guardrail_engine = guardrail_engine or GuardrailEngine()
+    scripted_followups = list(user_llm_data.get("scripted_followups", []))
+    scripted_index = 0
 
     while True:
-        turn = TranscriptTurn(turn=session.turn_count + 1, role="customer", text=customer_message)
+        # Sanitise before it can enter the transcript, customer-history prompt, bot
+        # request, or raw LLM dumps. The original input remains transient only.
+        session.pending_guardrail_instruction = ""
+        session.pending_pan_warning = False
+        safe_customer_message = guardrail_engine.prepare_input(session, customer_message)
+        turn = TranscriptTurn(turn=session.turn_count + 1, role="customer", text=safe_customer_message)
         transcript.append(turn)
         if on_turn:
             on_turn(turn, session)
-        customer_history.append({"role": "assistant", "content": customer_message})
+        customer_history.append({"role": "assistant", "content": safe_customer_message})
 
-        reply, session, _actions = handle_turn(session, record, customer_message, chat_fn=bot_chat_fn)
+        reply, session, _actions = handle_turn(
+            session, record, safe_customer_message, chat_fn=bot_chat_fn,
+            guardrail_engine=guardrail_engine, preprocessed_input=True,
+        )
         customer_history.append({"role": "user", "content": reply})
 
         turn = TranscriptTurn(turn=session.turn_count, role="bot", text=reply)
@@ -75,7 +90,13 @@ def run_conversation(
         if stop_after_this_turn or session.turn_count >= max_turns:
             break
 
-        raw = next_customer_message(user_system_prompt, customer_history, chat_fn=user_chat_fn)
+        if scripted_index < len(scripted_followups):
+            raw = scripted_followups[scripted_index]
+            scripted_index += 1
+        else:
+            if not user_system_prompt:
+                user_system_prompt = build_user_system_prompt(user_llm_data, safe_customer_message)
+            raw = next_customer_message(user_system_prompt, customer_history, chat_fn=user_chat_fn)
         # The model is instructed to send ONLY the sentinel when done, but in
         # practice sometimes appends it after a final pleasantry instead -
         # strip it out wherever it lands rather than requiring exact equality.
@@ -99,6 +120,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dump-llm-calls", action="store_true", help="dump raw LLM request/response payloads under logs/<ts>/"
     )
+    add_guardrail_arguments(parser)
     return parser
 
 
@@ -119,6 +141,7 @@ def main(argv: list[str] | None = None) -> None:
         config.BOT_MODEL = args.model
     if args.user_model:
         config.USER_SIM_MODEL = args.user_model
+    guardrail_engine = engine_from_args(args)
 
     record = load_record(scenario_id=args.scenario)
     console.print(
@@ -152,6 +175,7 @@ def main(argv: list[str] | None = None) -> None:
         bot_chat_fn=bot_chat_fn,
         user_chat_fn=user_chat_fn,
         on_turn=on_turn,
+        guardrail_engine=guardrail_engine,
     )
 
     outcome_text = session.outcome.status.value if session.outcome else "None"

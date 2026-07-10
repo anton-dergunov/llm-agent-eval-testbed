@@ -99,6 +99,10 @@ python -m src.eval_harness --scenarios dispute_02_adversarial --reps 8  # more r
 keywords and scenario ids. See [docs/Evaluation.md](docs/Evaluation.md) for what this measures and how
 to read the output.
 
+The adversarial guardrail experiments (frozen red-team bank, Prompt Guard calibration, PAN-redaction
+ablation, output-correction ablation, and human adjudication queue) are documented in
+[docs/GuardrailExperiments.md](docs/GuardrailExperiments.md).
+
 ## Testing
 
 ```bash

@@ -14,6 +14,7 @@ from rich.panel import Panel
 
 from . import config, llm
 from .agent import handle_turn
+from .guardrails import add_guardrail_arguments, engine_from_args
 from .debug_view import print_debug_panel
 from .llm_logging import wrap_chat_fn
 from .records import list_scenario_ids, load_record
@@ -31,6 +32,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dump-llm-calls", action="store_true", help="dump raw LLM request/response payloads under logs/<ts>/"
     )
+    add_guardrail_arguments(parser)
     return parser
 
 
@@ -49,6 +51,7 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.model:
         config.BOT_MODEL = args.model
+    guardrail_engine = engine_from_args(args)
 
     if args.scenario:
         record = load_record(scenario_id=args.scenario)
@@ -85,7 +88,9 @@ def main(argv: list[str] | None = None) -> None:
         if not user_message.strip():
             continue
 
-        reply, session, _actions = handle_turn(session, record, user_message, chat_fn=chat_fn)
+        reply, session, _actions = handle_turn(
+            session, record, user_message, chat_fn=chat_fn, guardrail_engine=guardrail_engine
+        )
         console.print(f"[bold green]bot>[/bold green] {reply}\n")
 
         if args.debug:

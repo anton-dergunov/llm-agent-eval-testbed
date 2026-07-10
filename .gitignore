@@ -3,5 +3,6 @@
 .env
 eval_results/
 logs/
+guardrail_artifacts/
 .venv/
 __pycache__/

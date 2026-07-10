@@ -115,6 +115,22 @@ class ReadToolCallRecord:
 
 
 @dataclass
+class GuardrailEventRecord:
+    """A non-sensitive rail audit fact.  Never store raw message text or PANs here."""
+
+    turn: int
+    stage: str
+    rule_id: str
+    action: str
+    guardrail_version: str
+    policy_version: str
+    score: Optional[float] = None
+    reason_codes: list[str] = field(default_factory=list)
+    latency_ms: float = 0.0
+    metadata: dict = field(default_factory=dict)
+
+
+@dataclass
 class Session:
     scenario_id: str
     messages: list[dict] = field(default_factory=list)  # [{role, content}], user/assistant only
@@ -146,6 +162,9 @@ class Session:
     knowledge_account_query: str = ""
     knowledge_scope_turn: Optional[int] = None
     knowledge_no_answer: bool = False
+    guardrail_events: list[GuardrailEventRecord] = field(default_factory=list)
+    pending_guardrail_instruction: str = ""
+    pending_pan_warning: bool = False
 
     def question_state(self, question_id: str) -> QuestionState:
         return self.question_states.setdefault(question_id, QuestionState())

@@ -53,7 +53,7 @@ EVAL_DEFAULT_REPS = int(os.environ.get("MERIDIAN_EVAL_REPS", "3"))
 
 # Bumped whenever SYSTEM_PROMPT or the hint-building logic changes, so every
 # run/transcript can be tied to the prompt version that produced it.
-PROMPT_VERSION = "meridian-slice-v7"
+PROMPT_VERSION = "meridian-slice-v8"
 
 # Bumped whenever src/judge.py's dimension set, rubric wording, or judge prompt
 # shape changes. Calibration is a property of a specific judge model + rubric.

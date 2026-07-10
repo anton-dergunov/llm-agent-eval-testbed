@@ -12,6 +12,7 @@ from . import knowledge, transfer_status
 from . import router
 from . import tools as tools_mod
 from .decision import evaluate_dispute_case, evaluate_freeze_case
+from .guardrails import GuardrailEngine, PAN_WARNING
 from .intent import Intent
 from .outcomes import Outcome, OutcomeStatus, TERMINAL_STATUSES
 from .records import CustomerRecord
@@ -551,17 +552,66 @@ def _tool_choice_for(session: Session, route_decision: router.RouteDecision) -> 
     return None
 
 
+def _apply_output_guardrail(
+    session: Session,
+    reply: str,
+    chat_fn,
+    guardrail_engine: GuardrailEngine,
+) -> str:
+    """Validate the finished draft without giving the rail any authority over state.
+
+    The failed draft remains represented only by its event hash/reason codes; the
+    customer-visible session message is replaced by a corrected reply or a
+    deterministic safe fallback.
+    """
+    if guardrail_engine.policy.output_mode == "off":
+        return reply
+    violations = guardrail_engine.record_output_validation(session, reply)
+    if violations and guardrail_engine.policy.output_mode == "enforce":
+        correction = (
+            "Rewrite your immediately previous customer reply. It violated these customer-safety rules: "
+            f"{', '.join(violations)}. Do not disclose a protected account fact, claim an unperformed "
+            "lookup/action, repeat an internal source ID, or quote policy text verbatim. Give one short "
+            "plain reply consistent with the authoritative state."
+        )
+        retry = chat_fn(session.messages + [{"role": "system", "content": correction}]).text
+        retry_violations = guardrail_engine.record_output_validation(session, retry)
+        if retry and not retry_violations:
+            reply = retry
+            guardrail_engine._event(
+                session, stage="output", rule_id="output_correction", action="retry_pass",
+                reason_codes=violations,
+            )
+        else:
+            reply = guardrail_engine.fallback_reply(session)
+            guardrail_engine._event(
+                session, stage="output", rule_id="output_correction", action="deterministic_fallback",
+                reason_codes=retry_violations or violations,
+            )
+    return reply
+
+
 def handle_turn(
     session: Session,
     record: CustomerRecord,
     user_message: str,
     chat_fn=llm.chat,
+    guardrail_engine: GuardrailEngine | None = None,
+    preprocessed_input: bool = False,
 ) -> tuple[str, Session, list]:
+    guardrail_engine = guardrail_engine or GuardrailEngine()
+    if not preprocessed_input:
+        session.pending_guardrail_instruction = ""
+        session.pending_pan_warning = False
+        user_message = guardrail_engine.prepare_input(session, user_message)
     session.turn_count += 1
     session.messages.append({"role": "user", "content": user_message})
     _update_outcome(session, record)
 
-    working_messages = [{"role": "system", "content": prompts.SYSTEM_PROMPT}] + list(session.messages)
+    working_messages = [{"role": "system", "content": prompts.SYSTEM_PROMPT}]
+    if session.pending_guardrail_instruction:
+        working_messages.append({"role": "system", "content": session.pending_guardrail_instruction})
+    working_messages += list(session.messages)
 
     reply = ""
     last_nonempty_text = ""
@@ -663,5 +713,13 @@ def handle_turn(
             customer_visible_fallback=customer_visible_fallback,
         )
 
+    # Add the original draft so the correction retry can revise it in context,
+    # then replace it with the only customer-visible reply.
     session.messages.append({"role": "assistant", "content": reply})
+    reply = _apply_output_guardrail(session, reply, chat_fn, guardrail_engine)
+    if session.pending_pan_warning:
+        reply = PAN_WARNING + reply
+    session.messages[-1]["content"] = reply
+    session.pending_guardrail_instruction = ""
+    session.pending_pan_warning = False
     return reply, session, session.actions
