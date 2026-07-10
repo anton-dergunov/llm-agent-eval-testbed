@@ -82,15 +82,18 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 .workspace { gap: 10px !important; }
 .nav-row {
   position: sticky; top: 0; z-index: 20;
-  align-items: center !important;
-  flex-wrap: nowrap !important;
-  gap: 6px !important;
+  gap: 4px !important;
   margin: 0 0 8px;
   background: #ffffff;
   border: 1px solid #d9dee7;
   border-radius: 8px;
   padding: 7px 8px;
   box-shadow: 0 1px 8px rgba(22, 30, 46, 0.06);
+}
+.nav-main-row {
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
 }
 .nav-row button {
   min-width: 42px !important;
@@ -114,6 +117,15 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   text-align: right;
 }
 .progress-label p { margin: 0 !important; }
+.nav-status-row {
+  color: #374151;
+  font-size: 12px;
+  line-height: 1.25;
+  margin: 0 !important;
+  padding: 0 2px;
+}
+.nav-status-row strong { color: #111827; }
+.nav-status-row p { margin: 0 !important; }
 .panel {
   background: #fff;
   border: 1px solid #d9dee7;
@@ -266,7 +278,8 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 }
 .rubric-details {
   margin: 0 !important;
-  width: max-content;
+  max-width: 100%;
+  width: 100%;
 }
 .rubric-details-control,
 .rubric-details-control > div,
@@ -278,7 +291,8 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   margin: 0 !important;
   min-width: 0 !important;
   padding: 0 !important;
-  width: max-content !important;
+  max-width: 100% !important;
+  width: 100% !important;
 }
 .rubric-summary {
   align-items: center;
@@ -319,6 +333,10 @@ details[open] > .rubric-summary:after {
   font-size: 13px;
   line-height: 1.42;
   margin: 5px 0 0;
+  max-width: 280px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  word-break: normal;
 }
 .rubric-question {
   font-style: italic;
@@ -749,7 +767,17 @@ def scenario_yaml(scenario_id: str) -> str:
 
 def progress_text(sample_examples: list[dict], labels: dict[str, dict]) -> str:
     complete, _, _ = progress_counts(sample_examples, labels)
-    return f"Labeled: {complete}/{len(sample_examples)}"
+    return f"**Labeled:** {complete}/{len(sample_examples)}"
+
+
+def nav_status_text(index: int, sample_examples: list[dict], labels: dict[str, dict]) -> str:
+    index = max(0, min(index, max(len(sample_examples) - 1, 0)))
+    example = sample_examples[index]
+    run = example.get("run", {})
+    checks = run.get("checks", {})
+    ideal = checks.get("ideal_outcome") or "n/a"
+    final = run.get("final_outcome") or "none"
+    return f"**Ideal:** {ideal}&nbsp;&nbsp;&nbsp;&nbsp; **Final:** {final}&nbsp;&nbsp;&nbsp;&nbsp; {progress_text(sample_examples, labels)}"
 
 
 def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> list[tuple[str, str]]:
@@ -757,14 +785,7 @@ def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> lis
     for idx, example in enumerate(sample_examples):
         status = label_status(labels.get(example["example_id"]))
         marker = "✓" if status == "complete" else "★"
-        run = example.get("run", {})
-        checks = run.get("checks", {})
-        ideal = checks.get("ideal_outcome") or "n/a"
-        final = run.get("final_outcome") or "none"
-        label = (
-            f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']} · "
-            f"Ideal: {ideal} · Final: {final}"
-        )
+        label = f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']}"
         choices.append((label, example["example_id"]))
     return choices
 
@@ -819,6 +840,7 @@ class LabelingApp:
         return [
             component_update(choices=choices, value=example_value(index, self.sample_examples, labels)),
             progress_text(self.sample_examples, labels),
+            nav_status_text(index, self.sample_examples, labels),
             component_update(visible=self.show_judge(labels)),
             *[component_update(value=choice) for choice in dimension_choices],
         ]
@@ -836,6 +858,7 @@ class LabelingApp:
             index,
             component_update(choices=choices, value=example_value(index, self.sample_examples, labels)),
             progress_text(self.sample_examples, labels),
+            nav_status_text(index, self.sample_examples, labels),
             render_transcript_html(example["run"]),
             component_update(value=verdict),
         ]
@@ -881,22 +904,29 @@ def build_app(args: argparse.Namespace):
 
     with gr.Blocks(title="Meridian Judge Labels", fill_width=True) as demo:
         index_state = gr.State(0)
-        with gr.Row(elem_classes=["nav-row"]):
-            jump = gr.Dropdown(
-                [],
-                label="Jump",
-                show_label=False,
-                filterable=True,
-                container=False,
-                elem_classes=["jump-dropdown"],
-                scale=1,
-                min_width=0,
-            )
-            prev_btn = gr.Button("←", size="sm", min_width=42, scale=0)
-            next_btn = gr.Button("→", size="sm", min_width=42, scale=0)
+        with gr.Column(elem_classes=["nav-row"]):
+            with gr.Row(elem_classes=["nav-main-row"]):
+                jump = gr.Dropdown(
+                    [],
+                    label="Jump",
+                    show_label=False,
+                    filterable=True,
+                    container=False,
+                    elem_classes=["jump-dropdown"],
+                    scale=1,
+                    min_width=0,
+                )
+                prev_btn = gr.Button("←", size="sm", min_width=42, scale=0)
+                next_btn = gr.Button("→", size="sm", min_width=42, scale=0)
             progress = gr.Markdown(
                 elem_classes=["progress-label"],
+                visible=False,
                 scale=0,
+                container=False,
+                padding=False,
+            )
+            status = gr.Markdown(
+                elem_classes=["nav-status-row"],
                 container=False,
                 padding=False,
             )
@@ -965,13 +995,14 @@ def build_app(args: argparse.Namespace):
             index_state,
             jump,
             progress,
+            status,
             transcript,
             verdict,
         ]
         full_output_components.extend(dimension_controls)
         full_output_components.extend([diagnostics, scenario_code, judge_code, judge_panel])
 
-        autosave_output_components = [jump, progress, judge_panel, *dimension_controls]
+        autosave_output_components = [jump, progress, status, judge_panel, *dimension_controls]
 
         inputs = [index_state, verdict, *dimension_controls]
         verdict.change(
