@@ -40,7 +40,9 @@ These are the point of the project. Each builds on the [evaluation spine](Evalua
    checks.
 4. **Optimization experiments.** A/B and ablations (prompt versions, per-role model comparison,
    temperature, thresholds) using the harness's existing hooks (`PROMPT_VERSION`, `--model`
-   overrides, `--reps-map`), reporting measurable deltas with variance.
+   overrides, `--reps-map`), reporting measurable deltas with variance. The research review,
+   statistical design, ranked gaps, and proposed Meridian implementation live in
+   [OptimizationExperiments.md](OptimizationExperiments.md).
 
 ## Execution phases
 

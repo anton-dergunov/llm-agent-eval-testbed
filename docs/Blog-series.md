@@ -145,6 +145,10 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
 ### 6. Your eval harness is an experiment platform
 - **Thesis.** The same harness that monitors quality is also an A/B rig. Change one variable, re-run,
   diff the tables — with the discipline to not fool yourself.
+- **Research chapter.** [OptimizationExperiments.md](OptimizationExperiments.md) — current
+  optimization approaches, the distinction between repeated trajectories and scenario
+  generalization, statistical comparison design, risk-constrained selection, and the proposed
+  prompt × model factorial plus reflective-optimization ablation.
 - **Outline.** A/B + ablations across prompt versions, per-role models, temperature, and thresholds;
   reading deltas with variance across reps; the confound trap (a delta mixes bot-model, judge-model,
   prompt, and sample size).
