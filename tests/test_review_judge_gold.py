@@ -7,10 +7,12 @@ from scripts.review_judge_gold import (
     STATE_NA,
     STATE_UNLABELED,
     VERDICT_UNSET,
+    LabelingApp,
     build_label,
     compact_rubric_text,
     example_choices,
     example_index,
+    example_value,
     formatted_rubric,
     group_trace_events,
     label_is_complete,
@@ -18,6 +20,7 @@ from scripts.review_judge_gold import (
     progress_text,
     render_transcript_html,
     scenario_yaml,
+    toggle_guide,
 )
 from src.judge import JUDGE_DIMENSIONS, judge_rubric
 
@@ -187,10 +190,12 @@ def test_jump_choices_are_filterable_labels_and_parse_back_to_index():
     ]
     choices = example_choices(examples, labels={})
 
-    assert choices[1].startswith("★ 2/2 · status_03_identity_mismatch")
-    assert "Ideal: escalated" in choices[1]
-    assert "Final: unresolved" in choices[1]
-    assert example_index(choices[1], current=0) == 1
+    assert choices[1][0].startswith("★ 2/2 · status_03_identity_mismatch")
+    assert choices[1][1] == "e2"
+    assert "Ideal: escalated" in choices[1][0]
+    assert "Final: unresolved" in choices[1][0]
+    assert example_index(choices[1][1], current=0, sample_examples=examples) == 1
+    assert example_index(choices[1][0], current=0) == 1
 
 
 def test_jump_choices_use_check_for_complete_and_progress_counts_labels():
@@ -210,8 +215,35 @@ def test_jump_choices_use_check_for_complete_and_progress_counts_labels():
     )
     labels = {"e1": complete}
 
-    assert example_choices(examples, labels)[0].startswith("✓ 1/1")
+    assert example_choices(examples, labels)[0][0].startswith("✓ 1/1")
+    assert example_value(0, examples, labels) == "e1"
     assert progress_text(examples, labels) == "**Labeled:** 1/1"
+
+
+def test_jump_value_stays_stable_when_label_status_changes_to_complete():
+    examples = [
+        {
+            "example_id": "e1",
+            "scenario_id": "dispute_01_cooperative",
+            "run": {"checks": {"ideal_outcome": "dispute_filed"}, "final_outcome": "dispute_filed"},
+        }
+    ]
+    old_choices = example_choices(examples, labels={})
+    old_value = old_choices[0][1]
+    complete = build_label(
+        example={**_example(), "example_id": "e1"},
+        args=_args(),
+        verdict="pass",
+        dimension_states=[STATE_NA] * len(JUDGE_DIMENSIONS),
+        scores=[None] * len(JUDGE_DIMENSIONS),
+    )
+    new_choices = example_choices(examples, labels={"e1": complete})
+
+    assert old_choices[0][0].startswith("★ 1/1")
+    assert new_choices[0][0].startswith("✓ 1/1")
+    assert old_value == "e1"
+    assert old_value in [value for _, value in new_choices]
+    assert example_index(old_value, current=0, sample_examples=examples) == 0
 
 
 def test_rubric_display_uses_markdown_not_custom_details_html():
@@ -220,11 +252,37 @@ def test_rubric_display_uses_markdown_not_custom_details_html():
     assert "<details" not in rendered
     assert "<summary" not in rendered
     assert "Scoring guide" not in rendered
+    assert "rubric-accordion" not in CSS
 
 
 def test_score_first_button_is_not_treated_as_unset_in_css():
     assert ".score-radio label:first-of-type" not in CSS
     assert SCORE_CHOICES == ("1", "2", "3", "4", "5")
+
+
+def test_score_updates_keep_scores_visible_but_disabled_until_applicable():
+    app = LabelingApp.__new__(LabelingApp)
+
+    updates = app._score_updates([STATE_UNLABELED, STATE_APPLICABLE], [None, "4"])
+
+    assert updates[0]["visible"] is True
+    assert updates[0]["interactive"] is False
+    assert updates[0]["value"] is None
+    assert updates[1]["visible"] is True
+    assert updates[1]["interactive"] is True
+    assert updates[1]["value"] == "4"
+
+
+def test_guide_toggle_uses_native_visibility_update():
+    opened, update = toggle_guide(False)
+
+    assert opened is True
+    assert update["visible"] is True
+
+
+def test_bot_bubble_uses_non_blue_warm_neutral_background():
+    assert ".bot .bubble { background: #f4f1ea; border-color: #ddd6c8; }" in CSS
+    assert "#eef2f7" not in CSS
 
 
 def test_scenario_yaml_includes_all_scenario_blocks():

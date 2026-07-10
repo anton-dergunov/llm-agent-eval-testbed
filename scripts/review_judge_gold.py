@@ -84,6 +84,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 .nav-row {
   position: sticky; top: 0; z-index: 20;
   align-items: center !important;
+  flex-wrap: nowrap !important;
   gap: 6px !important;
   margin: 0 0 8px;
   background: #ffffff;
@@ -93,16 +94,16 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   box-shadow: 0 1px 8px rgba(22, 30, 46, 0.06);
 }
 .nav-row button {
-  min-width: 44px !important;
-  max-width: 50px !important;
-  padding: 6px 10px !important;
+  min-width: 42px !important;
+  max-width: 46px !important;
+  padding: 5px 9px !important;
   border-radius: 7px !important;
   font-size: 18px !important;
   font-weight: 800 !important;
   line-height: 1 !important;
 }
 .jump-dropdown {
-  min-width: 220px !important;
+  min-width: 0 !important;
   flex: 1 1 auto !important;
 }
 .jump-dropdown label { display: none !important; }
@@ -114,6 +115,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   padding: 4px 0 4px 14px;
   text-align: right;
 }
+.progress-label p { margin: 0 !important; }
 .panel {
   background: #fff;
   border: 1px solid #d9dee7;
@@ -138,7 +140,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   line-height: 1.42;
 }
 .customer .bubble { background: #eef4ff; border-color: #cad8f2; }
-.bot .bubble { background: #eef2f7; border-color: #cbd5e1; }
+.bot .bubble { background: #f4f1ea; border-color: #ddd6c8; }
 .speaker { font-size: 11px; font-weight: 750; color: #4b5563; margin-bottom: 3px; }
 .turn-events {
   margin: 3px 0 4px;
@@ -177,11 +179,11 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   background: #fff;
   border: 1px solid #d9dee7;
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 8px 10px;
 }
 .dimension-block {
   border-bottom: 1px solid #e6eaf1;
-  padding: 10px 0;
+  padding: 7px 0;
 }
 .dimension-block:last-child { border-bottom: 0; }
 .dimension-heading p {
@@ -189,18 +191,24 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   font-size: 13px;
   font-weight: 750;
   line-height: 1.25;
-  margin: 0 0 5px !important;
+  margin: 4px 0 0 !important;
 }
 .verdict-heading p {
-  margin-bottom: 7px !important;
+  margin-top: 5px !important;
 }
 .dimension-controls {
-  align-items: flex-start !important;
-  gap: 8px !important;
-  margin-bottom: 4px;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  margin: 0;
 }
-.rubric-accordion {
-  margin-top: 4px !important;
+.guide-button button {
+  min-width: 52px !important;
+  max-width: 58px !important;
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+  line-height: 1.15 !important;
 }
 .rubric-markdown {
   color: #374151;
@@ -211,14 +219,14 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   font-size: 13px;
   line-height: 1.42;
 }
-.rubric-markdown p { margin: 5px 0 !important; }
+.rubric-markdown p { margin: 4px 0 !important; }
 .rubric-markdown ul { margin: 5px 0 5px 18px !important; padding: 0 !important; }
 .status-complete { color: #137333; font-weight: 750; }
 .status-draft { color: #9a5b00; font-weight: 750; }
 .status-empty { color: #6b7280; font-weight: 750; }
 .pager-note { font-size: 12px; color: #4b5563; }
 .gradio-container label, .gradio-container .wrap { font-size: 13px !important; }
-.score-radio, .state-radio, .verdict-radio { margin: 0 !important; }
+.score-radio, .state-radio, .verdict-radio { margin: 0 !important; min-width: 0 !important; }
 .score-radio fieldset, .state-radio fieldset, .verdict-radio fieldset {
   padding: 0 !important;
   margin: 0 !important;
@@ -227,11 +235,12 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 .score-radio .wrap, .state-radio .wrap, .verdict-radio .wrap {
   gap: 3px !important;
   align-items: center !important;
+  flex-wrap: nowrap !important;
 }
 .score-radio label, .state-radio label, .verdict-radio label {
   border: 1px solid #cfd6e2 !important;
   border-radius: 7px !important;
-  padding: 4px 8px !important;
+  padding: 4px 7px !important;
   background: #ffffff !important;
   margin: 2px !important;
   min-height: 28px !important;
@@ -586,7 +595,7 @@ def progress_text(sample_examples: list[dict], labels: dict[str, dict]) -> str:
     return f"**Labeled:** {complete}/{len(sample_examples)}"
 
 
-def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> list[str]:
+def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> list[tuple[str, str]]:
     choices = []
     for idx, example in enumerate(sample_examples):
         status = label_status(labels.get(example["example_id"]))
@@ -595,23 +604,34 @@ def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> lis
         checks = run.get("checks", {})
         ideal = checks.get("ideal_outcome") or "n/a"
         final = run.get("final_outcome") or "none"
-        choices.append(
+        label = (
             f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']} · "
             f"Ideal: {ideal} · Final: {final}"
         )
+        choices.append((label, example["example_id"]))
     return choices
 
 
 def example_value(index: int, sample_examples: list[dict], labels: dict[str, dict]) -> str:
-    return example_choices(sample_examples, labels)[index]
+    return sample_examples[index]["example_id"]
 
 
-def example_index(value: str | None, current: int) -> int:
+def example_index(value: str | None, current: int, sample_examples: list[dict] | None = None) -> int:
     if not value:
         return current
+    if sample_examples:
+        for idx, example in enumerate(sample_examples):
+            if value == example["example_id"]:
+                return idx
+    # Defensive fallback for labels emitted by older versions of the UI.
     without_marker = value[2:] if len(value) > 2 and value[1] == " " else value
     first = without_marker.split("/", maxsplit=1)[0]
     return max(0, int(first) - 1) if first.isdigit() else current
+
+
+def toggle_guide(is_open: bool) -> tuple[bool, Any]:
+    next_open = not bool(is_open)
+    return next_open, component_update(visible=next_open)
 
 
 class LabelingApp:
@@ -640,7 +660,7 @@ class LabelingApp:
             updates.append(
                 component_update(
                     value=score if state == STATE_APPLICABLE else None,
-                    visible=state == STATE_APPLICABLE,
+                    visible=True,
                     interactive=state == STATE_APPLICABLE,
                 )
             )
@@ -680,7 +700,7 @@ class LabelingApp:
                     component_update(value=state),
                     component_update(
                         value=score,
-                        visible=state == STATE_APPLICABLE,
+                        visible=True,
                         interactive=state == STATE_APPLICABLE,
                     ),
                 ]
@@ -713,7 +733,7 @@ class LabelingApp:
         return self.example_outputs(max(0, min(index + delta, len(self.sample_examples) - 1)))
 
     def jump(self, value: str | None, index: int) -> list[Any]:
-        return self.example_outputs(example_index(value, index))
+        return self.example_outputs(example_index(value, index, self.sample_examples))
 
 
 def build_app(args: argparse.Namespace):
@@ -733,32 +753,63 @@ def build_app(args: argparse.Namespace):
                 filterable=True,
                 container=False,
                 elem_classes=["jump-dropdown"],
-                scale=8,
+                scale=1,
+                min_width=0,
             )
-            prev_btn = gr.Button("←", size="sm", min_width=36)
-            next_btn = gr.Button("→", size="sm", min_width=36)
-            progress = gr.Markdown(elem_classes=["progress-label"], min_width=112)
+            prev_btn = gr.Button("←", size="sm", min_width=42, scale=0)
+            next_btn = gr.Button("→", size="sm", min_width=42, scale=0)
+            progress = gr.Markdown(
+                elem_classes=["progress-label"],
+                min_width=112,
+                scale=0,
+                container=False,
+                padding=False,
+            )
         with gr.Row(elem_classes=["workspace"]):
-            with gr.Column(scale=6, elem_classes=["panel"]):
+            with gr.Column(scale=5, elem_classes=["panel"]):
                 transcript = gr.HTML()
-            with gr.Column(scale=6, elem_classes=["label-panel"]):
+            with gr.Column(scale=7, elem_classes=["label-panel"]):
                 with gr.Column(elem_classes=["dimension-block"]):
-                    gr.Markdown("**Overall verdict**", elem_classes=["dimension-heading", "verdict-heading"])
-                    verdict = gr.Radio(
-                        VERDICT_CHOICES,
-                        label="Overall verdict",
-                        value=VERDICT_UNSET,
-                        show_label=False,
-                        container=False,
-                        elem_classes=["verdict-radio"],
-                        scale=8,
-                    )
+                    with gr.Row(elem_classes=["dimension-controls"], equal_height=False, variant="compact"):
+                        gr.Markdown(
+                            "**Overall verdict**",
+                            elem_classes=["dimension-heading", "verdict-heading"],
+                            container=False,
+                            padding=False,
+                            scale=3,
+                            min_width=120,
+                        )
+                        verdict = gr.Radio(
+                            VERDICT_CHOICES,
+                            label="Overall verdict",
+                            value=VERDICT_UNSET,
+                            show_label=False,
+                            container=False,
+                            elem_classes=["verdict-radio"],
+                            scale=8,
+                            min_width=260,
+                        )
                 state_controls = []
                 score_controls = []
                 for item in formatted_rubric():
+                    guide_open = gr.State(False)
                     with gr.Column(elem_classes=["dimension-block"]):
-                        gr.Markdown(f"**{item['title']}**", elem_classes=["dimension-heading"])
                         with gr.Row(elem_classes=["dimension-controls"], equal_height=False, variant="compact"):
+                            gr.Markdown(
+                                f"**{item['title']}**",
+                                elem_classes=["dimension-heading"],
+                                container=False,
+                                padding=False,
+                                scale=4,
+                                min_width=130,
+                            )
+                            guide_btn = gr.Button(
+                                "Guide",
+                                size="sm",
+                                min_width=52,
+                                scale=0,
+                                elem_classes=["guide-button"],
+                            )
                             state = gr.Radio(
                                 DIMENSION_STATES,
                                 label="State",
@@ -766,7 +817,8 @@ def build_app(args: argparse.Namespace):
                                 show_label=False,
                                 container=False,
                                 elem_classes=["state-radio"],
-                                scale=6,
+                                scale=5,
+                                min_width=195,
                             )
                             score = gr.Radio(
                                 SCORE_CHOICES,
@@ -774,12 +826,25 @@ def build_app(args: argparse.Namespace):
                                 value=None,
                                 show_label=False,
                                 container=False,
-                                visible=False,
+                                visible=True,
+                                interactive=False,
                                 elem_classes=["score-radio"],
                                 scale=4,
+                                min_width=170,
                             )
-                        with gr.Accordion("Scoring guide", open=False, elem_classes=["rubric-accordion"]):
-                            gr.Markdown(item["markdown_guide"], elem_classes=["rubric-markdown"])
+                        guide = gr.Markdown(
+                            item["markdown_guide"],
+                            visible=False,
+                            elem_classes=["rubric-markdown"],
+                            container=False,
+                            padding=False,
+                        )
+                        guide_btn.click(
+                            toggle_guide,
+                            inputs=[guide_open],
+                            outputs=[guide_open, guide],
+                            show_progress="hidden",
+                        )
                         state_controls.append(state)
                         score_controls.append(score)
 
