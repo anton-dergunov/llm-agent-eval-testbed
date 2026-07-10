@@ -177,8 +177,11 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   background: #fff;
   border: 1px solid #d9dee7;
   border-radius: 8px;
+  flex: 0 0 auto !important;
   gap: 5px !important;
+  min-width: 0 !important;
   padding: 8px 10px;
+  width: max-content !important;
 }
 .dimension-block {
   border-bottom: 1px solid #e6eaf1;
@@ -198,7 +201,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 }
 .dimension-controls {
   display: grid !important;
-  grid-template-columns: minmax(220px, 1fr) max-content max-content !important;
+  grid-template-columns: max-content max-content 1fr !important;
   align-items: center !important;
   gap: 6px !important;
   margin: 0;
@@ -232,11 +235,11 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 .choice-row .verdict-radio {
   display: block !important;
   overflow: visible !important;
-  width: 100% !important;
+  width: max-content !important;
 }
 .rubric-title-cell {
-  min-width: 220px !important;
-  max-width: 420px !important;
+  min-width: 0 !important;
+  max-width: none !important;
 }
 .dimension-choice {
   width: max-content !important;
@@ -246,11 +249,11 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 }
 .verdict-controls {
   display: grid !important;
-  grid-template-columns: minmax(220px, 1fr) max-content max-content max-content !important;
+  grid-template-columns: max-content max-content 1fr !important;
   justify-content: start !important;
 }
 .rubric-title-cell {
-  min-width: 220px !important;
+  min-width: 0 !important;
 }
 .rubric-title-cell p {
   white-space: normal !important;
@@ -263,7 +266,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 }
 .rubric-details {
   margin: 0 !important;
-  width: 100%;
+  width: max-content;
 }
 .rubric-details-control,
 .rubric-details-control > div,
@@ -275,7 +278,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   margin: 0 !important;
   min-width: 0 !important;
   padding: 0 !important;
-  width: 100% !important;
+  width: max-content !important;
 }
 .rubric-summary {
   align-items: center;
@@ -444,6 +447,19 @@ def rubric_details_html(item: dict) -> str:
         '<details class="rubric-details">'
         f'<summary class="rubric-summary" aria-label="Show scoring guide for {title}">{title}</summary>'
         f'{item["html"]}</details>'
+    )
+
+
+def overall_verdict_details_html() -> str:
+    return rubric_details_html(
+        {
+            "title": "Overall verdict",
+            "html": rubric_html(
+                "Conversation-level judgment requested from the LLM judge. "
+                "Judge HOW the conversation was conducted and communicated, not whether the label itself is right."
+            ),
+            # FIXME This must come from the src/judge.py file
+        }
     )
 
 
@@ -885,28 +901,16 @@ def build_app(args: argparse.Namespace):
                 padding=False,
             )
         with gr.Row(elem_classes=["workspace"]):
-            with gr.Column(scale=5, elem_classes=["panel"]):
+            with gr.Column(scale=1, elem_classes=["panel"]):
                 transcript = gr.HTML()
-            with gr.Column(scale=3, elem_classes=["label-panel"]):
+            with gr.Column(scale=0, min_width=0, elem_classes=["label-panel"]):
                 with gr.Column(elem_classes=["dimension-block"]):
-                    with gr.Row(
-                        elem_classes=["dimension-controls"],
-                        equal_height=False,
-                        variant="compact",
-                    ):
-                        gr.Markdown(
-                            "**Overall verdict**",
-                            elem_classes=[
-                                "dimension-heading",
-                                "verdict-heading",
-                                "verdict-title-cell",
-                                "rubric-title-cell",
-                            ],
-                            container=False,
-                            padding=False,
-                            scale=0,
-                            min_width=0,
-                        )
+                    gr.HTML(
+                        overall_verdict_details_html(),
+                        container=False,
+                        padding=False,
+                        elem_classes=["rubric-details-control"],
+                    )
                     with gr.Row(
                         elem_classes=["choice-row"],
                         equal_height=False,
