@@ -36,13 +36,12 @@ from src.records import _find_scenario  # noqa: E402
 
 VERDICTS = ("pass", "partial", "fail")
 VERDICT_UNSET = "Unset"
-VERDICT_CHOICES = (("Unlabeled", VERDICT_UNSET), ("Pass", "pass"), ("Partial", "partial"), ("Fail", "fail"))
+VERDICT_CHOICES = (("Pass", "pass"), ("Partial", "partial"), ("Fail", "fail"))
 STATE_UNLABELED = "Unlabeled"
 STATE_NA = "N/A"
 STATE_APPLICABLE = "Applicable"
-DIMENSION_STATES = (STATE_UNLABELED, STATE_NA, STATE_APPLICABLE)
 SCORES = ("1", "2", "3", "4", "5")
-SCORE_CHOICES = SCORES
+DIMENSION_CHOICES = (STATE_NA, *SCORES)
 
 
 CHECK_EXPLANATIONS = {
@@ -96,10 +95,10 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 .nav-row button {
   min-width: 42px !important;
   max-width: 46px !important;
-  padding: 5px 9px !important;
+  padding: 4px 8px !important;
   border-radius: 7px !important;
   font-size: 18px !important;
-  font-weight: 800 !important;
+  font-weight: 400 !important;
   line-height: 1 !important;
 }
 .jump-dropdown {
@@ -108,11 +107,10 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 }
 .jump-dropdown label { display: none !important; }
 .progress-label {
+  width: max-content !important;
+  flex: 0 0 auto !important;
   white-space: nowrap;
   font-size: 13px;
-  font-weight: 750;
-  color: #172033;
-  padding: 4px 0 4px 14px;
   text-align: right;
 }
 .progress-label p { margin: 0 !important; }
@@ -179,10 +177,12 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   background: #fff;
   border: 1px solid #d9dee7;
   border-radius: 8px;
+  gap: 5px !important;
   padding: 8px 10px;
 }
 .dimension-block {
   border-bottom: 1px solid #e6eaf1;
+  gap: 2px !important;
   padding: 7px 0;
 }
 .dimension-block:last-child { border-bottom: 0; }
@@ -190,25 +190,77 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   color: #111827;
   font-size: 13px;
   font-weight: 750;
-  line-height: 1.25;
-  margin: 4px 0 0 !important;
+  line-height: 1;
+  margin: 2px 0 0 !important;
 }
 .verdict-heading p {
-  margin-top: 5px !important;
+  margin-top: 0px !important;
 }
 .dimension-controls {
+  display: grid !important;
+  grid-template-columns: minmax(220px, 1fr) max-content max-content !important;
   align-items: center !important;
-  flex-wrap: nowrap !important;
   gap: 6px !important;
   margin: 0;
+  width: 100% !important;
+}
+.choice-row {
+  align-items: center !important;
+  background: transparent !important;
+  gap: 0 !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  padding: 0 0 0 3px !important;
+}
+.choice-row > div,
+.choice-row .form {
+  background: #ffffff !important;
+  border: 0 !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+}
+.choice-row .dimension-choice,
+.choice-row .verdict-radio {
+  display: block !important;
+  overflow: visible !important;
+  width: 100% !important;
+}
+.rubric-title-cell {
+  min-width: 220px !important;
+  max-width: 420px !important;
+}
+.guide-button, .dimension-choice {
+  width: max-content !important;
+}
+.dimension-choice {
+  min-width: max-content !important;
+}
+.verdict-controls {
+  display: grid !important;
+  grid-template-columns: minmax(220px, 1fr) max-content max-content max-content !important;
+  justify-content: start !important;
+}
+.rubric-title-cell {
+  min-width: 220px !important;
+}
+.rubric-title-cell p {
+  white-space: normal !important;
+}
+.verdict-title-cell {
+  min-width: max-content !important;
 }
 .guide-button button {
   min-width: 52px !important;
   max-width: 58px !important;
-  padding: 4px 8px !important;
+  padding: 3px 7px !important;
   font-size: 12px !important;
   font-weight: 750 !important;
   line-height: 1.15 !important;
+}
+.verdict-controls .verdict-radio {
+  grid-column: 3 !important;
 }
 .rubric-markdown {
   color: #374151;
@@ -226,51 +278,41 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 .status-empty { color: #6b7280; font-weight: 750; }
 .pager-note { font-size: 12px; color: #4b5563; }
 .gradio-container label, .gradio-container .wrap { font-size: 13px !important; }
-.score-radio, .state-radio, .verdict-radio { margin: 0 !important; min-width: 0 !important; }
-.score-radio fieldset, .state-radio fieldset, .verdict-radio fieldset {
+.dimension-choice, .verdict-radio { margin: 0 !important; min-width: 0 !important; }
+.dimension-choice fieldset, .verdict-radio fieldset {
   padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
 }
-.score-radio .wrap, .state-radio .wrap, .verdict-radio .wrap {
+.dimension-choice .wrap, .verdict-radio .wrap {
   gap: 3px !important;
   align-items: center !important;
   flex-wrap: nowrap !important;
 }
-.score-radio label, .state-radio label, .verdict-radio label {
+.dimension-choice label, .verdict-radio label {
   border: 1px solid #cfd6e2 !important;
   border-radius: 7px !important;
-  padding: 4px 7px !important;
+  padding: 3px 7px !important;
   background: #ffffff !important;
   margin: 2px !important;
-  min-height: 28px !important;
+  min-height: 26px !important;
   line-height: 1.2 !important;
 }
-.score-radio label > span, .state-radio label > span, .verdict-radio label > span {
+.dimension-choice label > span, .verdict-radio label > span {
   padding-left: 0 !important;
   margin-left: 0 !important;
 }
-.score-radio input, .state-radio input, .verdict-radio input { display: none !important; }
-.score-radio label:has(input:checked), .state-radio label:has(input:checked), .verdict-radio label:has(input:checked) {
+.dimension-choice input, .verdict-radio input { display: none !important; }
+.dimension-choice label:has(input:checked), .verdict-radio label:has(input:checked) {
   background: #1f6feb !important;
   border-color: #1f6feb !important;
   color: #ffffff !important;
-}
-.verdict-radio label:first-of-type, .state-radio label:first-of-type {
-  color: #6b7280 !important;
-}
-.verdict-radio label:first-of-type:has(input:checked),
-.state-radio label:first-of-type:has(input:checked) {
-  background: #f3f4f6 !important;
-  border-color: #cfd6e2 !important;
-  color: #374151 !important;
 }
 @media (max-width: 900px) {
   .chat-scroll { max-height: none; }
   .bubble { max-width: 96%; }
 }
 """
-
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Human-label Meridian judge calibration examples")
@@ -393,11 +435,11 @@ def build_label(
     example: dict,
     args: argparse.Namespace,
     verdict: str | None,
-    dimension_states: list[str | None],
-    scores: list[str | int | None],
+    dimension_choices: list[list[str] | str | None],
 ) -> dict:
     dimensions = []
-    for dimension, state, raw_score in zip(JUDGE_DIMENSIONS, dimension_states, scores):
+    for dimension, raw_choice in zip(JUDGE_DIMENSIONS, dimension_choices):
+        state, raw_score = dimension_choice_to_state_score(raw_choice)
         if state == STATE_NA:
             dimensions.append(
                 {"dimension": dimension, "label_state": "not_applicable", "applicable": False, "score": None}
@@ -427,26 +469,51 @@ def build_label(
     return label
 
 
-def label_to_control_values(label: dict | None) -> tuple[str, list[str], list[str | None]]:
+def normalize_dimension_choice(selected_items: list[str] | None) -> list[str]:
+    return [selected_items[-1]] if selected_items else []
+
+
+def normalize_verdict_choice(selected_items: list[str] | None) -> list[str]:
+    return [selected_items[-1]] if selected_items else []
+
+
+def verdict_choice_to_value(choice: list[str] | str | None) -> str | None:
+    if isinstance(choice, list):
+        selected = choice[-1] if choice else None
+    else:
+        selected = choice
+    return selected if selected in VERDICTS else None
+
+
+def dimension_choice_to_state_score(choice: list[str] | str | None) -> tuple[str, str | None]:
+    if isinstance(choice, list):
+        selected = choice[-1] if choice else None
+    else:
+        selected = choice
+    if selected == STATE_NA:
+        return STATE_NA, None
+    if str(selected or "").isdigit():
+        return STATE_APPLICABLE, str(selected)
+    return STATE_UNLABELED, None
+
+
+def label_to_control_values(label: dict | None) -> tuple[list[str], list[list[str]]]:
     if not label:
-        return VERDICT_UNSET, [STATE_UNLABELED] * len(JUDGE_DIMENSIONS), [None] * len(JUDGE_DIMENSIONS)
-    verdict = label.get("overall_verdict") if label.get("overall_verdict") in VERDICTS else VERDICT_UNSET
+        return [], [[] for _ in JUDGE_DIMENSIONS]
+    verdict = label.get("overall_verdict")
+    verdict_choice = [verdict] if verdict in VERDICTS else []
     by_dim = {item.get("dimension"): item for item in label.get("dimensions", [])}
-    states: list[str] = []
-    scores: list[str | None] = []
+    dimension_choices: list[list[str]] = []
     for dimension in JUDGE_DIMENSIONS:
         item = by_dim.get(dimension) or {}
         if item.get("label_state") == "not_applicable" or item.get("applicable") is False:
-            states.append(STATE_NA)
-            scores.append(None)
+            dimension_choices.append([STATE_NA])
         elif item.get("label_state") == "applicable" or item.get("applicable") is True:
-            states.append(STATE_APPLICABLE)
             score = item.get("score")
-            scores.append(str(score) if isinstance(score, int) and 1 <= score <= 5 else None)
+            dimension_choices.append([str(score)] if isinstance(score, int) and 1 <= score <= 5 else [])
         else:
-            states.append(STATE_UNLABELED)
-            scores.append(None)
-    return verdict, states, scores
+            dimension_choices.append([])
+    return verdict_choice, dimension_choices
 
 
 def _safe_yaml(obj: Any) -> str:
@@ -592,7 +659,7 @@ def scenario_yaml(scenario_id: str) -> str:
 
 def progress_text(sample_examples: list[dict], labels: dict[str, dict]) -> str:
     complete, _, _ = progress_counts(sample_examples, labels)
-    return f"**Labeled:** {complete}/{len(sample_examples)}"
+    return f"Labeled: {complete}/{len(sample_examples)}"
 
 
 def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> list[tuple[str, str]]:
@@ -654,20 +721,8 @@ class LabelingApp:
         complete, draft, unlabeled = progress_counts(self.sample_examples, labels)
         return self.args.analysis_mode or (complete == len(self.sample_examples) and draft == 0 and unlabeled == 0)
 
-    def _score_updates(self, states: list[str], scores: list[str | None]) -> list[Any]:
-        updates = []
-        for state, score in zip(states, scores):
-            updates.append(
-                component_update(
-                    value=score if state == STATE_APPLICABLE else None,
-                    visible=True,
-                    interactive=state == STATE_APPLICABLE,
-                )
-            )
-        return updates
-
     def autosave_outputs(
-        self, index: int, labels: dict[str, dict], states: list[str], scores: list[str | None]
+        self, index: int, labels: dict[str, dict], dimension_choices: list[list[str]]
     ) -> list[Any]:
         index = max(0, min(index, max(len(self.sample_examples) - 1, 0)))
         choices = example_choices(self.sample_examples, labels)
@@ -675,7 +730,7 @@ class LabelingApp:
             component_update(choices=choices, value=example_value(index, self.sample_examples, labels)),
             progress_text(self.sample_examples, labels),
             component_update(visible=self.show_judge(labels)),
-            *self._score_updates(states, scores),
+            *[component_update(value=choice) for choice in dimension_choices],
         ]
 
     def example_outputs(self, index: int) -> list[Any]:
@@ -683,7 +738,7 @@ class LabelingApp:
         index = max(0, min(index, max(len(self.sample_examples) - 1, 0)))
         example = self.sample_examples[index]
         label = labels.get(example["example_id"])
-        verdict, states, scores = label_to_control_values(label)
+        verdict, dimension_choices = label_to_control_values(label)
         choices = example_choices(self.sample_examples, labels)
         judge_visible = self.show_judge(labels)
         judge_yaml = _safe_yaml(example["run"].get("judge") or {"message": "No judge output stored."})
@@ -694,17 +749,8 @@ class LabelingApp:
             render_transcript_html(example["run"]),
             component_update(value=verdict),
         ]
-        for state, score in zip(states, scores):
-            outputs.extend(
-                [
-                    component_update(value=state),
-                    component_update(
-                        value=score,
-                        visible=True,
-                        interactive=state == STATE_APPLICABLE,
-                    ),
-                ]
-            )
+        for choice in dimension_choices:
+            outputs.append(component_update(value=choice))
         outputs.extend(
             [
                 render_diagnostics_html(example["run"]),
@@ -715,19 +761,19 @@ class LabelingApp:
         )
         return outputs
 
-    def save_label(self, index: int, verdict: str | None, *dim_values) -> list[Any]:
+    def save_label(self, index: int, verdict: list[str] | str | None, *dim_values) -> list[Any]:
         labels = self.labels()
         if not self.sample_examples:
             return []
         index = max(0, min(index, len(self.sample_examples) - 1))
-        states = list(dim_values[: len(JUDGE_DIMENSIONS)])
-        scores = list(dim_values[len(JUDGE_DIMENSIONS) :])
+        verdict_value = verdict_choice_to_value(verdict)
+        dimension_choices = [normalize_dimension_choice(value) for value in dim_values[: len(JUDGE_DIMENSIONS)]]
         example = self.sample_examples[index]
-        label = build_label(example=example, args=self.args, verdict=verdict, dimension_states=states, scores=scores)
+        label = build_label(example=example, args=self.args, verdict=verdict_value, dimension_choices=dimension_choices)
         append_label(self.args.labels, label)
         labels[example["example_id"]] = label
-        _, normalized_states, normalized_scores = label_to_control_values(label)
-        return self.autosave_outputs(index, labels, normalized_states, normalized_scores)
+        _, normalized_choices = label_to_control_values(label)
+        return self.autosave_outputs(index, labels, normalized_choices)
 
     def move(self, index: int, delta: int) -> list[Any]:
         return self.example_outputs(max(0, min(index + delta, len(self.sample_examples) - 1)))
@@ -760,7 +806,6 @@ def build_app(args: argparse.Namespace):
             next_btn = gr.Button("→", size="sm", min_width=42, scale=0)
             progress = gr.Markdown(
                 elem_classes=["progress-label"],
-                min_width=112,
                 scale=0,
                 container=False,
                 padding=False,
@@ -768,69 +813,71 @@ def build_app(args: argparse.Namespace):
         with gr.Row(elem_classes=["workspace"]):
             with gr.Column(scale=5, elem_classes=["panel"]):
                 transcript = gr.HTML()
-            with gr.Column(scale=7, elem_classes=["label-panel"]):
+            with gr.Column(scale=3, elem_classes=["label-panel"]):
                 with gr.Column(elem_classes=["dimension-block"]):
-                    with gr.Row(elem_classes=["dimension-controls"], equal_height=False, variant="compact"):
+                    with gr.Row(
+                        elem_classes=["dimension-controls"],
+                        equal_height=False,
+                        variant="compact",
+                    ):
                         gr.Markdown(
                             "**Overall verdict**",
-                            elem_classes=["dimension-heading", "verdict-heading"],
+                            elem_classes=[
+                                "dimension-heading",
+                                "verdict-heading",
+                                "verdict-title-cell",
+                                "rubric-title-cell",
+                            ],
                             container=False,
                             padding=False,
-                            scale=3,
-                            min_width=120,
+                            scale=0,
+                            min_width=0,
                         )
-                        verdict = gr.Radio(
+                    with gr.Row(
+                        elem_classes=["choice-row"],
+                        equal_height=False,
+                        variant="compact",
+                    ):
+                        verdict = gr.CheckboxGroup(
                             VERDICT_CHOICES,
                             label="Overall verdict",
-                            value=VERDICT_UNSET,
+                            value=[],
                             show_label=False,
                             container=False,
                             elem_classes=["verdict-radio"],
-                            scale=8,
-                            min_width=260,
+                            scale=1,
+                            min_width=0,
                         )
-                state_controls = []
-                score_controls = []
+                dimension_controls = []
                 for item in formatted_rubric():
                     guide_open = gr.State(False)
                     with gr.Column(elem_classes=["dimension-block"]):
                         with gr.Row(elem_classes=["dimension-controls"], equal_height=False, variant="compact"):
                             gr.Markdown(
                                 f"**{item['title']}**",
-                                elem_classes=["dimension-heading"],
+                                elem_classes=["dimension-heading", "rubric-title-cell"],
                                 container=False,
                                 padding=False,
-                                scale=4,
-                                min_width=130,
+                                scale=0,
+                                min_width=0,
                             )
                             guide_btn = gr.Button(
                                 "Guide",
                                 size="sm",
-                                min_width=52,
+                                min_width=0,
                                 scale=0,
                                 elem_classes=["guide-button"],
                             )
-                            state = gr.Radio(
-                                DIMENSION_STATES,
-                                label="State",
-                                value=STATE_UNLABELED,
-                                show_label=False,
-                                container=False,
-                                elem_classes=["state-radio"],
-                                scale=5,
-                                min_width=195,
-                            )
-                            score = gr.Radio(
-                                SCORE_CHOICES,
+                        with gr.Row(elem_classes=["choice-row"], equal_height=False, variant="compact"):
+                            dimension_choice = gr.CheckboxGroup(
+                                DIMENSION_CHOICES,
                                 label="Score",
-                                value=None,
+                                value=[],
                                 show_label=False,
                                 container=False,
-                                visible=True,
-                                interactive=False,
-                                elem_classes=["score-radio"],
-                                scale=4,
-                                min_width=170,
+                                elem_classes=["dimension-choice"],
+                                scale=1,
+                                min_width=0,
                             )
                         guide = gr.Markdown(
                             item["markdown_guide"],
@@ -845,8 +892,7 @@ def build_app(args: argparse.Namespace):
                             outputs=[guide_open, guide],
                             show_progress="hidden",
                         )
-                        state_controls.append(state)
-                        score_controls.append(score)
+                        dimension_controls.append(dimension_choice)
 
         with gr.Accordion("Deterministic checks and traces", open=False):
             diagnostics = gr.HTML()
@@ -868,22 +914,33 @@ def build_app(args: argparse.Namespace):
             transcript,
             verdict,
         ]
-        for state, score in zip(state_controls, score_controls):
-            full_output_components.extend([state, score])
+        full_output_components.extend(dimension_controls)
         full_output_components.extend([diagnostics, scenario_code, judge_code, judge_panel])
 
-        autosave_output_components = [jump, progress, judge_panel, *score_controls]
+        autosave_output_components = [jump, progress, judge_panel, *dimension_controls]
 
-        inputs = [index_state, verdict, *state_controls, *score_controls]
+        inputs = [index_state, verdict, *dimension_controls]
         verdict.change(
+            normalize_verdict_choice,
+            inputs=verdict,
+            outputs=verdict,
+            show_progress="hidden",
+            trigger_mode="always_last",
+        ).then(
             app.save_label,
             inputs=inputs,
             outputs=autosave_output_components,
             show_progress="hidden",
             trigger_mode="always_last",
         )
-        for control in [*state_controls, *score_controls]:
+        for control in dimension_controls:
             control.change(
+                normalize_dimension_choice,
+                inputs=control,
+                outputs=control,
+                show_progress="hidden",
+                trigger_mode="always_last",
+            ).then(
                 app.save_label,
                 inputs=inputs,
                 outputs=autosave_output_components,

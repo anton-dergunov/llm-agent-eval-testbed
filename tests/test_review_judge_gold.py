@@ -217,7 +217,7 @@ def test_jump_choices_use_check_for_complete_and_progress_counts_labels():
 
     assert example_choices(examples, labels)[0][0].startswith("✓ 1/1")
     assert example_value(0, examples, labels) == "e1"
-    assert progress_text(examples, labels) == "**Labeled:** 1/1"
+    assert progress_text(examples, labels) == "Labeled: 1/1"
 
 
 def test_jump_value_stays_stable_when_label_status_changes_to_complete():
@@ -258,6 +258,24 @@ def test_rubric_display_uses_markdown_not_custom_details_html():
 def test_score_first_button_is_not_treated_as_unset_in_css():
     assert ".score-radio label:first-of-type" not in CSS
     assert SCORE_CHOICES == ("1", "2", "3", "4", "5")
+
+
+def test_dense_grid_layout_gives_title_flexible_space_and_controls_content_width():
+    assert "grid-template-columns: minmax(220px, 1fr) max-content max-content max-content" in CSS
+    assert ".rubric-title-cell" in CSS
+    assert "min-width: 220px" in CSS
+    assert ".verdict-controls" in CSS
+    assert ".guide-spacer button" in CSS
+    assert "visibility: hidden" in CSS
+
+
+def test_progress_and_nav_css_are_compact():
+    assert progress_text([_example()], {}) == "Labeled: 0/1"
+    assert ".progress-label" in CSS
+    assert "width: max-content" in CSS
+    assert "flex: 0 0 auto" in CSS
+    assert "font-weight: 800" not in CSS
+    assert "font-weight: 400" in CSS
 
 
 def test_score_updates_keep_scores_visible_but_disabled_until_applicable():
