@@ -77,7 +77,15 @@ body, .gradio-container {
   color: #172033;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-.gradio-container { max-width: none !important; padding: 8px 10px 56px !important; }
+body { margin: 0 !important; }
+.gradio-container { box-sizing: border-box !important; max-width: none !important; padding: 8px 10px 56px !important; }
+.gradio-container .main,
+.gradio-container .contain {
+  box-sizing: border-box !important;
+  max-width: none !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
 footer, .api-info, .built-with, .show-api { display: none !important; }
 .workspace { gap: 10px !important; }
 .nav-row {
