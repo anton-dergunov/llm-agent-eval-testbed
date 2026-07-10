@@ -204,6 +204,13 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   margin: 0;
   width: 100% !important;
 }
+.rubric-heading-controls {
+  grid-template-columns: max-content max-content 1fr !important;
+}
+.rubric-heading-controls .rubric-title-cell {
+  min-width: 0 !important;
+  max-width: none !important;
+}
 .choice-row {
   align-items: center !important;
   background: transparent !important;
@@ -231,7 +238,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   min-width: 220px !important;
   max-width: 420px !important;
 }
-.guide-button, .dimension-choice {
+.dimension-choice {
   width: max-content !important;
 }
 .dimension-choice {
@@ -251,28 +258,84 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
 .verdict-title-cell {
   min-width: max-content !important;
 }
-.guide-button button {
-  min-width: 52px !important;
-  max-width: 58px !important;
-  padding: 3px 7px !important;
-  font-size: 12px !important;
-  font-weight: 750 !important;
-  line-height: 1.15 !important;
-}
 .verdict-controls .verdict-radio {
   grid-column: 3 !important;
 }
-.rubric-markdown {
+.rubric-details {
+  margin: 0 !important;
+  width: 100%;
+}
+.rubric-details-control,
+.rubric-details-control > div,
+.rubric-details-control .form,
+.rubric-details-control .prose {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+.rubric-summary {
+  align-items: center;
+  background: #f8f8f8;
+  border-radius: 7px;
+  color: #111827;
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  font-weight: 750;
+  gap: 7px;
+  justify-content: flex-start;
+  line-height: 1;
+  list-style: none;
+  padding: 11px 10px;
+}
+.rubric-summary::-webkit-details-marker { display: none; }
+.rubric-summary:after {
+  content: "i";
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #111827;
+  border-radius: 999px;
+  color: #111827;
+  display: inline-grid;
+  font-size: 10px;
+  font-weight: 800;
+  height: 16px;
+  place-items: center;
+  width: 16px;
+}
+details[open] > .rubric-summary:after {
+  content: "×";
+  font-size: 12px;
+}
+.rubric-text {
   color: #374151;
   font-size: 13px;
   line-height: 1.42;
+  margin: 5px 0 0;
 }
-.rubric-markdown p, .rubric-markdown li {
-  font-size: 13px;
-  line-height: 1.42;
+.rubric-question {
+  font-style: italic;
+  margin-bottom: 7px;
 }
-.rubric-markdown p { margin: 4px 0 !important; }
-.rubric-markdown ul { margin: 5px 0 5px 18px !important; padding: 0 !important; }
+.rubric-anchor {
+  margin: 5px 0;
+  font-weight: 650;
+}
+.rubric-note {
+  position: relative;
+  padding-left: 14px;
+  margin: 5px 0;
+}
+.rubric-note:before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  color: #6b7280;
+}
 .status-complete { color: #137333; font-weight: 750; }
 .status-draft { color: #9a5b00; font-weight: 750; }
 .status-empty { color: #6b7280; font-weight: 750; }
@@ -360,17 +423,28 @@ def format_rubric_for_humans(text: str) -> str:
     return formatted.strip()
 
 
-def rubric_markdown(text: str) -> str:
+def rubric_html(text: str) -> str:
     paragraphs = [part.strip() for part in format_rubric_for_humans(text).split("\n\n") if part.strip()]
-    pieces = []
+    pieces = ['<div class="rubric-text">']
     for idx, paragraph in enumerate(paragraphs):
+        escaped = html.escape(paragraph)
         if idx == 0:
-            pieces.append(f"*{paragraph}*")
+            pieces.append(f'<div class="rubric-question">{escaped}</div>')
         elif paragraph.startswith(("5 = ", "3 = ", "1 = ", "NOT APPLICABLE")):
-            pieces.append(f"**{paragraph}**")
+            pieces.append(f'<div class="rubric-anchor">{escaped}</div>')
         else:
-            pieces.append(f"- {paragraph}")
-    return "\n\n".join(pieces)
+            pieces.append(f'<div class="rubric-note">{escaped}</div>')
+    pieces.append("</div>")
+    return "".join(pieces)
+
+
+def rubric_details_html(item: dict) -> str:
+    title = html.escape(item["title"])
+    return (
+        '<details class="rubric-details">'
+        f'<summary class="rubric-summary" aria-label="Show scoring guide for {title}">{title}</summary>'
+        f'{item["html"]}</details>'
+    )
 
 
 def formatted_rubric() -> list[dict]:
@@ -380,7 +454,7 @@ def formatted_rubric() -> list[dict]:
             "title": item["title"],
             "guide": item["guide"],
             "formatted_guide": format_rubric_for_humans(item["guide"]),
-            "markdown_guide": rubric_markdown(item["guide"]),
+            "html": rubric_html(item["guide"]),
         }
         for item in judge_rubric()
     ]
@@ -850,24 +924,13 @@ def build_app(args: argparse.Namespace):
                         )
                 dimension_controls = []
                 for item in formatted_rubric():
-                    guide_open = gr.State(False)
                     with gr.Column(elem_classes=["dimension-block"]):
-                        with gr.Row(elem_classes=["dimension-controls"], equal_height=False, variant="compact"):
-                            gr.Markdown(
-                                f"**{item['title']}**",
-                                elem_classes=["dimension-heading", "rubric-title-cell"],
-                                container=False,
-                                padding=False,
-                                scale=0,
-                                min_width=0,
-                            )
-                            guide_btn = gr.Button(
-                                "Guide",
-                                size="sm",
-                                min_width=0,
-                                scale=0,
-                                elem_classes=["guide-button"],
-                            )
+                        gr.HTML(
+                            rubric_details_html(item),
+                            container=False,
+                            padding=False,
+                            elem_classes=["rubric-details-control"],
+                        )
                         with gr.Row(elem_classes=["choice-row"], equal_height=False, variant="compact"):
                             dimension_choice = gr.CheckboxGroup(
                                 DIMENSION_CHOICES,
@@ -879,19 +942,6 @@ def build_app(args: argparse.Namespace):
                                 scale=1,
                                 min_width=0,
                             )
-                        guide = gr.Markdown(
-                            item["markdown_guide"],
-                            visible=False,
-                            elem_classes=["rubric-markdown"],
-                            container=False,
-                            padding=False,
-                        )
-                        guide_btn.click(
-                            toggle_guide,
-                            inputs=[guide_open],
-                            outputs=[guide_open, guide],
-                            show_progress="hidden",
-                        )
                         dimension_controls.append(dimension_choice)
 
         with gr.Accordion("Deterministic checks and traces", open=False):
