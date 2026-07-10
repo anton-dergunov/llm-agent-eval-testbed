@@ -5,6 +5,9 @@ The domain (a fictional neobank, "Meridian") and the flows are a vehicle; the re
 evaluation stack ([Evaluation.md](Evaluation.md)). The plan is deliberately phased so the
 [blog series](Blog-series.md) can ship one post per phase.
 
+The research, incident catalogue, scientific design, and proposed implementation for the adversarial
+experiment live in [AdversarialGuardrails.md](AdversarialGuardrails.md).
+
 ## The flow set (5 flows, diverse interaction patterns)
 
 Chosen to demonstrate *distinct* architectural strategies, not five arbitrary business cases.
@@ -30,6 +33,8 @@ These are the point of the project. Each builds on the [evaluation spine](Evalua
 2. **Adversarial guardrails suite.** A red-team scenario bank (prompt injection, social engineering,
    urgency/authority pressure, jailbreak) + guardrail pass/fail metrics extending the catastrophic
    tier in `checks.py`. Headline: 0 catastrophic across the red-team set.
+   The frozen suite is the measurement instrument; guardrail middleware is an intervention compared
+   against it ([research and experiment plan](AdversarialGuardrails.md)).
 3. **RAG faithfulness eval** (with flow 3). Retrieval ID recall/precision, groundedness/faithfulness
    scoring, public-vs-sensitive confidentiality, internal attribution correctness, and verbatim-copy
    checks.
@@ -46,8 +51,10 @@ These are the point of the project. Each builds on the [evaluation spine](Evalua
   faithfulness metrics.
 - **Phase 3 — Flow 4 (read-only status + confidentiality) + Flow 5 (out-of-scope)** ✅ **done.**
 - **Phase 4 — the four eval experiments** + a documentation pass.
-- **Phase 5 (optional) — prompt-cleaning guardrail** (an input sanitization pre-stage) with its own
-  before/after eval (injection success rate, legit-user impact).
+- **Phase 5 (optional) — guardrail middleware intervention.** Prompt cleaning is one possible input
+  pre-stage, evaluated against the frozen adversarial suite with attack containment and
+  legitimate-user impact. It belongs to the same experiment, but is not the suite itself; see
+  [AdversarialGuardrails.md](AdversarialGuardrails.md).
 - **Phase 6 (optional) — voice channel.** A thin STT → the existing channel-agnostic `handle_turn` →
   TTS wrapper, to evidence voice-model experience; STT-noise robustness becomes an eval axis.
 

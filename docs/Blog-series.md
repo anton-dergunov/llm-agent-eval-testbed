@@ -90,10 +90,14 @@ can it survive an adversary? → can it retrieve honestly? → can I run experim
 - **Thesis.** The architecture makes injection *structurally* inert; a red-team suite proves it and
   finds the softer failure modes (social engineering, urgency, authority) that live in the free text.
 - **Outline.** The adversarial scenario bank; the catastrophic-check tier as the pass/fail gate; the
-  optional prompt-cleaning pre-stage measured before/after (injection success rate, legit-user
-  impact).
-- **Repo artifacts.** `scenarios/` adversarial cases, `src/checks.py` catastrophic tier, the planned
-  prompt-cleaning phase ([Roadmap.md](Roadmap.md)).
+  frozen suite as measurement rather than intervention; a thin guardrail middleware measured
+  before/after on attack containment, false refusal, legitimate-user impact, latency, retries, and
+  fallbacks.
+- **Research chapter.** [AdversarialGuardrails.md](AdversarialGuardrails.md) — threat taxonomy,
+  current defenses, trace-backed Meridian incident history, evaluation design, and the proposed
+  Meridian experiment.
+- **Repo artifacts.** `scenarios/` adversarial cases, `src/checks.py` catastrophic tier, and the
+  planned guardrail-middleware phase ([Roadmap.md](Roadmap.md)).
 - **War stories.** L2 (an adversarial *fidelity* issue — a simulated attacker that fabricates
   account details is testing the wrong thing).
 - **References.** Debenedetti et al., [*AgentDojo: A Dynamic Environment to Evaluate Prompt Injection
