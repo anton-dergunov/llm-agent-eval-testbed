@@ -362,6 +362,17 @@ details[open] > .rubric-summary:after {
 .status-draft { color: #9a5b00; font-weight: 750; }
 .status-empty { color: #6b7280; font-weight: 750; }
 .pager-note { font-size: 12px; color: #4b5563; }
+.fullscreen-row {
+  justify-content: center !important;
+  gap: 8px !important;
+  margin-top: 8px !important;
+}
+.fullscreen-row button {
+  border-radius: 7px !important;
+  font-size: 13px !important;
+  min-width: 128px !important;
+  padding: 5px 10px !important;
+}
 .gradio-container label, .gradio-container .wrap { font-size: 13px !important; }
 .dimension-choice, .verdict-radio { margin: 0 !important; min-width: 0 !important; }
 .dimension-choice fieldset, .verdict-radio fieldset {
@@ -991,6 +1002,9 @@ def build_app(args: argparse.Namespace):
             f"reports `{', '.join(args.reports)}`",
             elem_classes=["pager-note"],
         )
+        with gr.Row(elem_classes=["fullscreen-row"]):
+            fullscreen_btn = gr.Button("Fullscreen", size="sm", scale=0)
+            exit_fullscreen_btn = gr.Button("Exit fullscreen", size="sm", scale=0)
 
         full_output_components = [
             index_state,
@@ -1039,6 +1053,33 @@ def build_app(args: argparse.Namespace):
         prev_btn.click(app.move, inputs=[index_state, prev_delta], outputs=full_output_components, show_progress="hidden")
         next_btn.click(app.move, inputs=[index_state, next_delta], outputs=full_output_components, show_progress="hidden")
         jump.change(app.jump, inputs=[jump, index_state], outputs=full_output_components, show_progress="hidden")
+        fullscreen_btn.click(
+            fn=None,
+            inputs=None,
+            outputs=None,
+            show_progress="hidden",
+            js="""() => {
+                const root = document.documentElement;
+                const request = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+                if (request) {
+                    request.call(root);
+                }
+                return [];
+            }""",
+        )
+        exit_fullscreen_btn.click(
+            fn=None,
+            inputs=None,
+            outputs=None,
+            show_progress="hidden",
+            js="""() => {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+                if (exit) {
+                    exit.call(document);
+                }
+                return [];
+            }""",
+        )
 
         demo.load(lambda: app.example_outputs(0), outputs=full_output_components)
         _ = metadata
