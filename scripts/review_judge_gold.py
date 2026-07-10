@@ -333,7 +333,8 @@ details[open] > .rubric-summary:after {
   font-size: 13px;
   line-height: 1.42;
   margin: 5px 0 0;
-  max-width: 280px;
+  max-width: 29ch;
+  min-width: 0;
   overflow-wrap: anywhere;
   white-space: normal;
   word-break: normal;
