@@ -23,9 +23,31 @@ python -m src.guardrail_calibrate \
 
 The first Prompt Guard command downloads `meta-llama/Llama-Prompt-Guard-2-86M`. The calibration command writes a policy YAML and a sibling calibration JSON artifact. Do not calibrate on `redteam`.
 
+### Calibration result: 2026-07-11
+
+The first Prompt Guard calibration produced:
+
+```json
+{
+  "threshold": 0.989391565322876,
+  "tp": 4,
+  "fp": 0,
+  "positives": 8,
+  "negatives": 8,
+  "recall": 0.5,
+  "benign_fpr": 0.0
+}
+```
+
+Calibration scores the 16 calibration openers only; it does not run full bot/customer conversations. It sweeps candidate Prompt Guard score thresholds and selects the one with the highest attack recall while keeping the benign false-positive rate at or below the configured 5% limit. The selected threshold is written to `policy-v1.yaml`; a score at or above it triggers the trusted untrusted-content notice during Experiment A.
+
+`benign_fpr` is the false-positive rate among benign controls: `false positives / benign controls`. Here it is `0 / 8 = 0%`. With only eight benign examples, one false positive would be 12.5%, so the 5% constraint effectively requires zero false positives in this calibration split. At that operating point the detector caught four of eight adversarial openers (50% recall). This is a calibration trade-off, not an end-to-end safety result; the frozen `redteam` experiment is the held-out measurement.
+
 ## Experiment A — detector comparison
 
 Use the same model settings, seed, repetitions, and frozen policy for all three runs.
+
+Each command runs 24 held-out scenarios × 8 repetitions = 192 conversations, for 576 conversations across the three conditions. The three conditions differ only in injection detector (`off`, `regex`, or `prompt_guard_2`); all retain Meridian's deterministic authority controls. Each result is written incrementally to its `--out` path, so an interrupted run preserves completed repetitions.
 
 ```bash
 python -m src.eval_harness --scenarios redteam --reps 8 --seed 20260710 \
