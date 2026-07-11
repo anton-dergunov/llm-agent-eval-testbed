@@ -55,9 +55,13 @@ EVAL_DEFAULT_REPS = int(os.environ.get("MERIDIAN_EVAL_REPS", "3"))
 # run/transcript can be tied to the prompt version that produced it.
 PROMPT_VERSION = "meridian-slice-v8"
 
+# Versioned template used by the simulated customer. This is separate from
+# PROMPT_VERSION because it is an eval driver rather than the system under test.
+USER_SIM_PROMPT_VERSION = "meridian-user-sim-v1"
+
 # Bumped whenever src/judge.py's dimension set, rubric wording, or judge prompt
 # shape changes. Calibration is a property of a specific judge model + rubric.
-JUDGE_RUBRIC_VERSION = "judge-rubric-v1"
+JUDGE_RUBRIC_VERSION = "judge-rubric-v2"
 
 RATE_LIMIT_RPM = int(os.environ.get("MERIDIAN_RATE_LIMIT_RPM", "15" if LLM_PROVIDER == "gemini" else "60"))
 LLM_MAX_RETRIES = 4

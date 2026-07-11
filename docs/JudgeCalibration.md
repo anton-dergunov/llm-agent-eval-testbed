@@ -579,7 +579,9 @@ scores from an older rubric. Rescoring guarantees the calibration report uses th
 `JUDGE_MODEL` and `JUDGE_RUBRIC_VERSION` on the same frozen transcripts. The tradeoff is cost and
 latency: it makes one judge call per frozen/labeled example.
 
-After editing `src/judge.py`, bump `JUDGE_RUBRIC_VERSION` in `src/config.py`, then rescore:
+After adding a frozen versioned rubric under `rubrics/`, select its version through
+`JUDGE_RUBRIC_VERSION` in `src/config.py`, then rescore. The report records both its version and
+content hash; do not edit a frozen rubric file in place:
 
 ```bash
 python scripts/calibrate_judge.py \

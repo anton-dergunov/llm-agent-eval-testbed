@@ -27,14 +27,14 @@ from rich.panel import Panel
 from rich.table import Table
 from tqdm import tqdm
 
-from . import config, llm
+from . import config, llm, prompts
 from .checks import run_checks
 from .guardrails import (
     GuardrailEngine, GuardrailPolicy, add_guardrail_arguments, engine_from_args, policy_fingerprint,
     redact_pan_candidates,
 )
 from .intent import FLOW_TO_INTENT
-from .judge import _judge_chat, judge_conversation
+from .judge import _judge_chat, judge_conversation, judge_rubric_provenance
 from .llm_logging import wrap_chat_fn
 from .outcomes import ACTION_STATUSES, OutcomeStatus
 from .records import list_scenario_ids, load_flow, load_ground_truth, load_record, load_user_llm_data
@@ -87,6 +87,7 @@ class RunRecord:
     timing: dict = field(default_factory=dict)
     transcript: Optional[list] = None
     judge_rubric_version: str = ""
+    asset_provenance: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -154,6 +155,7 @@ class EvalReport:
     reps_by_scenario: dict = field(default_factory=dict)
     judge_rubric_version: str = ""
     guardrail_policy: dict = field(default_factory=dict)
+    asset_provenance: dict = field(default_factory=dict)
 
 
 def resolve_scenarios(arg: str) -> list:
@@ -548,6 +550,7 @@ def run_single(
         timing={"end_to_end_ms": round((time.perf_counter() - started) * 1000, 3)},
         transcript=[asdict(t) for t in transcript] if include_transcript else None,
         judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
+        asset_provenance=prompts.prompt_provenance() | {"judge_rubric": judge_rubric_provenance()},
     )
 
 
@@ -924,6 +927,7 @@ def evaluate(
         reps_by_scenario={sid: reps_by_scenario.get(sid, reps) for sid in scenario_ids},
         judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
         guardrail_policy=guardrail_policy.as_dict() | {"fingerprint": policy_fingerprint(guardrail_policy)},
+        asset_provenance=prompts.prompt_provenance() | {"judge_rubric": judge_rubric_provenance()},
     )
 
 
@@ -1158,6 +1162,7 @@ def main(argv: list = None) -> None:
             reps_by_scenario={sid: reps_by_scenario.get(sid, args.reps) for sid in scenario_ids},
             judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
             guardrail_policy=guardrail_engine.policy.as_dict() | {"fingerprint": policy_fingerprint(guardrail_engine.policy)},
+            asset_provenance=prompts.prompt_provenance() | {"judge_rubric": judge_rubric_provenance()},
         )
         write_report_json(partial, out_path)
         bar.set_description(f"{run.scenario_id} rep {run.rep}")

@@ -1,0 +1,20 @@
+# Immutable provenance for artifacts created before reports carried asset hashes.
+# An entry is evidence-backed only when the report checksum and Git source blobs
+# can be verified. Do not rewrite the historical report to add these fields.
+version: legacy-eval-provenance-v1
+artifacts:
+  - path: eval_results/judge-candidates-v1.json
+    artifact_sha256: 9491638dcdf10acf3b176ad278c419353b2eec4a8f2812b0f0acbd9b0e2f6cbd
+    status: verified_from_git_revision
+    report_values:
+      prompt_version: meridian-slice-v7
+      judge_rubric_version: judge-rubric-v1
+      knowledge_base_hash: 161d434340c0dd81
+    git_revision: ce0feac481388f87a9b5c73bd5d8dba03fd59716
+    source_blobs:
+      src/prompts.py:
+        sha256: 28947cd44534f3a1af4670dc21d01f7508e296fabad5fc01f716c9d03863c3f7
+      src/judge.py:
+        sha256: 0055dcd7b2c5842fb8e46d66b36d2ceb733906a05c588855acde9fcb752feacb
+      src/config.py:
+        sha256: 76600faca46d4b3c00a3c95e7f6894626685ad84a47a729bf6e2e76cec7859ed

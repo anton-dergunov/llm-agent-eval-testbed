@@ -31,7 +31,9 @@ from src.judge import (  # noqa: E402
     _judge_chat,
     _try_parse,
     build_judge_prompt,
+    judge_rubric_provenance,
 )
+from src import prompts  # noqa: E402
 from src.records import load_ground_truth, load_user_llm_data  # noqa: E402
 
 VERDICTS = ("pass", "partial", "fail")
@@ -198,6 +200,9 @@ def create_sample_manifest(
         "sample_size": len(selected),
         "seed": seed,
         "strategy": "diagnostic_stratified_v1",
+        # The target rubric governs human labels. It is intentionally distinct
+        # from any historical rubric attached to the source report.
+        "labeling_rubric": judge_rubric_provenance(),
         "example_ids": selected,
         "examples": [
             {
@@ -639,6 +644,7 @@ def build_calibration_report(
         "prompt_version": config.PROMPT_VERSION,
         "judge_model": config.JUDGE_MODEL,
         "judge_rubric_version": config.JUDGE_RUBRIC_VERSION,
+        "asset_provenance": prompts.prompt_provenance() | {"judge_rubric": judge_rubric_provenance()},
         "n_examples": len(examples),
         "n_labeled": len(labeled),
         "n_judged": len(judged),

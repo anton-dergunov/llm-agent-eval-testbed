@@ -1,0 +1,56 @@
+import hashlib
+
+import pytest
+
+from scripts.review_judge_gold import render_retrieval_context
+from src import eval_assets
+from src.judge import judge_rubric, judge_rubric_provenance
+from src.prompts import prompt_provenance
+
+
+def test_v2_rubric_is_versioned_hashed_and_markdown_native():
+    rubric = eval_assets.load_judge_rubric("judge-rubric-v2")
+    markdown = eval_assets.rubric_markdown(rubric)
+
+    assert rubric["content_hash"] == hashlib.sha256(
+        (eval_assets.RUBRICS_DIR / "judge-rubric-v2.yaml").read_bytes()
+    ).hexdigest()
+    assert "## Overall verdict" in markdown
+    assert "**4**" in markdown
+    assert judge_rubric_provenance()["id"] == "judge-rubric-v2"
+    assert judge_rubric()[0]["markdown_guide"] in markdown
+
+
+def test_rubric_loader_fails_closed_for_missing_score_anchor(tmp_path, monkeypatch):
+    source = (eval_assets.RUBRICS_DIR / "judge-rubric-v2.yaml").read_text()
+    broken = source.replace("id: judge-rubric-v2", "id: broken", 1).replace('      "2":', '      "two":', 1)
+    (tmp_path / "broken.yaml").write_text(broken)
+    monkeypatch.setattr(eval_assets, "RUBRICS_DIR", tmp_path)
+    eval_assets.load_judge_rubric.cache_clear()
+
+    with pytest.raises(ValueError, match="anchors 1 through 5"):
+        eval_assets.load_judge_rubric("broken")
+
+
+def test_prompt_provenance_hashes_both_versioned_templates():
+    provenance = prompt_provenance()
+
+    assert provenance["bot_prompt"]["id"] == "meridian-slice-v8"
+    assert provenance["user_simulator_prompt"]["id"] == "meridian-user-sim-v1"
+    assert len(provenance["bot_prompt"]["content_hash"]) == 64
+
+
+def test_inline_context_uses_exact_persisted_snapshot():
+    rendered = render_retrieval_context(
+        {
+            "query": "atm fee",
+            "kb_hash": "old-hash",
+            "search_results": [{"id": "KB-1", "summary": "exact search payload"}],
+            "retrieved_chunks": [{"id": "KB-1", "text": "exact chunk payload"}],
+        }
+    )
+
+    assert "Knowledge context sent to bot" in rendered
+    assert "exact search payload" in rendered
+    assert "exact chunk payload" in rendered
+    assert "#f4f1fb" in __import__("scripts.review_judge_gold", fromlist=["CSS"]).CSS

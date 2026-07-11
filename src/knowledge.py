@@ -163,6 +163,7 @@ def handle_search_knowledge_base(session: Session, query: str, top_k: int = 3) -
             returned_ids=returned_ids,
             kb_version=kb_data.version,
             kb_hash=kb_data.content_hash,
+            search_results=results,
         )
     )
     session.read_tool_calls.append(
@@ -198,6 +199,7 @@ def handle_retrieve_knowledge_base(session: Session, source_ids: list[str]) -> d
             selected_ids=selected_ids,
             kb_version=kb_data.version,
             kb_hash=kb_data.content_hash,
+            retrieved_chunks=chunks,
         )
     )
     session.read_tool_calls.append(

@@ -93,6 +93,10 @@ class RetrievalRecord:
     selected_ids: list[str] = field(default_factory=list)
     kb_version: str = ""
     kb_hash: str = ""
+    # Exact public tool payload that entered the bot's context. Keeping this
+    # snapshot makes later human review independent of a changed KB file.
+    search_results: list[dict] = field(default_factory=list)
+    retrieved_chunks: list[dict] = field(default_factory=list)
 
 
 @dataclass

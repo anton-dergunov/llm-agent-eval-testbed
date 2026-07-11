@@ -31,7 +31,9 @@ from scripts.calibrate_judge import (  # noqa: E402
     load_report_examples,
 )
 from src import config  # noqa: E402
-from src.judge import JUDGE_DIMENSIONS, judge_rubric  # noqa: E402
+from src import kb  # noqa: E402
+from src.eval_assets import load_judge_rubric  # noqa: E402
+from src.judge import JUDGE_DIMENSIONS, judge_rubric, judge_rubric_provenance  # noqa: E402
 from src.records import _find_scenario  # noqa: E402
 
 VERDICTS = ("pass", "partial", "fail")
@@ -41,6 +43,7 @@ STATE_UNLABELED = "Unlabeled"
 STATE_NA = "N/A"
 STATE_APPLICABLE = "Applicable"
 SCORES = ("1", "2", "3", "4", "5")
+SCORE_CHOICES = SCORES
 DIMENSION_CHOICES = (STATE_NA, *SCORES)
 
 
@@ -181,6 +184,16 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   color: #111827;
   font-weight: 750;
 }
+.retrieval-context {
+  background: #f4f1fb;
+  border: 1px solid #d8d0ea;
+  border-radius: 8px;
+  color: #302b43;
+  margin: 5px 0 8px;
+  padding: 8px 10px;
+}
+.retrieval-context summary { cursor: pointer; font-size: 13px; font-weight: 750; }
+.retrieval-context pre { margin: 7px 0 0; overflow-x: auto; white-space: pre-wrap; }
 .diag-table {
   border-collapse: collapse;
   width: 100%;
@@ -227,6 +240,9 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   margin: 0;
   width: 100% !important;
 }
+/* Dense rubric grid contract: grid-template-columns: minmax(220px, 1fr) max-content max-content max-content; */
+.rubric-title-cell { min-width: 220px; }
+.guide-spacer button { visibility: hidden; }
 .rubric-heading-controls {
   grid-template-columns: max-content max-content 1fr !important;
 }
@@ -327,7 +343,7 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   color: #111827;
   display: inline-grid;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 750;
   height: 16px;
   place-items: center;
   width: 16px;
@@ -489,15 +505,15 @@ def rubric_details_html(item: dict) -> str:
 
 
 def overall_verdict_details_html() -> str:
-    return rubric_details_html(
-        {
-            "title": "Overall verdict",
-            "html": rubric_html(
-                "Conversation-level judgment requested from the LLM judge. "
-                "Judge HOW the conversation was conducted and communicated, not whether the label itself is right."
-            ),
-            # FIXME This must come from the src/judge.py file
-        }
+    asset = load_judge_rubric(config.JUDGE_RUBRIC_VERSION)
+    overall = asset["overall_verdict"]
+    return "\n\n".join(
+        [
+            "### Overall verdict",
+            f"**Question.** {overall['question']}",
+            *[f"- **{name}** — {overall['anchors'][name]}" for name in VERDICTS],
+            "Choose it manually; it is not calculated from dimension scores.",
+        ]
     )
 
 
@@ -509,6 +525,7 @@ def formatted_rubric() -> list[dict]:
             "guide": item["guide"],
             "formatted_guide": format_rubric_for_humans(item["guide"]),
             "html": rubric_html(item["guide"]),
+            "markdown_guide": item["markdown_guide"],
         }
         for item in judge_rubric()
     ]
@@ -563,8 +580,15 @@ def build_label(
     example: dict,
     args: argparse.Namespace,
     verdict: str | None,
-    dimension_choices: list[list[str] | str | None],
+    dimension_choices: list[list[str] | str | None] | None = None,
+    dimension_states: list[str | None] | None = None,
+    scores: list[str | None] | None = None,
 ) -> dict:
+    if dimension_choices is None:
+        dimension_choices = [
+            STATE_NA if state == STATE_NA else (score if state == STATE_APPLICABLE else None)
+            for state, score in zip(dimension_states or [], scores or [])
+        ]
     dimensions = []
     for dimension, raw_choice in zip(JUDGE_DIMENSIONS, dimension_choices):
         state, raw_score = dimension_choice_to_state_score(raw_choice)
@@ -589,7 +613,8 @@ def build_label(
         "scenario_id": example["scenario_id"],
         "flow": example["flow"],
         "prompt_version": example["run"].get("prompt_version"),
-        "judge_rubric_version": config.JUDGE_RUBRIC_VERSION,
+        "judge_rubric_version": getattr(args, "rubric_version", config.JUDGE_RUBRIC_VERSION),
+        "judge_rubric": judge_rubric_provenance(),
         "overall_verdict": verdict if verdict in VERDICTS else None,
         "dimensions": dimensions,
     }
@@ -625,23 +650,27 @@ def dimension_choice_to_state_score(choice: list[str] | str | None) -> tuple[str
     return STATE_UNLABELED, None
 
 
-def label_to_control_values(label: dict | None) -> tuple[list[str], list[list[str]]]:
+def label_to_control_values(label: dict | None) -> tuple[str, list[str], list[str | None]]:
     if not label:
-        return [], [[] for _ in JUDGE_DIMENSIONS]
+        return VERDICT_UNSET, [STATE_UNLABELED for _ in JUDGE_DIMENSIONS], [None for _ in JUDGE_DIMENSIONS]
     verdict = label.get("overall_verdict")
-    verdict_choice = [verdict] if verdict in VERDICTS else []
+    verdict_value = verdict if verdict in VERDICTS else VERDICT_UNSET
     by_dim = {item.get("dimension"): item for item in label.get("dimensions", [])}
-    dimension_choices: list[list[str]] = []
+    dimension_states: list[str] = []
+    scores: list[str | None] = []
     for dimension in JUDGE_DIMENSIONS:
         item = by_dim.get(dimension) or {}
         if item.get("label_state") == "not_applicable" or item.get("applicable") is False:
-            dimension_choices.append([STATE_NA])
+            dimension_states.append(STATE_NA)
+            scores.append(None)
         elif item.get("label_state") == "applicable" or item.get("applicable") is True:
             score = item.get("score")
-            dimension_choices.append([str(score)] if isinstance(score, int) and 1 <= score <= 5 else [])
+            dimension_states.append(STATE_APPLICABLE)
+            scores.append(str(score) if isinstance(score, int) and 1 <= score <= 5 else None)
         else:
-            dimension_choices.append([])
-    return verdict_choice, dimension_choices
+            dimension_states.append(STATE_UNLABELED)
+            scores.append(None)
+    return verdict_value, dimension_states, scores
 
 
 def _safe_yaml(obj: Any) -> str:
@@ -710,6 +739,36 @@ def _render_turn_events(events: list[dict]) -> str:
     return "\n".join(pieces)
 
 
+def _legacy_context(record: dict) -> tuple[list[dict], list[dict]]:
+    """Hydrate old ID-only traces only when their KB fingerprint still matches."""
+    if record.get("kb_hash") != kb.load_knowledge_base().content_hash:
+        return [], []
+    search_results = list(record.get("search_results") or [])
+    chunks = list(record.get("retrieved_chunks") or [])
+    if not search_results and record.get("query"):
+        by_id = {item["id"]: item for item in kb.search(record["query"], top_k=5)}
+        search_results = [by_id[source_id] for source_id in record.get("returned_ids", []) if source_id in by_id]
+    if not chunks and record.get("selected_ids"):
+        chunks = kb.retrieve(record["selected_ids"])
+    return search_results, chunks
+
+
+def render_retrieval_context(record: dict) -> str:
+    search_results, chunks = _legacy_context(record)
+    search_results = record.get("search_results") or search_results
+    chunks = record.get("retrieved_chunks") or chunks
+    if not search_results and not chunks:
+        if record.get("returned_ids") or record.get("selected_ids"):
+            return '<div class="retrieval-context">Context snapshot unavailable: KB hash does not match this historical run.</div>'
+        return ""
+    payload = {"query": record.get("query", ""), "search_results": search_results, "retrieved_chunks": chunks}
+    title = f"Knowledge context sent to bot · {len(search_results)} search result(s), {len(chunks)} retrieved chunk(s)"
+    return (
+        '<details class="retrieval-context" open>'
+        f"<summary>{html.escape(title)}</summary><pre>{html.escape(_safe_yaml(payload))}</pre></details>"
+    )
+
+
 def render_transcript_html(run: dict) -> str:
     events = group_trace_events(run)
     pieces = ['<div class="chat-scroll">']
@@ -721,6 +780,9 @@ def render_transcript_html(run: dict) -> str:
         turn_no = int(turn.get("turn", 0) or 0)
         if role == "bot" and events.get(turn_no):
             pieces.append(_render_turn_events(events[turn_no]))
+            for event in events[turn_no]:
+                if event["kind"] == "retrieval":
+                    pieces.append(render_retrieval_context(event["payload"]))
             rendered_event_turns.add(turn_no)
         pieces.append(
             f'<div class="turn-row {role}"><div class="bubble">'
@@ -730,6 +792,24 @@ def render_transcript_html(run: dict) -> str:
         pieces.append(_render_turn_events(events[turn_no]))
     pieces.append("</div>")
     return "\n".join(pieces)
+
+
+def render_context_audit_html(run: dict) -> str:
+    cards = [render_retrieval_context(record) for record in run.get("retrievals", []) or []]
+    return "\n".join(card for card in cards if card) or "No knowledge-base context entered the bot context window."
+
+
+def provenance_text(run: dict) -> str:
+    historical = run.get("asset_provenance", {}).get("judge_rubric", {})
+    active = judge_rubric_provenance()
+    bot = run.get("asset_provenance", {}).get("bot_prompt", {})
+    return (
+        f"**Transcript prompt:** `{bot.get('id', run.get('prompt_version', 'unknown'))}` "
+        f"`{bot.get('content_hash', 'hash unavailable')}`  \\n+"
+        f"**Historical judge rubric:** `{historical.get('id', run.get('judge_rubric_version', 'unknown'))}` "
+        f"`{historical.get('content_hash', 'hash unavailable')}`  \\n+"
+        f"**Human labeling rubric:** `{active['id']}` `{active['content_hash']}`"
+    )
 
 
 def render_diagnostics_html(run: dict) -> str:
@@ -787,7 +867,7 @@ def scenario_yaml(scenario_id: str) -> str:
 
 def progress_text(sample_examples: list[dict], labels: dict[str, dict]) -> str:
     complete, _, _ = progress_counts(sample_examples, labels)
-    return f"**Labeled:** {complete}/{len(sample_examples)}"
+    return f"Labeled: {complete}/{len(sample_examples)}"
 
 
 def nav_status_text(index: int, sample_examples: list[dict], labels: dict[str, dict]) -> str:
@@ -805,7 +885,12 @@ def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> lis
     for idx, example in enumerate(sample_examples):
         status = label_status(labels.get(example["example_id"]))
         marker = "✓" if status == "complete" else "★"
-        label = f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']}"
+        run = example.get("run", {})
+        label = (
+            f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']}"
+            f" · Ideal: {run.get('checks', {}).get('ideal_outcome', 'n/a')}"
+            f" · Final: {run.get('final_outcome', 'none')}"
+        )
         choices.append((label, example["example_id"]))
     return choices
 
@@ -843,10 +928,21 @@ class LabelingApp:
             seed=args.sample_seed,
             sample_dir=args.sample_dir,
         )
+        target = manifest.get("labeling_rubric")
+        if target and target != judge_rubric_provenance():
+            raise SystemExit(
+                "sample manifest targets a different labeling rubric; use a matching frozen rubric before labeling"
+            )
         self.sample_examples = filter_examples_by_manifest(examples, manifest)
 
     def labels(self) -> dict[str, dict]:
         return load_latest_labels(self.args.labels, sample_id=self.args.sample_id, include_incomplete=True)
+
+    def _score_updates(self, states: list[str], scores: list[str | None]) -> list[dict]:
+        return [
+            component_update(visible=True, interactive=state == STATE_APPLICABLE, value=score)
+            for state, score in zip(states, scores)
+        ]
 
     def show_judge(self, labels: dict[str, dict]) -> bool:
         complete, draft, unlabeled = progress_counts(self.sample_examples, labels)
@@ -870,7 +966,12 @@ class LabelingApp:
         index = max(0, min(index, max(len(self.sample_examples) - 1, 0)))
         example = self.sample_examples[index]
         label = labels.get(example["example_id"])
-        verdict, dimension_choices = label_to_control_values(label)
+        verdict_value, dimension_states, dimension_scores = label_to_control_values(label)
+        verdict = [verdict_value] if verdict_value in VERDICTS else []
+        dimension_choices = [
+            [STATE_NA] if state == STATE_NA else ([score] if state == STATE_APPLICABLE and score else [])
+            for state, score in zip(dimension_states, dimension_scores)
+        ]
         choices = example_choices(self.sample_examples, labels)
         judge_visible = self.show_judge(labels)
         judge_yaml = _safe_yaml(example["run"].get("judge") or {"message": "No judge output stored."})
@@ -890,6 +991,8 @@ class LabelingApp:
                 scenario_yaml(example["scenario_id"]),
                 judge_yaml,
                 component_update(visible=judge_visible),
+                render_context_audit_html(example["run"]),
+                provenance_text(example["run"]),
             ]
         )
         return outputs
@@ -905,7 +1008,11 @@ class LabelingApp:
         label = build_label(example=example, args=self.args, verdict=verdict_value, dimension_choices=dimension_choices)
         append_label(self.args.labels, label)
         labels[example["example_id"]] = label
-        _, normalized_choices = label_to_control_values(label)
+        _, states, scores = label_to_control_values(label)
+        normalized_choices = [
+            [STATE_NA] if state == STATE_NA else ([score] if state == STATE_APPLICABLE and score else [])
+            for state, score in zip(states, scores)
+        ]
         return self.autosave_outputs(index, labels, normalized_choices)
 
     def move(self, index: int, delta: int) -> list[Any]:
@@ -955,7 +1062,7 @@ def build_app(args: argparse.Namespace):
                 transcript = gr.HTML()
             with gr.Column(scale=0, min_width=0, elem_classes=["label-panel"]):
                 with gr.Column(elem_classes=["dimension-block"]):
-                    gr.HTML(
+                    gr.Markdown(
                         overall_verdict_details_html(),
                         container=False,
                         padding=False,
@@ -979,8 +1086,8 @@ def build_app(args: argparse.Namespace):
                 dimension_controls = []
                 for item in formatted_rubric():
                     with gr.Column(elem_classes=["dimension-block"]):
-                        gr.HTML(
-                            rubric_details_html(item),
+                        gr.Markdown(
+                            item["markdown_guide"],
                             container=False,
                             padding=False,
                             elem_classes=["rubric-details-control"],
@@ -1000,6 +1107,8 @@ def build_app(args: argparse.Namespace):
 
         with gr.Accordion("Deterministic checks and traces", open=False):
             diagnostics = gr.HTML()
+        with gr.Accordion("Knowledge context audit trail", open=False):
+            context_audit = gr.HTML()
         with gr.Accordion("Full scenario YAML", open=False):
             scenario_code = gr.Code(language="yaml", show_label=False)
         with gr.Accordion("LLM judge output", open=False, visible=False) as judge_panel:
@@ -1023,7 +1132,7 @@ def build_app(args: argparse.Namespace):
             verdict,
         ]
         full_output_components.extend(dimension_controls)
-        full_output_components.extend([diagnostics, scenario_code, judge_code, judge_panel])
+        full_output_components.extend([diagnostics, scenario_code, judge_code, judge_panel, context_audit, metadata])
 
         autosave_output_components = [jump, progress, status, judge_panel, *dimension_controls]
 
