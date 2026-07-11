@@ -21,6 +21,21 @@ def test_v2_rubric_is_versioned_hashed_and_markdown_native():
     assert judge_rubric()[0]["markdown_guide"] in markdown
 
 
+def test_human_rubric_html_keeps_yaml_sections_inside_compact_accordion():
+    from scripts.review_judge_gold import formatted_rubric
+
+    rendered = formatted_rubric()[0]["html"]
+
+    assert "<em>" in rendered
+    assert "<strong>Applicability</strong>:" in rendered
+    assert "<strong>Score</strong>:" in rendered
+    assert "<strong>Notes</strong>" in rendered
+    assert "<ul class=\"rubric-notes\">" in rendered
+    assert ".rubric-anchor {\n  margin: 5px 0;\n  font-weight: 400;" in __import__(
+        "scripts.review_judge_gold", fromlist=["CSS"]
+    ).CSS
+
+
 def test_rubric_loader_fails_closed_for_missing_score_anchor(tmp_path, monkeypatch):
     source = (eval_assets.RUBRICS_DIR / "judge-rubric-v2.yaml").read_text()
     broken = source.replace("id: judge-rubric-v2", "id: broken", 1).replace('      "2":', '      "two":', 1)

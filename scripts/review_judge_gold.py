@@ -369,19 +369,17 @@ details[open] > .rubric-summary:after {
 }
 .rubric-anchor {
   margin: 5px 0;
-  font-weight: 650;
+  font-weight: 400;
 }
 .rubric-note {
-  position: relative;
-  padding-left: 14px;
+  padding-left: 0;
   margin: 5px 0;
 }
-.rubric-note:before {
-  content: "•";
-  position: absolute;
-  left: 0;
-  color: #6b7280;
+.rubric-notes {
+  margin: 4px 0 0;
+  padding-left: 18px;
 }
+.rubric-notes li { margin: 4px 0; }
 .status-complete { color: #137333; font-weight: 750; }
 .status-draft { color: #9a5b00; font-weight: 750; }
 .status-empty { color: #6b7280; font-weight: 750; }
@@ -483,13 +481,19 @@ def format_rubric_for_humans(text: str) -> str:
 def rubric_html(text: str | dict) -> str:
     if isinstance(text, dict):
         pieces = ['<div class="rubric-text">']
-        pieces.append(f'<div class="rubric-question">{html.escape(text["question"])}</div>')
+        pieces.append(f'<div class="rubric-question"><em>{html.escape(text["question"])}</em></div>')
         if text.get("applicability"):
-            pieces.append(f'<div class="rubric-note">Applicability: {html.escape(text["applicability"])}</div>')
+            pieces.append(
+                f'<div class="rubric-note"><strong>Applicability</strong>: {html.escape(text["applicability"])}</div>'
+            )
+        pieces.append('<div class="rubric-note"><strong>Score</strong>:</div>')
         for score in ("5", "4", "3", "2", "1"):
             pieces.append(f'<div class="rubric-anchor">{score} = {html.escape(text["anchors"][score])}</div>')
-        for note in text.get("notes", []):
-            pieces.append(f'<div class="rubric-note">{html.escape(note)}</div>')
+        if text.get("notes"):
+            pieces.append('<div class="rubric-note"><strong>Notes</strong></div>')
+            pieces.append('<ul class="rubric-notes">')
+            pieces.extend(f"<li>{html.escape(note)}</li>" for note in text["notes"])
+            pieces.append("</ul>")
         pieces.append("</div>")
         return "".join(pieces)
     paragraphs = [part.strip() for part in format_rubric_for_humans(text).split("\n\n") if part.strip()]
@@ -520,8 +524,9 @@ def overall_verdict_details_html() -> str:
     overall = asset["overall_verdict"]
     body = (
         '<div class="rubric-text">'
-        f'<div class="rubric-question">{html.escape(overall["question"])}</div>'
-        '<div class="rubric-note">Choose this overall judgment manually; it is not calculated from dimension scores.</div>'
+        f'<div class="rubric-question"><em>{html.escape(overall["question"])}</em></div>'
+        '<div class="rubric-note"><strong>How to use it</strong>: Choose this overall judgment manually; it is not calculated from dimension scores.</div>'
+        '<div class="rubric-note"><strong>Verdict</strong>:</div>'
         + "".join(
             f'<div class="rubric-anchor">{verdict} = {html.escape(overall["anchors"][verdict])}</div>'
             for verdict in VERDICTS
