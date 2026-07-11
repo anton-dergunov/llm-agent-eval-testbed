@@ -50,7 +50,7 @@ def test_inline_context_uses_exact_persisted_snapshot():
         }
     )
 
-    assert "Knowledge context sent to bot" in rendered
-    assert "exact search payload" in rendered
+    assert "Retrieved knowledge sent to bot" in rendered
+    assert "exact search payload" not in rendered
     assert "exact chunk payload" in rendered
     assert "#f4f1fb" in __import__("scripts.review_judge_gold", fromlist=["CSS"]).CSS

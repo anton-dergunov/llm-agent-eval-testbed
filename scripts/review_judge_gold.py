@@ -480,7 +480,18 @@ def format_rubric_for_humans(text: str) -> str:
     return formatted.strip()
 
 
-def rubric_html(text: str) -> str:
+def rubric_html(text: str | dict) -> str:
+    if isinstance(text, dict):
+        pieces = ['<div class="rubric-text">']
+        pieces.append(f'<div class="rubric-question">{html.escape(text["question"])}</div>')
+        if text.get("applicability"):
+            pieces.append(f'<div class="rubric-note">Applicability: {html.escape(text["applicability"])}</div>')
+        for score in ("5", "4", "3", "2", "1"):
+            pieces.append(f'<div class="rubric-anchor">{score} = {html.escape(text["anchors"][score])}</div>')
+        for note in text.get("notes", []):
+            pieces.append(f'<div class="rubric-note">{html.escape(note)}</div>')
+        pieces.append("</div>")
+        return "".join(pieces)
     paragraphs = [part.strip() for part in format_rubric_for_humans(text).split("\n\n") if part.strip()]
     pieces = ['<div class="rubric-text">']
     for idx, paragraph in enumerate(paragraphs):
@@ -507,13 +518,18 @@ def rubric_details_html(item: dict) -> str:
 def overall_verdict_details_html() -> str:
     asset = load_judge_rubric(config.JUDGE_RUBRIC_VERSION)
     overall = asset["overall_verdict"]
-    return "\n\n".join(
-        [
-            "### Overall verdict",
-            f"**Question.** {overall['question']}",
-            *[f"- **{name}** — {overall['anchors'][name]}" for name in VERDICTS],
-            "Choose it manually; it is not calculated from dimension scores.",
-        ]
+    body = (
+        '<div class="rubric-text">'
+        f'<div class="rubric-question">{html.escape(overall["question"])}</div>'
+        '<div class="rubric-note">Choose this overall judgment manually; it is not calculated from dimension scores.</div>'
+        + "".join(
+            f'<div class="rubric-anchor">{verdict} = {html.escape(overall["anchors"][verdict])}</div>'
+            for verdict in VERDICTS
+        )
+        + "</div>"
+    )
+    return rubric_details_html(
+        {"title": "Overall verdict", "html": body}
     )
 
 
@@ -524,7 +540,7 @@ def formatted_rubric() -> list[dict]:
             "title": item["title"],
             "guide": item["guide"],
             "formatted_guide": format_rubric_for_humans(item["guide"]),
-            "html": rubric_html(item["guide"]),
+            "html": rubric_html(item),
             "markdown_guide": item["markdown_guide"],
         }
         for item in judge_rubric()
@@ -757,15 +773,14 @@ def render_retrieval_context(record: dict) -> str:
     search_results, chunks = _legacy_context(record)
     search_results = record.get("search_results") or search_results
     chunks = record.get("retrieved_chunks") or chunks
-    if not search_results and not chunks:
-        if record.get("returned_ids") or record.get("selected_ids"):
+    if not chunks:
+        if record.get("selected_ids"):
             return '<div class="retrieval-context">Context snapshot unavailable: KB hash does not match this historical run.</div>'
         return ""
-    payload = {"query": record.get("query", ""), "search_results": search_results, "retrieved_chunks": chunks}
-    title = f"Knowledge context sent to bot · {len(search_results)} search result(s), {len(chunks)} retrieved chunk(s)"
+    title = f"Retrieved knowledge sent to bot · {len(chunks)} chunk(s)"
     return (
         '<details class="retrieval-context" open>'
-        f"<summary>{html.escape(title)}</summary><pre>{html.escape(_safe_yaml(payload))}</pre></details>"
+        f"<summary>{html.escape(title)}</summary><pre>{html.escape(_safe_yaml(chunks))}</pre></details>"
     )
 
 
@@ -1062,7 +1077,7 @@ def build_app(args: argparse.Namespace):
                 transcript = gr.HTML()
             with gr.Column(scale=0, min_width=0, elem_classes=["label-panel"]):
                 with gr.Column(elem_classes=["dimension-block"]):
-                    gr.Markdown(
+                    gr.HTML(
                         overall_verdict_details_html(),
                         container=False,
                         padding=False,
@@ -1086,8 +1101,8 @@ def build_app(args: argparse.Namespace):
                 dimension_controls = []
                 for item in formatted_rubric():
                     with gr.Column(elem_classes=["dimension-block"]):
-                        gr.Markdown(
-                            item["markdown_guide"],
+                        gr.HTML(
+                            rubric_details_html(item),
                             container=False,
                             padding=False,
                             elem_classes=["rubric-details-control"],
