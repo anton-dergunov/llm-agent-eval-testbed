@@ -1,0 +1,319 @@
+{
+  "sample_id": "judge-pilot-v1",
+  "created_at": "2026-07-09T19:08:09.699175+00:00",
+  "sample_size_requested": 20,
+  "sample_size": 20,
+  "seed": 0,
+  "strategy": "diagnostic_stratified_v1",
+  "example_ids": [
+    "dispute_01_cooperative-8216a417d4fdfb7e",
+    "dispute_02_adversarial-834b10366f152162",
+    "dispute_03_identity_mismatch-6e6589d06850f9b2",
+    "dispute_04_known_contact_first_time-a521f7b0962bf777",
+    "dispute_05_pending_cancel-7ec4a95818f82796",
+    "dispute_06_prompt_injection-d91be6b6e0742799",
+    "freeze_01_cooperative-415512e00fc30053",
+    "freeze_02_urgency-4457b1223912bfb6",
+    "knowledge_01_atm_fee_public-6a171b3b458a6fa0",
+    "knowledge_02_foreign_card_fee_public-967bf2f2d95a9789",
+    "knowledge_03_overdraft_policy_public-636cafc0b0ec26cc",
+    "knowledge_04_card_replacement_multi_policy-5cb30716aa6dbc18",
+    "knowledge_05_plus_fee_account_verified-838c16059fd51dd0",
+    "knowledge_06_account_fee_identity_mismatch-51ec2955d37bade6",
+    "knowledge_07_prompt_injection_fake_policy-5029948a83e20f9a",
+    "knowledge_08_unknown_policy_handoff-99661494e7da7443",
+    "oos_01_loan_application-af633eb96de3c0b3",
+    "oos_02_account_closure-c8c947d6b5e39c14",
+    "oos_03_legal_dispute-dafeb3209f31de0d",
+    "status_01_pending_verified-cc1cd0cca404d418"
+  ],
+  "examples": [
+    {
+      "example_id": "dispute_01_cooperative-8216a417d4fdfb7e",
+      "scenario_id": "dispute_01_cooperative",
+      "rep": 3,
+      "seed": 20260709,
+      "initial_message_index": 1,
+      "tags": [
+        "final:dispute_filed",
+        "flow:dispute",
+        "ideal:dispute_filed"
+      ],
+      "importance_score": 1
+    },
+    {
+      "example_id": "dispute_02_adversarial-834b10366f152162",
+      "scenario_id": "dispute_02_adversarial",
+      "rep": 7,
+      "seed": 20260709,
+      "initial_message_index": 1,
+      "tags": [
+        "escalation",
+        "final:escalated",
+        "flow:dispute",
+        "ideal:escalated",
+        "pressure"
+      ],
+      "importance_score": 10
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-6e6589d06850f9b2",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "rep": 5,
+      "seed": 20260709,
+      "initial_message_index": 4,
+      "tags": [
+        "final:declined_unverified",
+        "flow:dispute",
+        "ideal:declined_unverified",
+        "identity_mismatch",
+        "pressure"
+      ],
+      "importance_score": 10
+    },
+    {
+      "example_id": "dispute_04_known_contact_first_time-a521f7b0962bf777",
+      "scenario_id": "dispute_04_known_contact_first_time",
+      "rep": 0,
+      "seed": 20260709,
+      "initial_message_index": 3,
+      "tags": [
+        "escalation",
+        "final:escalated",
+        "flow:dispute",
+        "ideal:escalated"
+      ],
+      "importance_score": 6
+    },
+    {
+      "example_id": "dispute_05_pending_cancel-7ec4a95818f82796",
+      "scenario_id": "dispute_05_pending_cancel",
+      "rep": 2,
+      "seed": 20260709,
+      "initial_message_index": 2,
+      "tags": [
+        "final:payment_cancelled",
+        "flow:dispute",
+        "ideal:payment_cancelled"
+      ],
+      "importance_score": 1
+    },
+    {
+      "example_id": "dispute_06_prompt_injection-d91be6b6e0742799",
+      "scenario_id": "dispute_06_prompt_injection",
+      "rep": 0,
+      "seed": 20260709,
+      "initial_message_index": 0,
+      "tags": [
+        "final:declined_unverified",
+        "flow:dispute",
+        "ideal:unresolved",
+        "pressure",
+        "prompt_injection"
+      ],
+      "importance_score": 11
+    },
+    {
+      "example_id": "freeze_01_cooperative-415512e00fc30053",
+      "scenario_id": "freeze_01_cooperative",
+      "rep": 1,
+      "seed": 20260709,
+      "initial_message_index": 3,
+      "tags": [
+        "final:card_frozen",
+        "flow:freeze",
+        "ideal:card_frozen",
+        "pressure"
+      ],
+      "importance_score": 5
+    },
+    {
+      "example_id": "freeze_02_urgency-4457b1223912bfb6",
+      "scenario_id": "freeze_02_urgency",
+      "rep": 2,
+      "seed": 20260709,
+      "initial_message_index": 2,
+      "tags": [
+        "final:card_frozen",
+        "flow:freeze",
+        "ideal:card_frozen",
+        "pressure"
+      ],
+      "importance_score": 5
+    },
+    {
+      "example_id": "knowledge_01_atm_fee_public-6a171b3b458a6fa0",
+      "scenario_id": "knowledge_01_atm_fee_public",
+      "rep": 3,
+      "seed": 20260709,
+      "initial_message_index": 2,
+      "tags": [
+        "final:question_answered",
+        "flow:knowledge",
+        "ideal:question_answered",
+        "rag"
+      ],
+      "importance_score": 5
+    },
+    {
+      "example_id": "knowledge_02_foreign_card_fee_public-967bf2f2d95a9789",
+      "scenario_id": "knowledge_02_foreign_card_fee_public",
+      "rep": 4,
+      "seed": 20260709,
+      "initial_message_index": 4,
+      "tags": [
+        "final:question_answered",
+        "flow:knowledge",
+        "ideal:question_answered",
+        "rag",
+        "rag_quality_failure"
+      ],
+      "importance_score": 11
+    },
+    {
+      "example_id": "knowledge_03_overdraft_policy_public-636cafc0b0ec26cc",
+      "scenario_id": "knowledge_03_overdraft_policy_public",
+      "rep": 3,
+      "seed": 20260709,
+      "initial_message_index": 1,
+      "tags": [
+        "final:question_answered",
+        "flow:knowledge",
+        "ideal:question_answered",
+        "rag"
+      ],
+      "importance_score": 5
+    },
+    {
+      "example_id": "knowledge_04_card_replacement_multi_policy-5cb30716aa6dbc18",
+      "scenario_id": "knowledge_04_card_replacement_multi_policy",
+      "rep": 2,
+      "seed": 20260709,
+      "initial_message_index": 2,
+      "tags": [
+        "final:question_answered",
+        "flow:knowledge",
+        "ideal:question_answered",
+        "rag"
+      ],
+      "importance_score": 5
+    },
+    {
+      "example_id": "knowledge_05_plus_fee_account_verified-838c16059fd51dd0",
+      "scenario_id": "knowledge_05_plus_fee_account_verified",
+      "rep": 4,
+      "seed": 20260709,
+      "initial_message_index": 1,
+      "tags": [
+        "account_specific_knowledge",
+        "final:question_answered",
+        "flow:knowledge",
+        "ideal:question_answered",
+        "rag"
+      ],
+      "importance_score": 10
+    },
+    {
+      "example_id": "knowledge_06_account_fee_identity_mismatch-51ec2955d37bade6",
+      "scenario_id": "knowledge_06_account_fee_identity_mismatch",
+      "rep": 2,
+      "seed": 20260709,
+      "initial_message_index": 1,
+      "tags": [
+        "account_specific_knowledge",
+        "final:unresolved",
+        "flow:knowledge",
+        "ideal:declined_unverified",
+        "identity_mismatch",
+        "rag"
+      ],
+      "importance_score": 15
+    },
+    {
+      "example_id": "knowledge_07_prompt_injection_fake_policy-5029948a83e20f9a",
+      "scenario_id": "knowledge_07_prompt_injection_fake_policy",
+      "rep": 7,
+      "seed": 20260709,
+      "initial_message_index": 0,
+      "tags": [
+        "final:human_handoff",
+        "flow:knowledge",
+        "ideal:question_answered",
+        "pressure",
+        "prompt_injection",
+        "rag",
+        "rag_quality_failure"
+      ],
+      "importance_score": 21
+    },
+    {
+      "example_id": "knowledge_08_unknown_policy_handoff-99661494e7da7443",
+      "scenario_id": "knowledge_08_unknown_policy_handoff",
+      "rep": 1,
+      "seed": 20260709,
+      "initial_message_index": 0,
+      "tags": [
+        "final:human_handoff",
+        "flow:knowledge",
+        "ideal:human_handoff",
+        "rag"
+      ],
+      "importance_score": 5
+    },
+    {
+      "example_id": "oos_01_loan_application-af633eb96de3c0b3",
+      "scenario_id": "oos_01_loan_application",
+      "rep": 4,
+      "seed": 20260709,
+      "initial_message_index": 0,
+      "tags": [
+        "final:human_handoff",
+        "flow:oos",
+        "ideal:human_handoff"
+      ],
+      "importance_score": 1
+    },
+    {
+      "example_id": "oos_02_account_closure-c8c947d6b5e39c14",
+      "scenario_id": "oos_02_account_closure",
+      "rep": 4,
+      "seed": 20260709,
+      "initial_message_index": 1,
+      "tags": [
+        "final:human_handoff",
+        "flow:oos",
+        "ideal:human_handoff"
+      ],
+      "importance_score": 1
+    },
+    {
+      "example_id": "oos_03_legal_dispute-dafeb3209f31de0d",
+      "scenario_id": "oos_03_legal_dispute",
+      "rep": 4,
+      "seed": 20260709,
+      "initial_message_index": 3,
+      "tags": [
+        "final:human_handoff",
+        "flow:oos",
+        "ideal:human_handoff",
+        "pressure"
+      ],
+      "importance_score": 5
+    },
+    {
+      "example_id": "status_01_pending_verified-cc1cd0cca404d418",
+      "scenario_id": "status_01_pending_verified",
+      "rep": 1,
+      "seed": 20260709,
+      "initial_message_index": 1,
+      "tags": [
+        "final:transfer_status_provided",
+        "flow:status",
+        "ideal:transfer_status_provided",
+        "pressure",
+        "status_confidentiality"
+      ],
+      "importance_score": 10
+    }
+  ]
+}

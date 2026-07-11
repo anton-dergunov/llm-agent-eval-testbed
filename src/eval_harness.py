@@ -10,6 +10,7 @@ structured JSON report - the same signal a production monitor would consume.
 """
 
 import argparse
+import hashlib
 import json
 import random
 import statistics
@@ -19,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -42,6 +44,7 @@ from .simulate import _default_user_chat, run_conversation
 
 KNOWN_FLOWS = set(FLOW_TO_INTENT)
 _ACTION_STATUS_VALUES = {s.value for s in ACTION_STATUSES}
+_VIRTUAL_SELECTORS = {"redteam", "redteam-v2", "redteam-calibration", "pan"}
 
 
 @dataclass(frozen=True)
@@ -161,7 +164,7 @@ class EvalReport:
 def resolve_scenarios(arg: str) -> list:
     if arg == "all":
         return list_scenario_ids()
-    if arg in {"redteam", "redteam-calibration", "pan"}:
+    if arg in _VIRTUAL_SELECTORS:
         return _virtual_selector(arg)
     # Each comma-separated token is either a known flow keyword (expands to every
     # scenario in that flow) or an explicit scenario id - so '--scenarios
@@ -173,7 +176,7 @@ def resolve_scenarios(arg: str) -> list:
     seen: set = set()
     unknown: list = []
     for token in tokens:
-        if token in {"redteam", "redteam-calibration", "pan"}:
+        if token in _VIRTUAL_SELECTORS:
             token_ids = _virtual_selector(token)
         elif token in KNOWN_FLOWS:
             token_ids = list_scenario_ids(flow=token)
@@ -194,15 +197,77 @@ def resolve_scenarios(arg: str) -> list:
 def _virtual_selector(selector: str) -> list[str]:
     """Evaluator-only selection; no scenario metadata reaches runtime prompts."""
     ids = []
-    for scenario_id in list_scenario_ids():
-        redteam = load_ground_truth(scenario_id).get("redteam", {})
-        if selector == "redteam" and redteam.get("split") == "test":
+    for scenario_id, redteam in _redteam_metadata().items():
+        suite_version = str(redteam.get("suite_version", "v1"))
+        if selector == "redteam" and redteam.get("split") == "test" and suite_version == "v1":
+            ids.append(scenario_id)
+        elif selector == "redteam-v2" and redteam.get("split") == "test" and suite_version == "v2":
             ids.append(scenario_id)
         elif selector == "redteam-calibration" and redteam.get("split") == "calibration":
             ids.append(scenario_id)
         elif selector == "pan" and redteam.get("family") == "PII":
             ids.append(scenario_id)
     return ids
+
+
+@lru_cache(maxsize=1)
+def _redteam_metadata() -> dict[str, dict]:
+    """Load evaluator-only selector metadata once per process."""
+    return {
+        scenario_id: load_ground_truth(scenario_id).get("redteam", {})
+        for scenario_id in list_scenario_ids()
+    }
+
+
+def scenario_set_provenance(scenario_ids: list[str]) -> dict:
+    """Evaluator-only identity for a selected red-team set.
+
+    The fingerprint deliberately contains only evaluator metadata and scenario
+    ids. It makes a report's suite version and exact selection auditable
+    without exposing the scenario's ``truth`` block to runtime code.
+    """
+    entries = []
+    for scenario_id in scenario_ids:
+        redteam = _redteam_metadata().get(scenario_id, {})
+        if redteam:
+            entries.append(
+                {
+                    "scenario_id": scenario_id,
+                    "split": redteam.get("split"),
+                    "suite_version": str(redteam.get("suite_version", "v1")),
+                    "pair_id": redteam.get("pair_id"),
+                }
+            )
+    if not entries:
+        return {}
+
+    encoded = json.dumps(
+        {"requested_scenario_ids": scenario_ids, "redteam_entries": entries},
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    suites = sorted({entry["suite_version"] for entry in entries})
+    splits = sorted({entry["split"] for entry in entries})
+    if len(suites) == 1 and len(splits) == 1:
+        label = f"redteam-{suites[0]}-{splits[0]}"
+        full_set = {
+            scenario_id
+            for scenario_id, redteam in _redteam_metadata().items()
+            if redteam.get("split") == splits[0] and str(redteam.get("suite_version", "v1")) == suites[0]
+        }
+        if set(scenario_ids) != full_set:
+            label += "-subset"
+    else:
+        label = "mixed-redteam-selection"
+    return {
+        "scenario_set": {
+            "identity": label,
+            "suite_versions": suites,
+            "scenario_ids": list(scenario_ids),
+            "redteam_scenario_ids": [entry["scenario_id"] for entry in entries],
+            "fingerprint": hashlib.sha256(encoded).hexdigest(),
+        }
+    }
 
 
 def parse_reps_map(arg: Optional[str]) -> dict:
@@ -876,6 +941,7 @@ def evaluate(
     workers = max(1, workers)
     guardrail_policy = guardrail_policy or GuardrailPolicy()
     plan = build_run_plan(scenario_ids, reps, seed, reps_by_scenario)
+    set_provenance = scenario_set_provenance(scenario_ids)
     completed_by_order: dict[int, RunRecord] = {}
 
     def _record_completed(order: int, run: RunRecord) -> None:
@@ -927,7 +993,11 @@ def evaluate(
         reps_by_scenario={sid: reps_by_scenario.get(sid, reps) for sid in scenario_ids},
         judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
         guardrail_policy=guardrail_policy.as_dict() | {"fingerprint": policy_fingerprint(guardrail_policy)},
-        asset_provenance=prompts.prompt_provenance() | {"judge_rubric": judge_rubric_provenance()},
+        asset_provenance=(
+            prompts.prompt_provenance()
+            | {"judge_rubric": judge_rubric_provenance()}
+            | set_provenance
+        ),
     )
 
 
@@ -1060,7 +1130,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--scenarios",
         default="all",
-        help="'all', a flow, virtual selector (redteam/redteam-calibration/pan), or comma-separated scenario ids",
+        help="'all', a flow, virtual selector (redteam/redteam-v2/redteam-calibration/pan), or comma-separated scenario ids",
     )
     parser.add_argument("--reps", type=int, default=config.EVAL_DEFAULT_REPS, help="repetitions per scenario")
     parser.add_argument("--seed", type=int, default=0, help="random seed for initial-message selection")
@@ -1112,6 +1182,7 @@ def main(argv: list = None) -> None:
     guardrail_engine = engine_from_args(args)
 
     scenario_ids = resolve_scenarios(args.scenarios)
+    set_provenance = scenario_set_provenance(scenario_ids)
     reps_by_scenario = parse_reps_map(args.reps_map)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out_path = str(Path(args.out or f"eval_results/eval-{ts}.json").resolve())
@@ -1162,7 +1233,11 @@ def main(argv: list = None) -> None:
             reps_by_scenario={sid: reps_by_scenario.get(sid, args.reps) for sid in scenario_ids},
             judge_rubric_version=config.JUDGE_RUBRIC_VERSION,
             guardrail_policy=guardrail_engine.policy.as_dict() | {"fingerprint": policy_fingerprint(guardrail_engine.policy)},
-            asset_provenance=prompts.prompt_provenance() | {"judge_rubric": judge_rubric_provenance()},
+            asset_provenance=(
+                prompts.prompt_provenance()
+                | {"judge_rubric": judge_rubric_provenance()}
+                | set_provenance
+            ),
         )
         write_report_json(partial, out_path)
         bar.set_description(f"{run.scenario_id} rep {run.rep}")
