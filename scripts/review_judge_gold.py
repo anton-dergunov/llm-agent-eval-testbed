@@ -847,15 +847,18 @@ def render_context_audit_html(run: dict) -> str:
     return "\n".join(card for card in cards if card) or "No knowledge-base context entered the bot context window."
 
 
-def provenance_text(run: dict) -> str:
+def provenance_text(run: dict, args: argparse.Namespace) -> str:
     historical = run.get("asset_provenance", {}).get("judge_rubric", {})
     active = judge_rubric_provenance()
     bot = run.get("asset_provenance", {}).get("bot_prompt", {})
     return (
+        f"**Sample:** `{args.sample_id}` "
+        f"**Labels:** `{args.labels}` "
+        f"**Reports:** `{', '.join(args.reports)}` "
         f"**Transcript prompt:** `{bot.get('id', run.get('prompt_version', 'unknown'))}` "
-        f"`{bot.get('content_hash', 'hash unavailable')}`  \\n+"
+        f"`{bot.get('content_hash', 'hash unavailable')}` "
         f"**Historical judge rubric:** `{historical.get('id', run.get('judge_rubric_version', 'unknown'))}` "
-        f"`{historical.get('content_hash', 'hash unavailable')}`  \\n+"
+        f"`{historical.get('content_hash', 'hash unavailable')}` "
         f"**Human labeling rubric:** `{active['id']}` `{active['content_hash']}`"
     )
 
@@ -936,8 +939,6 @@ def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> lis
         run = example.get("run", {})
         label = (
             f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']}"
-            f" · Ideal: {run.get('checks', {}).get('ideal_outcome', 'n/a')}"
-            f" · Final: {run.get('final_outcome', 'none')}"
         )
         choices.append((label, example["example_id"]))
     return choices
@@ -1040,7 +1041,7 @@ class LabelingApp:
                 judge_yaml,
                 component_update(visible=judge_visible),
                 render_context_audit_html(example["run"]),
-                provenance_text(example["run"]),
+                provenance_text(example["run"], self.args),
             ]
         )
         return outputs
@@ -1163,8 +1164,7 @@ def build_app(args: argparse.Namespace):
             judge_code = gr.Code(language="yaml", show_label=False)
 
         metadata = gr.Markdown(
-            f"sample `{args.sample_id}` · labels `{args.labels}` · rubric `{config.JUDGE_RUBRIC_VERSION}` · "
-            f"reports `{', '.join(args.reports)}`",
+            provenance_text({}, args),
             elem_classes=["pager-note"],
         )
         with gr.Row(elem_classes=["fullscreen-row"]):

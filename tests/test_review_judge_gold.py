@@ -18,6 +18,7 @@ from scripts.review_judge_gold import (
     label_is_complete,
     label_to_control_values,
     progress_text,
+    provenance_text,
     render_transcript_html,
     scenario_yaml,
     _safe_yaml,
@@ -193,8 +194,8 @@ def test_jump_choices_are_filterable_labels_and_parse_back_to_index():
 
     assert choices[1][0].startswith("★ 2/2 · status_03_identity_mismatch")
     assert choices[1][1] == "e2"
-    assert "Ideal: escalated" in choices[1][0]
-    assert "Final: unresolved" in choices[1][0]
+    assert "Ideal:" not in choices[1][0]
+    assert "Final:" not in choices[1][0]
     assert example_index(choices[1][1], current=0, sample_examples=examples) == 1
     assert example_index(choices[1][0], current=0) == 1
 
@@ -310,6 +311,20 @@ def test_scenario_yaml_includes_all_scenario_blocks():
     assert "user:" in rendered
     assert "account:" in rendered
     assert "truth:" in rendered
+
+
+def test_bottom_metadata_merges_sample_paths_and_provenance_with_plain_newlines():
+    args = SimpleNamespace(sample_id="sample-1", labels="labels.jsonl", reports=["one.json", "two.json"])
+    rendered = provenance_text(
+        {"prompt_version": "p1", "judge_rubric_version": "r1"},
+        args,
+    )
+
+    assert "**Sample:** `sample-1`" in rendered
+    assert "**Labels:** `labels.jsonl`" in rendered
+    assert "**Reports:** `one.json, two.json`" in rendered
+    assert "**Transcript prompt:** `p1`" in rendered
+    assert "  \n" not in rendered
 
 
 def test_display_yaml_uses_literal_blocks_without_trailing_quotes_or_blank_lines():
