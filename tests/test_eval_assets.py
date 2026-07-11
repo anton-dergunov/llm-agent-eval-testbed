@@ -69,3 +69,16 @@ def test_inline_context_uses_exact_persisted_snapshot():
     assert "exact search payload" not in rendered
     assert "exact chunk payload" in rendered
     assert "#f4f1fb" in __import__("scripts.review_judge_gold", fromlist=["CSS"]).CSS
+
+
+def test_inline_context_uses_the_shared_yaml_display_format():
+    rendered = render_retrieval_context(
+        {"retrieved_chunks": [{"id": "KB-1", "text": "First line\nSecond line\n"}]}
+    )
+
+    assert '<span class="nt">text</span>' in rendered
+    assert "|-" in rendered
+    assert "First line" in rendered and "Second line" in rendered
+    assert "text: '" not in rendered
+    assert 'class="retrieval-yaml"' in rendered
+    assert '<span class="nt">text</span>' in rendered

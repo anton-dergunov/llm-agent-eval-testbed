@@ -17,6 +17,9 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers.data import YamlLexer
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -193,7 +196,11 @@ footer, .api-info, .built-with, .show-api { display: none !important; }
   padding: 8px 10px;
 }
 .retrieval-context summary { cursor: pointer; font-size: 13px; font-weight: 750; }
-.retrieval-context pre { margin: 7px 0 0; overflow-x: auto; white-space: pre-wrap; }
+.retrieval-context pre { margin: 7px 0 0; overflow-x: auto; font-size: 12px; white-space: pre-wrap; }
+.retrieval-yaml .nt { color: #5b3b9b; font-weight: 650; }
+.retrieval-yaml .p { color: #6b6478; }
+.retrieval-yaml .s, .retrieval-yaml .l, .retrieval-yaml .no { color: #1d5b49; }
+.retrieval-yaml .c { color: #7b7486; font-style: italic; }
 .diag-table {
   border-collapse: collapse;
   width: 100%;
@@ -694,8 +701,29 @@ def label_to_control_values(label: dict | None) -> tuple[str, list[str], list[st
     return verdict_value, dimension_states, scores
 
 
+class _DisplayYamlDumper(yaml.SafeDumper):
+    """Use readable literal blocks for the transcript/context viewer."""
+
+
+def _display_string(dumper: yaml.Dumper, value: str):
+    if "\n" in value:
+        # `|-` preserves the content while avoiding a visually misleading empty
+        # line and closing quote in the viewer.
+        return dumper.represent_scalar("tag:yaml.org,2002:str", value.rstrip("\n"), style="|")
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value)
+
+
+_DisplayYamlDumper.add_representer(str, _display_string)
+
+
 def _safe_yaml(obj: Any) -> str:
-    return yaml.safe_dump(obj, sort_keys=False, allow_unicode=True, width=100)
+    """Shared formatter for Full scenario YAML and inline retrieved chunks."""
+    return yaml.dump(obj, Dumper=_DisplayYamlDumper, sort_keys=False, allow_unicode=True, width=100)
+
+
+def _highlight_yaml(obj: Any) -> str:
+    """Use YAML syntax highlighting in the HTML transcript and audit panels."""
+    return highlight(_safe_yaml(obj), YamlLexer(), HtmlFormatter(nowrap=True))
 
 
 def _json_line(obj: Any) -> str:
@@ -785,7 +813,7 @@ def render_retrieval_context(record: dict) -> str:
     title = f"Retrieved knowledge sent to bot · {len(chunks)} chunk(s)"
     return (
         '<details class="retrieval-context" open>'
-        f"<summary>{html.escape(title)}</summary><pre>{html.escape(_safe_yaml(chunks))}</pre></details>"
+        f'<summary>{html.escape(title)}</summary><pre class="retrieval-yaml">{_highlight_yaml(chunks)}</pre></details>'
     )
 
 

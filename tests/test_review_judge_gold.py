@@ -20,6 +20,7 @@ from scripts.review_judge_gold import (
     progress_text,
     render_transcript_html,
     scenario_yaml,
+    _safe_yaml,
     toggle_guide,
 )
 from src.judge import JUDGE_DIMENSIONS, judge_rubric
@@ -309,3 +310,11 @@ def test_scenario_yaml_includes_all_scenario_blocks():
     assert "user:" in rendered
     assert "account:" in rendered
     assert "truth:" in rendered
+
+
+def test_display_yaml_uses_literal_blocks_without_trailing_quotes_or_blank_lines():
+    rendered = _safe_yaml({"text": "First line\nSecond line\n"})
+
+    assert "text: |-" in rendered
+    assert "First line\n  Second line" in rendered
+    assert "'" not in rendered
