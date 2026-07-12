@@ -761,6 +761,20 @@ def main(argv: list[str] | None = None) -> None:
         examples = filter_examples_by_manifest(examples, manifest)
     labels = load_latest_labels(args.labels, sample_id=args.sample_id)
     rescored = rescore_examples(examples) if args.rescore_judge else None
+    if rescored is not None and args.out:
+        # Persist the raw rescored judge outputs beside the report: they cost API calls
+        # to produce and cannot be regenerated after provider access ends.
+        sidecar = Path(args.out).with_name(Path(args.out).stem + "-rescored-judge.json")
+        write_json(
+            {
+                "created_at": utc_now(),
+                "sample_id": args.sample_id,
+                "judge_model": config.JUDGE_MODEL,
+                "judge_rubric_version": config.JUDGE_RUBRIC_VERSION,
+                "judge_outputs": rescored,
+            },
+            sidecar,
+        )
     report = build_calibration_report(
         examples,
         labels,

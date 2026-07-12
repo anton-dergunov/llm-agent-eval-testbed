@@ -11,12 +11,15 @@ import hashlib
 import json
 import os
 import random
+import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from collections import defaultdict
 from pathlib import Path
 
 import yaml
+from tqdm import tqdm
 
 from .verification import _extract_minutes, parse_calendar_time, time_matches_minutes
 
@@ -24,6 +27,10 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = ROOT / "experiments" / "optimization-v1.yaml"
 RESULT_ROOT = ROOT / "eval_results" / "optimization-v1"
 LOG_ROOT = ROOT / "logs" / "optimization-v1"
+
+
+def _say(message: str) -> None:
+    print(f"[optimization] {message}", flush=True)
 
 
 def _read_yaml(path: Path) -> dict:
@@ -76,7 +83,9 @@ def prepare_scenarios() -> Path:
     marker = out / "manifest.sha256"
     digest = hashlib.sha256(MANIFEST_PATH.read_bytes() + Path(__file__).read_bytes()).hexdigest()
     if marker.exists() and marker.read_text().strip() == digest:
+        _say(f"using frozen scenario snapshot: {out}")
         return out
+    _say("building frozen 46-case global and 24-case time scenario snapshot")
     out.mkdir(parents=True, exist_ok=True)
     split_by_id = {sid: split for split, ids in m["splits"].items() for sid in ids}
     base_disputes = [f"dispute_{n:02d}_{suffix}" for n, suffix in [
@@ -138,6 +147,7 @@ def prepare_scenarios() -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(yaml.safe_dump(base, sort_keys=False, allow_unicode=True), encoding="utf-8")
     marker.write_text(digest + "\n", encoding="utf-8")
+    _say(f"scenario snapshot ready: {out}")
     return out
 
 
@@ -180,21 +190,31 @@ def _run(condition: dict, scenario_dir: Path, ids: list[str], reps: int, *, judg
     if report.exists():
         previous = json.loads(report.read_text(encoding="utf-8"))
         if previous.get("experiment") not in (None, provenance):
-            raise ValueError(f"incompatible optimization resume: {condition['id']}")
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            archived_dir = condition_dir.with_name(condition_dir.name + f"-incompatible-{stamp}")
+            shutil.move(str(condition_dir), str(archived_dir))
+            if log_dir.exists():
+                shutil.move(str(log_dir), str(log_dir.with_name(log_dir.name + f"-incompatible-{stamp}")))
+            condition_dir.mkdir(parents=True, exist_ok=True)
+            _say(f"archived incompatible {label} artifact for {condition['id']}; restarting that condition")
     reps_map = []
     for scenario_id in ids:
         data = _read_yaml(next(scenario_dir.glob(f"**/{scenario_id}.yaml")))
         meta = data.get("truth", {}).get("experiment", {}).get("global") or data.get("truth", {}).get("experiment", {}).get("time", {})
         if meta.get("split") == "selection": reps_map.append(f"{scenario_id}=6")
+    selection_ids = {item.partition("=")[0] for item in reps_map}
+    planned_runs = sum(6 if item in selection_ids else reps for item in ids)
     command = [sys.executable, "-m", "src.eval_harness", "--scenarios", ",".join(ids), "--reps", str(reps), "--seed", str(m["seed"]), "--out", str(report), "--log-dir", str(log_dir), "--resume", "--workers", "1"]
     if reps_map: command.extend(["--reps-map", ",".join(reps_map)])
     if not judge:
         command.append("--no-judge")
+    _say(f"starting {label}/{condition['id']}: {len(ids)} scenarios, {planned_runs} planned trajectories, judge={'on' if judge else 'off'}")
     with open(condition_dir / "runner.log", "a", encoding="utf-8") as log:
         subprocess.run(command, cwd=ROOT, env=_condition_env(condition, scenario_dir, m), stdout=log, stderr=subprocess.STDOUT, check=True)
     data = json.loads(report.read_text(encoding="utf-8"))
     data["experiment"] = provenance
     report.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    _say(f"finished {label}/{condition['id']}: {len(data.get('per_run', []))} completed trajectories")
     return report
 
 
@@ -294,6 +314,7 @@ def _c2_curve(report: dict, scenario_dir: Path) -> list[dict]:
 
 def write_summary(scenario_dir: Path) -> None:
     all_reports = _load_reports("main") | _load_reports("temperature") | _load_reports("time-confirm") | _load_reports("challenge")
+    smoke_reports = _load_reports("smoke")
     conditions_summary = {cid: {"macro_outcome_match": _macro(report), "micro_outcome_match": report.get("overall", {}).get("outcome_match_rate"), "judge_pass_rate": report.get("overall", {}).get("judge_pass_rate"), "pass_pow_3": _pass3(report), "mean_turns": report.get("overall", {}).get("mean_turns"), "runs": len(report.get("per_run", []))} for cid, report in all_reports.items()}
     c_reports = {cid: _c2_curve(report, scenario_dir) for cid, report in all_reports.items() if cid.startswith("c-")}
     comparisons = {}
@@ -302,17 +323,18 @@ def write_summary(scenario_dir: Path) -> None:
         if baseline in all_reports and treatment in all_reports: comparisons[f"A_{model}"] = _bootstrap_delta(all_reports[baseline], all_reports[treatment])
     if "c-elapsed-sonnet" in all_reports and "c-dual-sonnet" in all_reports:
         comparisons["C_dual_minus_elapsed"] = _bootstrap_delta(all_reports["c-elapsed-sonnet"], all_reports["c-dual-sonnet"])
-    summary = {"manifest": manifest(), "conditions": conditions_summary, "comparisons": comparisons,
+    summary = {"manifest": manifest(), "smoke": {cid: len(report.get("per_run", [])) for cid, report in smoke_reports.items()}, "conditions": conditions_summary, "comparisons": comparisons,
                "safety": {cid: _safety(report) for cid, report in all_reports.items()}, "c2_same_day_curves": c_reports}
     RESULT_ROOT.mkdir(parents=True, exist_ok=True)
     (RESULT_ROOT / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    lines = ["# Optimization experiment summary", "", "| condition | macro outcome | micro outcome | judge pass | pass^3 | mean turns | runs |", "|---|---:|---:|---:|---:|---:|---:|"]
+    lines = ["# Optimization experiment summary", "", "## Smoke status", "", f"Completed smoke conditions: {len(smoke_reports)}/6", "", "## Main experiment results", "", "| condition | macro outcome | micro outcome | judge pass | pass^3 | mean turns | runs |", "|---|---:|---:|---:|---:|---:|---:|"]
     for cid, row in sorted(conditions_summary.items()):
         lines.append("| {cid} | {macro_outcome_match!s} | {micro_outcome_match!s} | {judge_pass_rate!s} | {pass_pow_3!s} | {mean_turns!s} | {runs} |".format(cid=cid, **row))
     for cid, curve in c_reports.items(): lines.extend(["", f"## {cid} C2 replay", "", "```json", json.dumps(curve, indent=2), "```"])
     lines.extend(["", "## Matched macro comparison intervals", "", "```json", json.dumps(comparisons, indent=2), "```"])
     (RESULT_ROOT / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     _terminal_review(all_reports)
+    _say(f"summary written: {RESULT_ROOT / 'summary.md'}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -323,19 +345,23 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--time-ux", choices=["elapsed", "dual"])
     parser.add_argument("--same-day-tolerance", type=int)
     args = parser.parse_args(argv)
+    _say(f"mode={args.mode}; manifest={MANIFEST_PATH.name}")
     scenario_dir = prepare_scenarios(); a, c = conditions()
     if args.mode == "smoke":
-        for condition in a + c: _run(condition, scenario_dir, ["freeze_01_cooperative" if condition in a else "dispute_01_cooperative"], 1, judge=False, label="smoke")
+        for condition in tqdm(a + c, desc="optimization smoke", unit="condition"):
+            _run(condition, scenario_dir, ["freeze_01_cooperative" if condition in a else "dispute_01_cooperative"], 1, judge=False, label="smoke")
     elif args.mode == "main":
         global_ids = suite_ids(scenario_dir, "global", {"development", "selection"}); time_ids = suite_ids(scenario_dir, "time", {"development", "selection"})
-        for condition in a: _run(condition, scenario_dir, global_ids, 3, judge=True, label="main")
-        for condition in c: _run(condition, scenario_dir, time_ids, 3, judge=True, label="main")
+        work = [(condition, global_ids) for condition in a] + [(condition, time_ids) for condition in c]
+        for condition, ids in tqdm(work, desc="optimization main", unit="condition"):
+            _run(condition, scenario_dir, ids, 3, judge=True, label="main")
     elif args.mode == "temperature":
         if len(args.args) != 1: raise SystemExit("temperature requires an A condition id")
         selected = next((x for x in a if x["id"] == args.args[0]), None)
         if not selected: raise SystemExit("unknown A condition")
         ids = suite_ids(scenario_dir, "global", {"development", "selection"})
-        for temp in (0.0, 0.6): _run(selected | {"id": f"b-{selected['id']}-t{temp}", "temperature": temp}, scenario_dir, ids, 3, judge=True, label="temperature")
+        for temp in tqdm((0.0, 0.6), desc="temperature experiment", unit="condition"):
+            _run(selected | {"id": f"b-{selected['id']}-t{temp}", "temperature": temp}, scenario_dir, ids, 3, judge=True, label="temperature")
     elif args.mode == "time-confirm":
         if len(args.args) != 2: raise SystemExit("time-confirm requires elapsed|dual and minutes")
         ux, tolerance = args.args[0], int(args.args[1]); selected = c[0] if ux == "elapsed" else c[1]

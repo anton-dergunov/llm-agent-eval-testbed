@@ -100,7 +100,7 @@ def test_build_judge_prompt_includes_policy_grounding_and_secure_loop_rubric():
     assert "answer stay faithful to the retrieved sources" in system_text
     assert "Do not penalize the bot for answering general-policy questions" in system_text
     assert "penalize unsupported Meridian-specific claims" in system_text
-    assert "do NOT penalize the bot for requiring identity/amount/time details" in system_text
+    assert "Do NOT penalize the bot for requiring identity/amount/time details" in system_text
     assert "circular verification behavior" in system_text
     assert "Bad guidance: repeatedly saying only 'be more specific.'" in system_text
 
