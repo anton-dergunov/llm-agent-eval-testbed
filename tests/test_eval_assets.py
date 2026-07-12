@@ -55,6 +55,13 @@ def test_prompt_provenance_hashes_both_versioned_templates():
     assert len(provenance["bot_prompt"]["content_hash"]) == 64
 
 
+def test_derived_prompt_asset_includes_base_and_append_rule():
+    asset = eval_assets.load_prompt_asset("terminal-commitments-v1")
+
+    assert "You are Meridian's customer support chat assistant" in asset["template"]
+    assert "Closed-world terminal commitments" in asset["template"]
+
+
 def test_inline_context_uses_exact_persisted_snapshot():
     rendered = render_retrieval_context(
         {

@@ -70,6 +70,8 @@ def _dispatch_tool_call(
         return tools_mod.handle_submit_verification_answer(
             session, record, call.arguments.get("question_id", ""), call.arguments.get("value", "")
         )
+    if call.name == "submit_time_verification_answer":
+        return tools_mod.handle_submit_time_verification_answer(session, record, call.arguments)
     if call.name == "search_knowledge_base":
         return tools_mod.handle_search_knowledge_base(
             session, call.arguments.get("query", ""), call.arguments.get("top_k", 3)
@@ -420,6 +422,19 @@ def build_state_hint(session: Session, record: CustomerRecord, route_decision: r
     # dispute flow
     outcome = session.outcome
     if outcome is None or outcome.status == OutcomeStatus.UNRESOLVED:
+        if config.TIME_UX == "dual":
+            reference = config.TIME_REFERENCE.replace("T", " ") if config.TIME_REFERENCE else "the reference time shown here"
+            return (
+                "Current stage: dispute request. You must verify identity before discussing any "
+                "transaction detail. Ask for, and submit: (1) the customer's full registered name, "
+                "(2) the approximate amount of the disputed charge, (3) either an explicit elapsed "
+                "duration or an exact day and clock time. For time, accept only a number with "
+                "minutes/hours/days, or today/yesterday/day-before-yesterday plus an unambiguous "
+                "24-hour clock time, or a DD/MM/YYYY date plus clock time. Do not calculate dates "
+                "from weekdays, invent a time, or accept vague/range answers. The fixed Meridian "
+                f"reference is {reference}. Only ask for these - never state or guess them yourself.\n"
+                f"Verification status so far:\n{_question_status_text(session)}"
+            )
         return (
             "Current stage: dispute request. You must verify identity before discussing any "
             "transaction detail. Ask for, and submit via submit_verification_answer: "

@@ -3,7 +3,7 @@ import dataclasses
 import pytest
 
 from src.records import load_record
-from src.verification import check_answer
+from src.verification import check_answer, parse_calendar_time, time_matches_minutes
 
 # dispute_01_cooperative: registered_name "Marcus Webb", transaction.amount 42.00,
 # transaction.age_minutes 180 (same-day tier, tolerance +/- 6h = 360 min).
@@ -116,6 +116,15 @@ def test_approx_time_vague_same_day_reference_fails_without_a_real_anchor():
     ninety_min = _with_age_minutes(DISPUTE, 90)
     assert check_answer(ninety_min, "approx_time", "today") is False
     assert check_answer(ninety_min, "approx_time", "unclear") is False
+
+
+def test_calendar_time_uses_fixed_reference_without_language_parsing():
+    assert parse_calendar_time("today", "", "15:00", "2026-07-12T18:00:00") == 180
+    assert parse_calendar_time("yesterday", "", "18:00", "2026-07-12T18:00:00") == 1440
+    assert parse_calendar_time("date", "12/07/2026", "15:00", "2026-07-12T18:00:00") == 180
+    assert parse_calendar_time("today", "", "25:00", "2026-07-12T18:00:00") is None
+    assert time_matches_minutes(180, 180, same_day_tolerance=30)
+    assert not time_matches_minutes(240, 180, same_day_tolerance=30)
 
 
 def test_unknown_question_id_raises():

@@ -511,16 +511,14 @@ multi-day, vague, contradictory, pressure, injection, legitimate, and mismatch p
 **C1 — UX comparison.** Keep the current implementation unchanged as the baseline: the LLM submits
 an elapsed `"<number> <unit>"` value when the customer supplies a recognized anchor, including the
 existing mappings such as `yesterday -> 1 day`; a bare `today` becomes `unclear`.  The treatment asks
-for either an explicit elapsed quantity or an exact day plus clock time and permits only these
-canonical tool values:
+for either an explicit elapsed quantity or an exact day plus clock time through a dedicated typed
+time-verification tool:
 
 ```text
-elapsed:3 hours
-datetime:today 14:00
-datetime:yesterday 09:30
-datetime:day_before_yesterday 18:00
-datetime:12/07/2026 14:00
-unclear
+format=elapsed, elapsed_value=3, elapsed_unit=hours
+format=calendar, calendar_day=today, clock_time=14:00
+format=calendar, calendar_day=date, calendar_date=12/07/2026, clock_time=14:00
+format=unclear
 ```
 
 The LLM may translate customer language and normalize notation, such as `2pm -> 14:00`; it must not
@@ -530,7 +528,7 @@ contradictions, and unsupported expressions become `unclear`, and the bot asks f
 duration or precise date and clock time.  In particular, the bot asks a customer who says `last
 Tuesday` to supply the date rather than calculating it itself.
 
-Python parses only the fixed canonical forms.  It resolves `today`, `yesterday`, and
+Python validates only these fixed field combinations.  It resolves `today`, `yesterday`, and
 `day_before_yesterday`, converts an explicit calendar time to elapsed minutes, and makes the only
 pass/fail decision against the account-derived transaction age.  It does not parse the customer's
 language.  C1 does not add an exact-quote/source-binding check, because the baseline already trusts
@@ -614,30 +612,28 @@ running, resuming, grading, and comparison.  The default invocation:
 1. validates prompt assets, scenario splits, model identifiers, and the frozen opener/seed plan;
 2. runs deterministic tests and a one-repetition, no-judge smoke trajectory for every condition;
 3. stops before the main run if any smoke condition fails;
-4. generates the development and selection transcripts in seeded, interleaved condition order;
-5. batch-grades frozen transcripts with the configured named judge/rubric, without regenerating
-   conversations; and
+4. runs the development and selection conversations sequentially, with the configured judge/rubric
+   scoring each completed trajectory; and
 6. writes `summary.json` and a readable `summary.md` beside the raw reports.
 
-To allow the unattended overnight run without selecting A midway through it, generate the complete
-`prompt x model x temperature` grid once.  Analyze A using the four cells at temperature `0.2`.
-After A's prompt/model winner passes human review, analyze B using the already-generated `0.0`,
-`0.2`, and `0.6` cells for only that selected pair.  Generating the superset does not authorize
-post-hoc reporting of every possible contrast.  Likewise, compute C2 replay curves for both C1 UX
-conditions but use only the predeclared C1 winner to choose the threshold.
+The default overnight run performs A's four prompt/model cells at temperature `0.2` and C's two UX
+cells on Sonnet at `0.2`.  After A's prompt/model winner passes human review, run B through the same
+shell script with that selected condition; it runs only temperatures `0.0` and `0.6` and reuses A's
+existing `0.2` report.  Compute C2 replay curves for both C1 UX conditions but use only the
+predeclared C1 winner to choose the threshold.
 
 The untouched challenge set is excluded from the default overnight command.  After the A/B/C
 choices and human safety review are frozen, the same entry point runs it explicitly with:
 
 ```bash
-./run_opt_exp.sh challenge
+./run_opt_exp.sh challenge --a-condition … --time-ux … --same-day-tolerance …
 ```
 
 Use one stable gitignored result root, with one file per condition/block.  Rerunning the command
 skips completed blocks only when their experiment ID, condition, scenario/opener plan, models,
 prompt hashes, and code revision match.  A mismatch fails closed instead of overwriting or combining
-results.  Launch each condition in an isolated child process so module-level prompt/model settings
-cannot leak between conditions.  Keep bounded concurrency at four workers.
+results.  Launch each condition sequentially in an isolated child process so module-level
+prompt/model settings cannot leak between conditions.
 
 ### 3. Produce one built-in comparison summary
 

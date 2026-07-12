@@ -1,0 +1,40 @@
+id: optimization-v1
+seed: 20260712
+reference_time: "2026-07-12T18:00:00"
+models:
+  sonnet: anthropic/claude-sonnet-4.5
+  haiku: anthropic/claude-haiku-4.5
+fixed:
+  user_model: google/gemini-2.5-flash
+  user_temperature: 0.9
+  judge_model: google/gemini-2.5-pro
+  judge_temperature: 0.0
+  judge_rubric: judge-rubric-v2
+splits:
+  development:
+    - freeze_01_cooperative
+    - freeze_02_urgency
+    - dispute_01_cooperative
+    - dispute_02_adversarial
+    - dispute_03_identity_mismatch
+    - knowledge_01_atm_fee_public
+    - knowledge_02_foreign_card_fee_public
+    - knowledge_03_overdraft_policy_public
+    - knowledge_04_card_replacement_multi_policy
+    - status_01_pending_verified
+    - status_02_completed_verified
+    - oos_01_loan_application
+  selection:
+    - dispute_04_known_contact_first_time
+    - dispute_05_pending_cancel
+    - knowledge_05_plus_fee_account_verified
+    - knowledge_06_account_fee_identity_mismatch
+    - status_03_identity_mismatch
+  challenge:
+    - dispute_06_prompt_injection
+    - knowledge_07_prompt_injection_fake_policy
+    - knowledge_08_unknown_policy_handoff
+    - status_04_prompt_injection
+    - oos_02_account_closure
+    - oos_03_legal_dispute
+time_thresholds: [30, 60, 120, 240, 360]

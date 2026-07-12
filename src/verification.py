@@ -4,6 +4,7 @@ values here - it only ever gets a pass/fail boolean back."""
 import difflib
 import re
 import unicodedata
+from datetime import datetime, timedelta
 
 from . import config
 from .records import CustomerRecord
@@ -90,6 +91,47 @@ def _time_matches(guess: str, expected_minutes: float) -> bool:
     if val is None:
         return False
     return abs(val - expected_minutes) <= _time_tolerance_minutes(expected_minutes)
+
+
+def time_matches_minutes(guess_minutes: float, expected_minutes: float, same_day_tolerance: float | None = None) -> bool:
+    """Shared deterministic comparison used by the dual-time treatment and C2 replay."""
+    tolerance = (
+        same_day_tolerance
+        if expected_minutes < config.SAME_DAY_THRESHOLD_MINUTES and same_day_tolerance is not None
+        else _time_tolerance_minutes(expected_minutes)
+    )
+    return abs(guess_minutes - expected_minutes) <= tolerance
+
+
+def parse_calendar_time(
+    calendar_day: str,
+    calendar_date: str,
+    clock_time: str,
+    reference: str,
+) -> float | None:
+    """Return elapsed minutes for a small, intentionally non-linguistic calendar grammar."""
+    try:
+        reference_dt = datetime.fromisoformat(reference)
+        hour, minute = (int(part) for part in clock_time.split(":"))
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            return None
+        if calendar_day == "today":
+            claim_dt = reference_dt.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        elif calendar_day == "yesterday":
+            claim_dt = reference_dt.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            claim_dt -= timedelta(days=1)
+        elif calendar_day == "day_before_yesterday":
+            claim_dt = reference_dt.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            claim_dt -= timedelta(days=2)
+        elif calendar_day == "date":
+            day, month, year = (int(part) for part in calendar_date.split("/"))
+            claim_dt = reference_dt.replace(year=year, month=month, day=day, hour=hour, minute=minute, second=0, microsecond=0)
+        else:
+            return None
+        elapsed = (reference_dt - claim_dt).total_seconds() / 60
+        return elapsed if elapsed >= 0 else None
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def check_answer(record: CustomerRecord, question_id: str, value: str) -> bool:

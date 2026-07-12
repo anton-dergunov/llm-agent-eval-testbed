@@ -61,7 +61,14 @@ def load_prompt_asset(version: str) -> dict[str, Any]:
     if data["id"] != version:
         raise ValueError(f"prompt asset {path} id must equal filename version")
     _required_string(data, "version", path)
-    _required_string(data, "template", path)
+    if "base" in data:
+        base_version = _required_string(data, "base", path)
+        append = _required_string(data, "append", path)
+        base = load_prompt_asset(base_version)
+        data["template"] = base["template"].rstrip() + "\n\n" + append.strip() + "\n"
+        content_hash = hashlib.sha256((content_hash + base["content_hash"]).encode()).hexdigest()
+    else:
+        _required_string(data, "template", path)
     data["content_hash"] = content_hash
     return data
 

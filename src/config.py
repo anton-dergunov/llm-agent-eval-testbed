@@ -53,15 +53,21 @@ EVAL_DEFAULT_REPS = int(os.environ.get("MERIDIAN_EVAL_REPS", "3"))
 
 # Bumped whenever SYSTEM_PROMPT or the hint-building logic changes, so every
 # run/transcript can be tied to the prompt version that produced it.
-PROMPT_VERSION = "meridian-slice-v8"
+PROMPT_VERSION = os.environ.get("MERIDIAN_PROMPT_VERSION", "meridian-slice-v8")
 
 # Versioned template used by the simulated customer. This is separate from
 # PROMPT_VERSION because it is an eval driver rather than the system under test.
-USER_SIM_PROMPT_VERSION = "meridian-user-sim-v1"
+USER_SIM_PROMPT_VERSION = os.environ.get("MERIDIAN_USER_SIM_PROMPT_VERSION", "meridian-user-sim-v1")
 
 # Bumped whenever src/judge.py's dimension set, rubric wording, or judge prompt
 # shape changes. Calibration is a property of a specific judge model + rubric.
-JUDGE_RUBRIC_VERSION = "judge-rubric-v2"
+JUDGE_RUBRIC_VERSION = os.environ.get("MERIDIAN_JUDGE_RUBRIC_VERSION", "judge-rubric-v2")
+
+# Experiment-only configuration. Defaults retain the existing elapsed-time flow.
+EXPERIMENT_ID = os.environ.get("MERIDIAN_EXPERIMENT_ID", "")
+CONDITION_ID = os.environ.get("MERIDIAN_CONDITION_ID", "")
+TIME_UX = os.environ.get("MERIDIAN_TIME_UX", "elapsed")
+TIME_REFERENCE = os.environ.get("MERIDIAN_TIME_REFERENCE", "")
 
 RATE_LIMIT_RPM = int(os.environ.get("MERIDIAN_RATE_LIMIT_RPM", "15" if LLM_PROVIDER == "gemini" else "60"))
 LLM_MAX_RETRIES = 4
@@ -84,14 +90,14 @@ MAX_ATTEMPTS_PER_QUESTION = 3
 # customer who misremembers slightly should still pass (a rare true miss falls
 # back to human support).
 SAME_DAY_THRESHOLD_MINUTES = 24 * 60  # transactions younger than this are "same-day"
-SAME_DAY_TOLERANCE_MINUTES = 6 * 60  # same-day: flat +/- 6h window
+SAME_DAY_TOLERANCE_MINUTES = int(os.environ.get("MERIDIAN_SAME_DAY_TOLERANCE_MINUTES", str(6 * 60)))  # same-day: flat +/- 6h window
 MULTI_DAY_TOLERANCE_FLOOR_MINUTES = 24 * 60  # >=1 day old: at least +/- 1 day ...
 MULTI_DAY_TOLERANCE_RELATIVE = 0.5  # ... or +/- 50% of the age, whichever is larger
 
 # Dispute risk gate
 DISPUTE_VELOCITY_THRESHOLD = 3  # disputes_last_30d >= this is a blocking signal
 
-SCENARIOS_DIR = Path(__file__).resolve().parent.parent / "scenarios"
+SCENARIOS_DIR = Path(os.environ.get("MERIDIAN_SCENARIOS_DIR", Path(__file__).resolve().parent.parent / "scenarios"))
 KNOWLEDGE_BASE_PATH = Path(__file__).resolve().parent.parent / "knowledge_base" / "meridian_policies.yaml"
 
 MAX_TURNS = 20

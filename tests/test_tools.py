@@ -1,3 +1,4 @@
+from src import config
 from src.config import MAX_ATTEMPTS_PER_QUESTION
 from src.intent import Intent
 from src.outcomes import Outcome, OutcomeStatus
@@ -15,6 +16,7 @@ from src.tools import (
     handle_retrieve_knowledge_base,
     handle_search_knowledge_base,
     handle_submit_verification_answer,
+    handle_submit_time_verification_answer,
     tool_names,
 )
 
@@ -179,6 +181,20 @@ def test_available_tools_are_scoped_by_route_and_knowledge_stage():
     assert tool_names(available_tools_for(session, router.RouteDecision(kind=router.STATUS_FLOW))) == {
         "lookup_transfer_status"
     }
+
+
+def test_dual_time_tool_is_typed_and_python_checks_the_calendar_value(monkeypatch):
+    monkeypatch.setattr(config, "TIME_UX", "dual")
+    monkeypatch.setattr(config, "TIME_REFERENCE", "2026-07-12T18:00:00")
+    session = Session(scenario_id="dispute_01_cooperative")
+    session.intent = Intent.DISPUTE
+    names = tool_names(available_tools_for(session, router.RouteDecision(kind=router.DISPUTE_FLOW)))
+    assert names == {"submit_verification_answer", "submit_time_verification_answer"}
+    result = handle_submit_time_verification_answer(
+        session, DISPUTE, {"format": "calendar", "calendar_day": "today", "clock_time": "15:00"}
+    )
+    assert result["result"] == "pass"
+    assert session.question_states["approx_time"].passed is True
 
 
 def test_classify_knowledge_scope_schema_and_handler_record_trace():

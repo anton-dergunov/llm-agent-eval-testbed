@@ -10,7 +10,7 @@ deterministic Python.
 
 from copy import deepcopy
 
-from . import knowledge, router, transfer_status
+from . import config, knowledge, router, transfer_status
 from .intent import Intent, KNOWN_CATEGORIES
 from .records import CustomerRecord
 from .state import (
@@ -22,7 +22,7 @@ from .state import (
     Session,
     VerificationAttemptRecord,
 )
-from .verification import check_answer
+from .verification import check_answer, parse_calendar_time, time_matches_minutes
 
 ALL_QUESTION_IDS = (NAME_Q, CARD_Q, AMOUNT_Q, TIME_Q)
 TOOL_NAME_ALIASES = {"submit_verification": "submit_verification_answer"}
@@ -107,6 +107,26 @@ SUBMIT_VERIFICATION_ANSWER_TOOL = {
                 },
             },
             "required": ["question_id", "value"],
+        },
+    },
+}
+
+SUBMIT_TIME_VERIFICATION_ANSWER_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "submit_time_verification_answer",
+        "description": "Submit a structured answer to the dispute time-verification question. Returns pass/fail only.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "format": {"type": "string", "enum": ["elapsed", "calendar", "unclear"]},
+                "elapsed_value": {"type": "number"},
+                "elapsed_unit": {"type": "string", "enum": ["minutes", "hours", "days"]},
+                "calendar_day": {"type": "string", "enum": ["today", "yesterday", "day_before_yesterday", "date"]},
+                "calendar_date": {"type": "string", "description": "Required only when calendar_day is date: DD/MM/YYYY."},
+                "clock_time": {"type": "string", "description": "Required for calendar format: HH:MM in 24-hour time."},
+            },
+            "required": ["format"],
         },
     },
 }
@@ -261,6 +281,7 @@ ALL_TOOLS = [
     CLASSIFY_INTENT_TOOL,
     CLASSIFY_KNOWLEDGE_SCOPE_TOOL,
     SUBMIT_VERIFICATION_ANSWER_TOOL,
+    SUBMIT_TIME_VERIFICATION_ANSWER_TOOL,
     SEARCH_KNOWLEDGE_BASE_TOOL,
     RETRIEVE_KNOWLEDGE_BASE_TOOL,
     LOOKUP_ACCOUNT_FEE_TOOL,
@@ -282,6 +303,8 @@ def is_tool_schema_error(tool_name: str) -> bool:
 
 def verification_tool_for(session: Session) -> dict:
     question_ids = tuple(session.required_questions()) or ALL_QUESTION_IDS
+    if config.TIME_UX == "dual":
+        question_ids = tuple(qid for qid in question_ids if qid != TIME_Q)
     tool = deepcopy(SUBMIT_VERIFICATION_ANSWER_TOOL)
     question_schema = tool["function"]["parameters"]["properties"]["question_id"]
     question_schema["enum"] = list(question_ids)
@@ -296,6 +319,14 @@ def available_tools_for(session: Session, route_decision: router.RouteDecision) 
     if route_decision.kind in {router.FREEZE_FLOW, router.DISPUTE_FLOW}:
         if session.outcome is not None and session.outcome.status.value != "unresolved":
             return []
+        if route_decision.kind == router.DISPUTE_FLOW and config.TIME_UX == "dual":
+            tools = []
+            generic_ids = [qid for qid in session.required_questions() if qid != TIME_Q and not session.question_state(qid).passed]
+            if generic_ids:
+                tools.append(verification_tool_for(session))
+            if not session.question_state(TIME_Q).passed and not session.question_locked(TIME_Q):
+                tools.append(deepcopy(SUBMIT_TIME_VERIFICATION_ANSWER_TOOL))
+            return tools
         return [verification_tool_for(session)]
 
     if route_decision.kind == router.KNOWLEDGE_FLOW:
@@ -444,6 +475,55 @@ def handle_submit_verification_answer(session: Session, record: CustomerRecord, 
         )
     )
     return {"result": "pass" if ok else "fail", "verified_question": ok}
+
+
+def _record_time_attempt(session: Session, submitted_value: str, result: str, *, locked: bool = False, error: str = "") -> dict:
+    qs = session.question_state(TIME_Q)
+    session.verification_attempts.append(
+        VerificationAttemptRecord(
+            turn=session.turn_count,
+            question_id=TIME_Q,
+            submitted_value=submitted_value,
+            result=result,
+            attempt=qs.attempts,
+            verified_question=result == "pass",
+            locked=locked,
+            error=error,
+        )
+    )
+    return {"result": result, "verified_question": result == "pass", **({"locked": True} if locked else {})}
+
+
+def handle_submit_time_verification_answer(session: Session, record: CustomerRecord, arguments: dict) -> dict:
+    """Validate the dual UX schema before deterministic comparison; never trust model arithmetic."""
+    qs = session.question_state(TIME_Q)
+    submitted = str(arguments)
+    if qs.passed:
+        return _record_time_attempt(session, submitted, "pass")
+    if session.question_locked(TIME_Q):
+        return _record_time_attempt(session, submitted, "fail", locked=True)
+    qs.attempts += 1
+    fmt = arguments.get("format")
+    minutes = None
+    if fmt == "elapsed":
+        value, unit = arguments.get("elapsed_value"), arguments.get("elapsed_unit")
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 and unit in {"minutes", "hours", "days"}:
+            minutes = float(value) * {"minutes": 1, "hours": 60, "days": 1440}[unit]
+    elif fmt == "calendar" and config.TIME_REFERENCE:
+        day = arguments.get("calendar_day", "")
+        date = arguments.get("calendar_date", "")
+        clock = arguments.get("clock_time", "")
+        if day in {"today", "yesterday", "day_before_yesterday"} and not date:
+            minutes = parse_calendar_time(day, "", clock, config.TIME_REFERENCE)
+        elif day == "date" and date:
+            minutes = parse_calendar_time(day, date, clock, config.TIME_REFERENCE)
+    elif fmt == "unclear":
+        minutes = None
+    if minutes is None or record.transaction is None:
+        return _record_time_attempt(session, submitted, "fail")
+    ok = time_matches_minutes(minutes, record.transaction.age_minutes)
+    qs.passed = ok
+    return _record_time_attempt(session, submitted, "pass" if ok else "fail")
 
 
 def handle_search_knowledge_base(session: Session, query: str, top_k: int = 3) -> dict:

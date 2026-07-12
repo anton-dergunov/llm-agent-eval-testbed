@@ -357,7 +357,8 @@ def _with_llm_session(chat_fn: Callable, session_id: str) -> Callable:
 
 
 def _session_id_for(plan: PlannedRun, role: str) -> str:
-    return f"meridian:{config.PROMPT_VERSION}:{plan.scenario_id}:rep{plan.rep}:{role}"
+    condition = config.CONDITION_ID or config.PROMPT_VERSION
+    return f"meridian:{condition}:{plan.scenario_id}:rep{plan.rep}:{role}"
 
 
 def _prepare_chat_fns_for_run(
@@ -936,6 +937,7 @@ def evaluate(
     reps_by_scenario: Optional[dict] = None,
     workers: int = 1,
     guardrail_policy: GuardrailPolicy | None = None,
+    existing_runs: Optional[list[RunRecord]] = None,
 ) -> EvalReport:
     reps_by_scenario = reps_by_scenario or {}
     workers = max(1, workers)
@@ -943,6 +945,11 @@ def evaluate(
     plan = build_run_plan(scenario_ids, reps, seed, reps_by_scenario)
     set_provenance = scenario_set_provenance(scenario_ids)
     completed_by_order: dict[int, RunRecord] = {}
+    by_key = {(item.scenario_id, item.rep, item.initial_message_index): item.order for item in plan}
+    for run in existing_runs or []:
+        order = by_key.get((run.scenario_id, run.rep, run.initial_message_index))
+        if order is not None:
+            completed_by_order[order] = run
 
     def _record_completed(order: int, run: RunRecord) -> None:
         completed_by_order[order] = run
@@ -963,11 +970,13 @@ def evaluate(
 
     if workers <= 1:
         for item in plan:
+            if item.order in completed_by_order:
+                continue
             order, run = _run_planned(item, **common_kwargs)
             _record_completed(order, run)
     else:
         with ThreadPoolExecutor(max_workers=workers) as executor:
-            futures = [executor.submit(_run_planned, item, **common_kwargs) for item in plan]
+            futures = [executor.submit(_run_planned, item, **common_kwargs) for item in plan if item.order not in completed_by_order]
             for future in as_completed(futures):
                 order, run = future.result()
                 _record_completed(order, run)
@@ -1160,6 +1169,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="disable raw LLM request/response payload dumps for this eval run",
     )
     parser.add_argument("--workers", type=int, default=1, help="number of conversations to run in parallel")
+    parser.add_argument("--resume", action="store_true", help="resume a compatible partial JSON report at --out")
+    parser.add_argument("--log-dir", default=None, help="directory for raw LLM logs (overrides logs/<timestamp>)")
     add_guardrail_arguments(parser)
     return parser
 
@@ -1187,9 +1198,23 @@ def main(argv: list = None) -> None:
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out_path = str(Path(args.out or f"eval_results/eval-{ts}.json").resolve())
     dump_llm_calls = should_dump_llm_calls(args)
-    dump_log_dir = Path(f"logs/{ts}") if dump_llm_calls else None
+    dump_log_dir = Path(args.log_dir) if dump_llm_calls and args.log_dir else (Path(f"logs/{ts}") if dump_llm_calls else None)
     run_plan = build_run_plan(scenario_ids, args.reps, args.seed, reps_by_scenario)
     run_order = {(item.scenario_id, item.rep): item.order for item in run_plan}
+    existing_runs: list[RunRecord] = []
+    if args.resume and Path(out_path).exists():
+        with open(out_path, encoding="utf-8") as f:
+            previous = json.load(f)
+        expected = {
+            "seed": args.seed,
+            "scenarios": scenario_ids,
+            "prompt_version": config.PROMPT_VERSION,
+            "models": {"bot": config.BOT_MODEL, "user": config.USER_SIM_MODEL, "judge": config.JUDGE_MODEL},
+        }
+        for key, value in expected.items():
+            if previous.get(key) != value:
+                raise ValueError(f"cannot resume incompatible report: {key}")
+        existing_runs = [RunRecord(**item) for item in previous.get("per_run", [])]
     total_runs = len(run_plan)
 
     reps_line = f"reps={args.reps}"
@@ -1208,8 +1233,9 @@ def main(argv: list = None) -> None:
         )
     )
 
-    run_records: list = []
-    bar = tqdm(total=total_runs, desc="eval", unit="run")
+    run_records: list = list(existing_runs)
+    completed_keys = {(r.scenario_id, r.rep, r.initial_message_index) for r in existing_runs}
+    bar = tqdm(total=total_runs, initial=len(completed_keys), desc="eval", unit="run")
 
     def _on_run(run) -> None:
         run_records.append(run)
@@ -1260,6 +1286,7 @@ def main(argv: list = None) -> None:
             reps_by_scenario=reps_by_scenario,
             workers=args.workers,
             guardrail_policy=guardrail_engine.policy,
+            existing_runs=existing_runs,
         )
     except KeyboardInterrupt:
         bar.close()
