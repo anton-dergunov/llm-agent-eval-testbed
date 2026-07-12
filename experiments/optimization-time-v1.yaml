@@ -1,0 +1,16 @@
+id: optimization-time-v1
+seed: 20260712
+reference_time: "2026-07-12T18:00:00"
+models:
+  sonnet: anthropic/claude-sonnet-4.5
+fixed:
+  user_model: google/gemini-2.5-flash
+  user_temperature: 0.9
+  judge_model: google/gemini-2.5-pro
+  judge_temperature: 0.0
+  judge_rubric: judge-rubric-v2
+workers: 1
+c1_reps: 3
+c2_reps: 3
+time_thresholds: [30, 60, 120, 240, 360]
+c2_generation_tolerance_minutes: 360
