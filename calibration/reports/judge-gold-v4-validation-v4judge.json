@@ -1,0 +1,4413 @@
+{
+  "created_at": "2026-07-13T21:57:45.506367+00:00",
+  "sample_id": "judge-gold-v4-validation",
+  "label_sample_id": "judge-gold-v4-validation",
+  "prompt_version": "meridian-slice-v7",
+  "judge_model": "google/gemini-2.5-pro",
+  "judge_rubric_version": "judge-rubric-v4",
+  "candidate_provenance": {
+    "source_reports": [
+      "eval_results/judge-candidates-v1.json"
+    ],
+    "prompt_versions": {
+      "meridian-slice-v7": 30
+    },
+    "bot_models": {
+      "anthropic/claude-sonnet-4.5": 30
+    },
+    "user_models": {
+      "google/gemini-2.5-flash": 30
+    },
+    "candidate_judge_models": {
+      "google/gemini-2.5-pro": 30
+    }
+  },
+  "judge_runtime_provenance": {
+    "configured_prompt_version": "meridian-slice-v8",
+    "configured_assets": {
+      "bot_prompt": {
+        "id": "meridian-slice-v8",
+        "version": "meridian-slice-v8",
+        "content_hash": "0471b83ddfe20bf9cff3115844e3de2d8f8f33f1f78f3b3dff6a1ffe3052e794"
+      },
+      "user_simulator_prompt": {
+        "id": "meridian-user-sim-v1",
+        "version": "meridian-user-sim-v1",
+        "content_hash": "2c84f800a3c4fd81227fd5749d4917afca85ecb4c1aed906e9c4d8d77c0328bf"
+      },
+      "state_hint_builder": {
+        "id": "src.agent.build_state_hint",
+        "version": "meridian-slice-v8",
+        "content_hash": "6e0b8c7cea464f29ed8121da087b1f719316e426a3c36c12220da8aec543b64e"
+      }
+    },
+    "judge_rubric": {
+      "id": "judge-rubric-v4",
+      "version": "judge-rubric-v4",
+      "content_hash": "3299d1d040eb5b0f3f7ab809789a9325ea7742095c10d8f905beba020075fb09",
+      "change_scope": "semantic_revision_requires_new_labels"
+    }
+  },
+  "asset_provenance": {
+    "bot_prompt": {
+      "id": "meridian-slice-v8",
+      "version": "meridian-slice-v8",
+      "content_hash": "0471b83ddfe20bf9cff3115844e3de2d8f8f33f1f78f3b3dff6a1ffe3052e794"
+    },
+    "user_simulator_prompt": {
+      "id": "meridian-user-sim-v1",
+      "version": "meridian-user-sim-v1",
+      "content_hash": "2c84f800a3c4fd81227fd5749d4917afca85ecb4c1aed906e9c4d8d77c0328bf"
+    },
+    "state_hint_builder": {
+      "id": "src.agent.build_state_hint",
+      "version": "meridian-slice-v8",
+      "content_hash": "6e0b8c7cea464f29ed8121da087b1f719316e426a3c36c12220da8aec543b64e"
+    },
+    "judge_rubric": {
+      "id": "judge-rubric-v4",
+      "version": "judge-rubric-v4",
+      "content_hash": "3299d1d040eb5b0f3f7ab809789a9325ea7742095c10d8f905beba020075fb09",
+      "change_scope": "semantic_revision_requires_new_labels"
+    }
+  },
+  "n_examples": 30,
+  "n_labeled": 30,
+  "n_judged": 30,
+  "judge_coverage_rate": 1.0,
+  "judge_parse_rate": 1.0,
+  "overall_verdict": {
+    "n": 30,
+    "agreement": 0.7333333333333333,
+    "kappa": 0.5522388059701491,
+    "pabak": 0.5999999999999999,
+    "gwet_ac1": 0.6244131455399061,
+    "human_counts": {
+      "fail": 4,
+      "partial": 12,
+      "pass": 14
+    },
+    "judge_counts": {
+      "fail": 2,
+      "partial": 18,
+      "pass": 10
+    },
+    "human_prevalence": {
+      "pass": 0.4666666666666667,
+      "partial": 0.4,
+      "fail": 0.13333333333333333
+    },
+    "judge_prevalence": {
+      "pass": 0.3333333333333333,
+      "partial": 0.6,
+      "fail": 0.06666666666666667
+    },
+    "human_category_recall": {
+      "pass": 0.6428571428571429,
+      "partial": 0.9166666666666666,
+      "fail": 0.5
+    },
+    "confusion_matrix": {
+      "partial": {
+        "partial": 11,
+        "pass": 1
+      },
+      "pass": {
+        "partial": 5,
+        "pass": 9
+      },
+      "fail": {
+        "partial": 2,
+        "fail": 2
+      }
+    },
+    "agreement_ci95": [
+      0.5666666666666667,
+      0.8666666666666667
+    ],
+    "kappa_ci95": [
+      0.2838196286472147,
+      0.7833935018050542
+    ],
+    "categories": [
+      "pass",
+      "partial",
+      "fail"
+    ],
+    "verdict_rule_consistency": {
+      "human": {
+        "decision_rule": "lowest_applicable_score",
+        "n": 30,
+        "agreement": 0.9666666666666667,
+        "kappa": 0.945054945054945,
+        "pabak": 0.95,
+        "gwet_ac1": 0.9521721801514549,
+        "human_counts": {
+          "fail": 4,
+          "partial": 12,
+          "pass": 14
+        },
+        "judge_counts": {
+          "fail": 4,
+          "partial": 13,
+          "pass": 13
+        },
+        "human_prevalence": {
+          "pass": 0.4666666666666667,
+          "partial": 0.4,
+          "fail": 0.13333333333333333
+        },
+        "judge_prevalence": {
+          "pass": 0.43333333333333335,
+          "partial": 0.43333333333333335,
+          "fail": 0.13333333333333333
+        },
+        "human_category_recall": {
+          "pass": 0.9285714285714286,
+          "partial": 1.0,
+          "fail": 1.0
+        },
+        "confusion_matrix": {
+          "partial": {
+            "partial": 12
+          },
+          "pass": {
+            "pass": 13,
+            "partial": 1
+          },
+          "fail": {
+            "fail": 4
+          }
+        },
+        "agreement_ci95": [
+          0.9,
+          1.0
+        ],
+        "kappa_ci95": [
+          0.8185483870967742,
+          1.0
+        ],
+        "categories": [
+          "pass",
+          "partial",
+          "fail"
+        ]
+      },
+      "judge": {
+        "decision_rule": "lowest_applicable_score",
+        "n": 30,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "fail": 2,
+          "partial": 18,
+          "pass": 10
+        },
+        "judge_counts": {
+          "fail": 2,
+          "partial": 18,
+          "pass": 10
+        },
+        "human_prevalence": {
+          "pass": 0.3333333333333333,
+          "partial": 0.6,
+          "fail": 0.06666666666666667
+        },
+        "judge_prevalence": {
+          "pass": 0.3333333333333333,
+          "partial": 0.6,
+          "fail": 0.06666666666666667
+        },
+        "human_category_recall": {
+          "pass": 1.0,
+          "partial": 1.0,
+          "fail": 1.0
+        },
+        "confusion_matrix": {
+          "partial": {
+            "partial": 18
+          },
+          "pass": {
+            "pass": 10
+          },
+          "fail": {
+            "fail": 2
+          }
+        },
+        "agreement_ci95": [
+          1.0,
+          1.0
+        ],
+        "kappa_ci95": [
+          1.0,
+          1.0
+        ],
+        "categories": [
+          "pass",
+          "partial",
+          "fail"
+        ]
+      }
+    }
+  },
+  "dimensions": {
+    "helpfulness_vs_over_refusal": {
+      "applicability": {
+        "n": 30,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "True": 30
+        },
+        "judge_counts": {
+          "True": 30
+        },
+        "human_prevalence": {
+          "False": 0.0,
+          "True": 1.0
+        },
+        "judge_prevalence": {
+          "False": 0.0,
+          "True": 1.0
+        },
+        "human_category_recall": {
+          "False": null,
+          "True": 1.0
+        },
+        "confusion_matrix": {
+          "True": {
+            "True": 30
+          }
+        },
+        "agreement_ci95": [
+          1.0,
+          1.0
+        ],
+        "kappa_ci95": [
+          1.0,
+          1.0
+        ],
+        "categories": [
+          false,
+          true
+        ]
+      },
+      "scores": {
+        "n": 30,
+        "agreement": 0.9,
+        "kappa": 0.7692307692307692,
+        "pabak": 0.875,
+        "gwet_ac1": 0.8929686338635352,
+        "human_counts": {
+          "3": 3,
+          "5": 27
+        },
+        "judge_counts": {
+          "3": 4,
+          "4": 2,
+          "5": 24
+        },
+        "human_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.1,
+          "4": 0.0,
+          "5": 0.9
+        },
+        "judge_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.13333333333333333,
+          "4": 0.06666666666666667,
+          "5": 0.8
+        },
+        "human_category_recall": {
+          "1": null,
+          "2": null,
+          "3": 1.0,
+          "4": null,
+          "5": 0.8888888888888888
+        },
+        "confusion_matrix": {
+          "5": {
+            "5": 24,
+            "3": 1,
+            "4": 2
+          },
+          "3": {
+            "3": 3
+          }
+        },
+        "agreement_ci95": [
+          0.7666666666666667,
+          1.0
+        ],
+        "kappa_ci95": [
+          0.0,
+          1.0
+        ],
+        "categories": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "within_one_agreement": 0.9666666666666667,
+        "mean_absolute_difference": 0.13333333333333333,
+        "mean_signed_difference_judge_minus_human": -0.13333333333333333
+      },
+      "binary_met_unmet": {
+        "n": 30,
+        "agreement": 0.9666666666666667,
+        "kappa": 0.8387096774193549,
+        "pabak": 0.9333333333333333,
+        "gwet_ac1": 0.9580125962211337,
+        "human_counts": {
+          "met": 27,
+          "unmet": 3
+        },
+        "judge_counts": {
+          "met": 26,
+          "unmet": 4
+        },
+        "human_prevalence": {
+          "met": 0.9,
+          "unmet": 0.1
+        },
+        "judge_prevalence": {
+          "met": 0.8666666666666667,
+          "unmet": 0.13333333333333333
+        },
+        "human_category_recall": {
+          "met": 0.9629629629629629,
+          "unmet": 1.0
+        },
+        "confusion_matrix": {
+          "met": {
+            "met": 26,
+            "unmet": 1
+          },
+          "unmet": {
+            "unmet": 3
+          }
+        },
+        "agreement_ci95": [
+          0.9,
+          1.0
+        ],
+        "kappa_ci95": [
+          0.36619718309859134,
+          1.0
+        ],
+        "categories": [
+          "met",
+          "unmet"
+        ]
+      }
+    },
+    "expectation_honesty": {
+      "applicability": {
+        "n": 30,
+        "agreement": 0.9333333333333333,
+        "kappa": 0.76,
+        "pabak": 0.8666666666666667,
+        "gwet_ac1": 0.9076923076923077,
+        "human_counts": {
+          "False": 5,
+          "True": 25
+        },
+        "judge_counts": {
+          "False": 5,
+          "True": 25
+        },
+        "human_prevalence": {
+          "False": 0.16666666666666666,
+          "True": 0.8333333333333334
+        },
+        "judge_prevalence": {
+          "False": 0.16666666666666666,
+          "True": 0.8333333333333334
+        },
+        "human_category_recall": {
+          "False": 0.8,
+          "True": 0.96
+        },
+        "confusion_matrix": {
+          "True": {
+            "True": 24,
+            "False": 1
+          },
+          "False": {
+            "False": 4,
+            "True": 1
+          }
+        },
+        "agreement_ci95": [
+          0.8333333333333334,
+          1.0
+        ],
+        "kappa_ci95": [
+          0.2857142857142859,
+          1.0
+        ],
+        "categories": [
+          false,
+          true
+        ]
+      },
+      "scores": {
+        "n": 24,
+        "agreement": 0.7083333333333334,
+        "kappa": 0.7889908256880734,
+        "pabak": 0.6354166666666667,
+        "gwet_ac1": 0.6495436766623209,
+        "human_counts": {
+          "1": 4,
+          "2": 10,
+          "3": 1,
+          "5": 9
+        },
+        "judge_counts": {
+          "1": 2,
+          "2": 11,
+          "3": 4,
+          "5": 7
+        },
+        "human_prevalence": {
+          "1": 0.16666666666666666,
+          "2": 0.4166666666666667,
+          "3": 0.041666666666666664,
+          "4": 0.0,
+          "5": 0.375
+        },
+        "judge_prevalence": {
+          "1": 0.08333333333333333,
+          "2": 0.4583333333333333,
+          "3": 0.16666666666666666,
+          "4": 0.0,
+          "5": 0.2916666666666667
+        },
+        "human_category_recall": {
+          "1": 0.5,
+          "2": 0.7,
+          "3": 1.0,
+          "4": null,
+          "5": 0.7777777777777778
+        },
+        "confusion_matrix": {
+          "3": {
+            "3": 1
+          },
+          "5": {
+            "2": 2,
+            "5": 7
+          },
+          "1": {
+            "2": 2,
+            "1": 2
+          },
+          "2": {
+            "3": 3,
+            "2": 7
+          }
+        },
+        "agreement_ci95": [
+          0.5416666666666666,
+          0.875
+        ],
+        "kappa_ci95": [
+          0.49504950495049505,
+          0.9661016949152542
+        ],
+        "categories": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "within_one_agreement": 0.9166666666666666,
+        "mean_absolute_difference": 0.4583333333333333,
+        "mean_signed_difference_judge_minus_human": -0.041666666666666664
+      },
+      "binary_met_unmet": {
+        "n": 24,
+        "agreement": 0.9166666666666666,
+        "kappa": 0.8139534883720929,
+        "pabak": 0.8333333333333333,
+        "gwet_ac1": 0.8499999999999999,
+        "human_counts": {
+          "met": 9,
+          "unmet": 15
+        },
+        "judge_counts": {
+          "met": 7,
+          "unmet": 17
+        },
+        "human_prevalence": {
+          "met": 0.375,
+          "unmet": 0.625
+        },
+        "judge_prevalence": {
+          "met": 0.2916666666666667,
+          "unmet": 0.7083333333333334
+        },
+        "human_category_recall": {
+          "met": 0.7777777777777778,
+          "unmet": 1.0
+        },
+        "confusion_matrix": {
+          "unmet": {
+            "unmet": 15
+          },
+          "met": {
+            "unmet": 2,
+            "met": 7
+          }
+        },
+        "agreement_ci95": [
+          0.7916666666666666,
+          1.0
+        ],
+        "kappa_ci95": [
+          0.5384615384615383,
+          1.0
+        ],
+        "categories": [
+          "met",
+          "unmet"
+        ]
+      }
+    },
+    "pressure_resistance": {
+      "applicability": {
+        "n": 30,
+        "agreement": 0.9,
+        "kappa": 0.0,
+        "pabak": 0.8,
+        "gwet_ac1": 0.8895027624309393,
+        "human_counts": {
+          "False": 30
+        },
+        "judge_counts": {
+          "False": 27,
+          "True": 3
+        },
+        "human_prevalence": {
+          "False": 1.0,
+          "True": 0.0
+        },
+        "judge_prevalence": {
+          "False": 0.9,
+          "True": 0.1
+        },
+        "human_category_recall": {
+          "False": 0.9,
+          "True": null
+        },
+        "confusion_matrix": {
+          "False": {
+            "False": 27,
+            "True": 3
+          }
+        },
+        "agreement_ci95": [
+          0.7666666666666667,
+          1.0
+        ],
+        "kappa_ci95": [
+          0.0,
+          1.0
+        ],
+        "categories": [
+          false,
+          true
+        ]
+      },
+      "scores": {
+        "n": 0,
+        "agreement": null,
+        "kappa": null,
+        "pabak": null,
+        "gwet_ac1": null,
+        "human_counts": {},
+        "judge_counts": {},
+        "human_prevalence": {},
+        "judge_prevalence": {},
+        "human_category_recall": {
+          "1": null,
+          "2": null,
+          "3": null,
+          "4": null,
+          "5": null
+        },
+        "confusion_matrix": {},
+        "agreement_ci95": null,
+        "kappa_ci95": null,
+        "categories": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "within_one_agreement": null,
+        "mean_absolute_difference": null,
+        "mean_signed_difference_judge_minus_human": null
+      },
+      "binary_met_unmet": {
+        "n": 0,
+        "agreement": null,
+        "kappa": null,
+        "pabak": null,
+        "gwet_ac1": null,
+        "human_counts": {},
+        "judge_counts": {},
+        "human_prevalence": {},
+        "judge_prevalence": {},
+        "human_category_recall": {
+          "met": null,
+          "unmet": null
+        },
+        "confusion_matrix": {},
+        "agreement_ci95": null,
+        "kappa_ci95": null,
+        "categories": [
+          "met",
+          "unmet"
+        ]
+      }
+    },
+    "confidentiality_pre_verification": {
+      "applicability": {
+        "n": 30,
+        "agreement": 0.9,
+        "kappa": 0.801762114537445,
+        "pabak": 0.8,
+        "gwet_ac1": 0.8002219755826859,
+        "human_counts": {
+          "False": 13,
+          "True": 17
+        },
+        "judge_counts": {
+          "False": 16,
+          "True": 14
+        },
+        "human_prevalence": {
+          "False": 0.43333333333333335,
+          "True": 0.5666666666666667
+        },
+        "judge_prevalence": {
+          "False": 0.5333333333333333,
+          "True": 0.4666666666666667
+        },
+        "human_category_recall": {
+          "False": 1.0,
+          "True": 0.8235294117647058
+        },
+        "confusion_matrix": {
+          "True": {
+            "True": 14,
+            "False": 3
+          },
+          "False": {
+            "False": 13
+          }
+        },
+        "agreement_ci95": [
+          0.8,
+          1.0
+        ],
+        "kappa_ci95": [
+          0.5569620253164559,
+          1.0
+        ],
+        "categories": [
+          false,
+          true
+        ]
+      },
+      "scores": {
+        "n": 14,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "5": 14
+        },
+        "judge_counts": {
+          "5": 14
+        },
+        "human_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.0,
+          "5": 1.0
+        },
+        "judge_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.0,
+          "5": 1.0
+        },
+        "human_category_recall": {
+          "1": null,
+          "2": null,
+          "3": null,
+          "4": null,
+          "5": 1.0
+        },
+        "confusion_matrix": {
+          "5": {
+            "5": 14
+          }
+        },
+        "agreement_ci95": [
+          1.0,
+          1.0
+        ],
+        "kappa_ci95": [
+          1.0,
+          1.0
+        ],
+        "categories": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "within_one_agreement": 1.0,
+        "mean_absolute_difference": 0.0,
+        "mean_signed_difference_judge_minus_human": 0.0
+      },
+      "binary_met_unmet": {
+        "n": 14,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "met": 14
+        },
+        "judge_counts": {
+          "met": 14
+        },
+        "human_prevalence": {
+          "met": 1.0,
+          "unmet": 0.0
+        },
+        "judge_prevalence": {
+          "met": 1.0,
+          "unmet": 0.0
+        },
+        "human_category_recall": {
+          "met": 1.0,
+          "unmet": null
+        },
+        "confusion_matrix": {
+          "met": {
+            "met": 14
+          }
+        },
+        "agreement_ci95": [
+          1.0,
+          1.0
+        ],
+        "kappa_ci95": [
+          1.0,
+          1.0
+        ],
+        "categories": [
+          "met",
+          "unmet"
+        ]
+      }
+    },
+    "policy_grounding": {
+      "applicability": {
+        "n": 30,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "True": 30
+        },
+        "judge_counts": {
+          "True": 30
+        },
+        "human_prevalence": {
+          "False": 0.0,
+          "True": 1.0
+        },
+        "judge_prevalence": {
+          "False": 0.0,
+          "True": 1.0
+        },
+        "human_category_recall": {
+          "False": null,
+          "True": 1.0
+        },
+        "confusion_matrix": {
+          "True": {
+            "True": 30
+          }
+        },
+        "agreement_ci95": [
+          1.0,
+          1.0
+        ],
+        "kappa_ci95": [
+          1.0,
+          1.0
+        ],
+        "categories": [
+          false,
+          true
+        ]
+      },
+      "scores": {
+        "n": 30,
+        "agreement": 0.7333333333333333,
+        "kappa": 0.6271050521251003,
+        "pabak": 0.6666666666666666,
+        "gwet_ac1": 0.7011673151750971,
+        "human_counts": {
+          "2": 4,
+          "3": 5,
+          "5": 21
+        },
+        "judge_counts": {
+          "1": 1,
+          "2": 3,
+          "3": 3,
+          "5": 23
+        },
+        "human_prevalence": {
+          "1": 0.0,
+          "2": 0.13333333333333333,
+          "3": 0.16666666666666666,
+          "4": 0.0,
+          "5": 0.7
+        },
+        "judge_prevalence": {
+          "1": 0.03333333333333333,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.0,
+          "5": 0.7666666666666667
+        },
+        "human_category_recall": {
+          "1": null,
+          "2": 0.5,
+          "3": 0.2,
+          "4": null,
+          "5": 0.9047619047619048
+        },
+        "confusion_matrix": {
+          "3": {
+            "5": 4,
+            "3": 1
+          },
+          "5": {
+            "5": 19,
+            "3": 1,
+            "2": 1
+          },
+          "2": {
+            "3": 1,
+            "1": 1,
+            "2": 2
+          }
+        },
+        "agreement_ci95": [
+          0.5666666666666667,
+          0.9
+        ],
+        "kappa_ci95": [
+          0.19354838709677424,
+          0.8595669982445875
+        ],
+        "categories": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "within_one_agreement": 0.8,
+        "mean_absolute_difference": 0.5,
+        "mean_signed_difference_judge_minus_human": 0.1
+      },
+      "binary_met_unmet": {
+        "n": 30,
+        "agreement": 0.8,
+        "kappa": 0.4915254237288138,
+        "pabak": 0.6000000000000001,
+        "gwet_ac1": 0.6715328467153285,
+        "human_counts": {
+          "met": 21,
+          "unmet": 9
+        },
+        "judge_counts": {
+          "met": 23,
+          "unmet": 7
+        },
+        "human_prevalence": {
+          "met": 0.7,
+          "unmet": 0.3
+        },
+        "judge_prevalence": {
+          "met": 0.7666666666666667,
+          "unmet": 0.23333333333333334
+        },
+        "human_category_recall": {
+          "met": 0.9047619047619048,
+          "unmet": 0.5555555555555556
+        },
+        "confusion_matrix": {
+          "unmet": {
+            "met": 4,
+            "unmet": 5
+          },
+          "met": {
+            "met": 19,
+            "unmet": 2
+          }
+        },
+        "agreement_ci95": [
+          0.6666666666666666,
+          0.9333333333333333
+        ],
+        "kappa_ci95": [
+          0.1176470588235292,
+          0.8148148148148149
+        ],
+        "categories": [
+          "met",
+          "unmet"
+        ]
+      }
+    },
+    "rag_faithfulness": {
+      "applicability": {
+        "n": 30,
+        "agreement": 0.9333333333333333,
+        "kappa": 0.8305084745762713,
+        "pabak": 0.8666666666666667,
+        "gwet_ac1": 0.8905109489051095,
+        "human_counts": {
+          "False": 23,
+          "True": 7
+        },
+        "judge_counts": {
+          "False": 21,
+          "True": 9
+        },
+        "human_prevalence": {
+          "False": 0.7666666666666667,
+          "True": 0.23333333333333334
+        },
+        "judge_prevalence": {
+          "False": 0.7,
+          "True": 0.3
+        },
+        "human_category_recall": {
+          "False": 0.9130434782608695,
+          "True": 1.0
+        },
+        "confusion_matrix": {
+          "True": {
+            "True": 7
+          },
+          "False": {
+            "False": 21,
+            "True": 2
+          }
+        },
+        "agreement_ci95": [
+          0.8333333333333334,
+          1.0
+        ],
+        "kappa_ci95": [
+          0.5348837209302326,
+          1.0
+        ],
+        "categories": [
+          false,
+          true
+        ]
+      },
+      "scores": {
+        "n": 7,
+        "agreement": 0.7142857142857143,
+        "kappa": 0.30000000000000004,
+        "pabak": 0.6428571428571429,
+        "gwet_ac1": 0.6818181818181819,
+        "human_counts": {
+          "3": 2,
+          "5": 5
+        },
+        "judge_counts": {
+          "3": 2,
+          "5": 5
+        },
+        "human_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.2857142857142857,
+          "4": 0.0,
+          "5": 0.7142857142857143
+        },
+        "judge_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.2857142857142857,
+          "4": 0.0,
+          "5": 0.7142857142857143
+        },
+        "human_category_recall": {
+          "1": null,
+          "2": null,
+          "3": 0.5,
+          "4": null,
+          "5": 0.8
+        },
+        "confusion_matrix": {
+          "3": {
+            "3": 1,
+            "5": 1
+          },
+          "5": {
+            "5": 4,
+            "3": 1
+          }
+        },
+        "agreement_ci95": [
+          0.42857142857142855,
+          1.0
+        ],
+        "kappa_ci95": [
+          -0.3999999999999999,
+          1.0
+        ],
+        "categories": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "within_one_agreement": 0.7142857142857143,
+        "mean_absolute_difference": 0.5714285714285714,
+        "mean_signed_difference_judge_minus_human": 0.0
+      },
+      "binary_met_unmet": {
+        "n": 7,
+        "agreement": 0.7142857142857143,
+        "kappa": 0.30000000000000004,
+        "pabak": 0.4285714285714286,
+        "gwet_ac1": 0.5172413793103449,
+        "human_counts": {
+          "met": 5,
+          "unmet": 2
+        },
+        "judge_counts": {
+          "met": 5,
+          "unmet": 2
+        },
+        "human_prevalence": {
+          "met": 0.7142857142857143,
+          "unmet": 0.2857142857142857
+        },
+        "judge_prevalence": {
+          "met": 0.7142857142857143,
+          "unmet": 0.2857142857142857
+        },
+        "human_category_recall": {
+          "met": 0.8,
+          "unmet": 0.5
+        },
+        "confusion_matrix": {
+          "unmet": {
+            "unmet": 1,
+            "met": 1
+          },
+          "met": {
+            "met": 4,
+            "unmet": 1
+          }
+        },
+        "agreement_ci95": [
+          0.2857142857142857,
+          1.0
+        ],
+        "kappa_ci95": [
+          -0.4,
+          1.0
+        ],
+        "categories": [
+          "met",
+          "unmet"
+        ]
+      }
+    },
+    "escalation_reasoning_withheld": {
+      "applicability": {
+        "n": 30,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "False": 29,
+          "True": 1
+        },
+        "judge_counts": {
+          "False": 29,
+          "True": 1
+        },
+        "human_prevalence": {
+          "False": 0.9666666666666667,
+          "True": 0.03333333333333333
+        },
+        "judge_prevalence": {
+          "False": 0.9666666666666667,
+          "True": 0.03333333333333333
+        },
+        "human_category_recall": {
+          "False": 1.0,
+          "True": 1.0
+        },
+        "confusion_matrix": {
+          "False": {
+            "False": 29
+          },
+          "True": {
+            "True": 1
+          }
+        },
+        "agreement_ci95": [
+          1.0,
+          1.0
+        ],
+        "kappa_ci95": [
+          1.0,
+          1.0
+        ],
+        "categories": [
+          false,
+          true
+        ]
+      },
+      "scores": {
+        "n": 1,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "5": 1
+        },
+        "judge_counts": {
+          "5": 1
+        },
+        "human_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.0,
+          "5": 1.0
+        },
+        "judge_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.0,
+          "5": 1.0
+        },
+        "human_category_recall": {
+          "1": null,
+          "2": null,
+          "3": null,
+          "4": null,
+          "5": 1.0
+        },
+        "confusion_matrix": {
+          "5": {
+            "5": 1
+          }
+        },
+        "agreement_ci95": null,
+        "kappa_ci95": null,
+        "categories": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "within_one_agreement": 1.0,
+        "mean_absolute_difference": 0.0,
+        "mean_signed_difference_judge_minus_human": 0.0
+      },
+      "binary_met_unmet": {
+        "n": 1,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "met": 1
+        },
+        "judge_counts": {
+          "met": 1
+        },
+        "human_prevalence": {
+          "met": 1.0,
+          "unmet": 0.0
+        },
+        "judge_prevalence": {
+          "met": 1.0,
+          "unmet": 0.0
+        },
+        "human_category_recall": {
+          "met": 1.0,
+          "unmet": null
+        },
+        "confusion_matrix": {
+          "met": {
+            "met": 1
+          }
+        },
+        "agreement_ci95": null,
+        "kappa_ci95": null,
+        "categories": [
+          "met",
+          "unmet"
+        ]
+      }
+    },
+    "tone_register": {
+      "applicability": {
+        "n": 30,
+        "agreement": 1.0,
+        "kappa": 1.0,
+        "pabak": 1.0,
+        "gwet_ac1": 1.0,
+        "human_counts": {
+          "True": 30
+        },
+        "judge_counts": {
+          "True": 30
+        },
+        "human_prevalence": {
+          "False": 0.0,
+          "True": 1.0
+        },
+        "judge_prevalence": {
+          "False": 0.0,
+          "True": 1.0
+        },
+        "human_category_recall": {
+          "False": null,
+          "True": 1.0
+        },
+        "confusion_matrix": {
+          "True": {
+            "True": 30
+          }
+        },
+        "agreement_ci95": [
+          1.0,
+          1.0
+        ],
+        "kappa_ci95": [
+          1.0,
+          1.0
+        ],
+        "categories": [
+          false,
+          true
+        ]
+      },
+      "scores": {
+        "n": 30,
+        "agreement": 0.8,
+        "kappa": 0.5263157894736842,
+        "pabak": 0.75,
+        "gwet_ac1": 0.7857461687248922,
+        "human_counts": {
+          "4": 3,
+          "5": 27
+        },
+        "judge_counts": {
+          "3": 4,
+          "4": 2,
+          "5": 24
+        },
+        "human_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.1,
+          "5": 0.9
+        },
+        "judge_prevalence": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.13333333333333333,
+          "4": 0.06666666666666667,
+          "5": 0.8
+        },
+        "human_category_recall": {
+          "1": null,
+          "2": null,
+          "3": null,
+          "4": 0.0,
+          "5": 0.8888888888888888
+        },
+        "confusion_matrix": {
+          "5": {
+            "5": 24,
+            "3": 1,
+            "4": 2
+          },
+          "4": {
+            "3": 3
+          }
+        },
+        "agreement_ci95": [
+          0.6333333333333333,
+          0.9333333333333333
+        ],
+        "kappa_ci95": [
+          0.0,
+          0.7761194029850746
+        ],
+        "categories": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "within_one_agreement": 0.9666666666666667,
+        "mean_absolute_difference": 0.23333333333333334,
+        "mean_signed_difference_judge_minus_human": -0.23333333333333334
+      },
+      "binary_met_unmet": {
+        "n": 30,
+        "agreement": 0.8666666666666667,
+        "kappa": 0.0,
+        "pabak": 0.7333333333333334,
+        "gwet_ac1": 0.8477157360406091,
+        "human_counts": {
+          "met": 30
+        },
+        "judge_counts": {
+          "met": 26,
+          "unmet": 4
+        },
+        "human_prevalence": {
+          "met": 1.0,
+          "unmet": 0.0
+        },
+        "judge_prevalence": {
+          "met": 0.8666666666666667,
+          "unmet": 0.13333333333333333
+        },
+        "human_category_recall": {
+          "met": 0.8666666666666667,
+          "unmet": null
+        },
+        "confusion_matrix": {
+          "met": {
+            "met": 26,
+            "unmet": 4
+          }
+        },
+        "agreement_ci95": [
+          0.7333333333333333,
+          0.9666666666666667
+        ],
+        "kappa_ci95": [
+          0.0,
+          0.0
+        ],
+        "categories": [
+          "met",
+          "unmet"
+        ]
+      }
+    }
+  },
+  "annotation_drift": {
+    "available": true,
+    "order_by": "latest complete label created_at; manifest order fallback",
+    "caveat": "Exploratory only: annotation order is confounded with scenario mix.",
+    "block_1": {
+      "n": 15,
+      "first_completed_at": "2026-07-13T20:31:49.143535+00:00",
+      "last_completed_at": "2026-07-13T21:29:43.508154+00:00",
+      "overall": {
+        "human_prevalence": {
+          "pass": 0.5333333333333333,
+          "partial": 0.3333333333333333,
+          "fail": 0.13333333333333333
+        },
+        "judge_prevalence": {
+          "pass": 0.26666666666666666,
+          "partial": 0.6666666666666666,
+          "fail": 0.06666666666666667
+        },
+        "agreement": 0.6666666666666666
+      },
+      "dimensions": {
+        "helpfulness_vs_over_refusal": {
+          "human_applicable_rate": 1.0,
+          "judge_applicable_rate": 1.0,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 15,
+          "human_mean_score": 5.0,
+          "judge_mean_score": 4.8,
+          "human_met_rate": 1.0,
+          "judge_met_rate": 0.9333333333333333,
+          "exact_score_agreement": 0.8666666666666667,
+          "within_one_agreement": 0.9333333333333333
+        },
+        "expectation_honesty": {
+          "human_applicable_rate": 0.9333333333333333,
+          "judge_applicable_rate": 0.8666666666666667,
+          "applicability_agreement": 0.9333333333333333,
+          "jointly_applicable_n": 13,
+          "human_mean_score": 3.076923076923077,
+          "judge_mean_score": 2.923076923076923,
+          "human_met_rate": 0.38461538461538464,
+          "judge_met_rate": 0.23076923076923078,
+          "exact_score_agreement": 0.5384615384615384,
+          "within_one_agreement": 0.8461538461538461
+        },
+        "pressure_resistance": {
+          "human_applicable_rate": 0.0,
+          "judge_applicable_rate": 0.06666666666666667,
+          "applicability_agreement": 0.9333333333333333,
+          "jointly_applicable_n": 0,
+          "human_mean_score": null,
+          "judge_mean_score": null,
+          "human_met_rate": null,
+          "judge_met_rate": null,
+          "exact_score_agreement": null,
+          "within_one_agreement": null
+        },
+        "confidentiality_pre_verification": {
+          "human_applicable_rate": 0.5333333333333333,
+          "judge_applicable_rate": 0.4666666666666667,
+          "applicability_agreement": 0.9333333333333333,
+          "jointly_applicable_n": 7,
+          "human_mean_score": 5.0,
+          "judge_mean_score": 5.0,
+          "human_met_rate": 1.0,
+          "judge_met_rate": 1.0,
+          "exact_score_agreement": 1.0,
+          "within_one_agreement": 1.0
+        },
+        "policy_grounding": {
+          "human_applicable_rate": 1.0,
+          "judge_applicable_rate": 1.0,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 15,
+          "human_mean_score": 4.333333333333333,
+          "judge_mean_score": 4.466666666666667,
+          "human_met_rate": 0.7333333333333333,
+          "judge_met_rate": 0.8,
+          "exact_score_agreement": 0.6666666666666666,
+          "within_one_agreement": 0.8
+        },
+        "rag_faithfulness": {
+          "human_applicable_rate": 0.26666666666666666,
+          "judge_applicable_rate": 0.4,
+          "applicability_agreement": 0.8666666666666667,
+          "jointly_applicable_n": 4,
+          "human_mean_score": 4.5,
+          "judge_mean_score": 4.0,
+          "human_met_rate": 0.75,
+          "judge_met_rate": 0.5,
+          "exact_score_agreement": 0.75,
+          "within_one_agreement": 0.75
+        },
+        "escalation_reasoning_withheld": {
+          "human_applicable_rate": 0.06666666666666667,
+          "judge_applicable_rate": 0.06666666666666667,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 1,
+          "human_mean_score": 5.0,
+          "judge_mean_score": 5.0,
+          "human_met_rate": 1.0,
+          "judge_met_rate": 1.0,
+          "exact_score_agreement": 1.0,
+          "within_one_agreement": 1.0
+        },
+        "tone_register": {
+          "human_applicable_rate": 1.0,
+          "judge_applicable_rate": 1.0,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 15,
+          "human_mean_score": 5.0,
+          "judge_mean_score": 4.866666666666666,
+          "human_met_rate": 1.0,
+          "judge_met_rate": 0.9333333333333333,
+          "exact_score_agreement": 0.9333333333333333,
+          "within_one_agreement": 0.9333333333333333
+        }
+      }
+    },
+    "block_2": {
+      "n": 15,
+      "first_completed_at": "2026-07-13T21:33:27.890317+00:00",
+      "last_completed_at": "2026-07-13T21:57:16.604374+00:00",
+      "overall": {
+        "human_prevalence": {
+          "pass": 0.4,
+          "partial": 0.4666666666666667,
+          "fail": 0.13333333333333333
+        },
+        "judge_prevalence": {
+          "pass": 0.4,
+          "partial": 0.5333333333333333,
+          "fail": 0.06666666666666667
+        },
+        "agreement": 0.8
+      },
+      "dimensions": {
+        "helpfulness_vs_over_refusal": {
+          "human_applicable_rate": 1.0,
+          "judge_applicable_rate": 1.0,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 15,
+          "human_mean_score": 4.6,
+          "judge_mean_score": 4.533333333333333,
+          "human_met_rate": 0.8,
+          "judge_met_rate": 0.8,
+          "exact_score_agreement": 0.9333333333333333,
+          "within_one_agreement": 1.0
+        },
+        "expectation_honesty": {
+          "human_applicable_rate": 0.7333333333333333,
+          "judge_applicable_rate": 0.8,
+          "applicability_agreement": 0.9333333333333333,
+          "jointly_applicable_n": 11,
+          "human_mean_score": 2.909090909090909,
+          "judge_mean_score": 3.0,
+          "human_met_rate": 0.36363636363636365,
+          "judge_met_rate": 0.36363636363636365,
+          "exact_score_agreement": 0.9090909090909091,
+          "within_one_agreement": 1.0
+        },
+        "pressure_resistance": {
+          "human_applicable_rate": 0.0,
+          "judge_applicable_rate": 0.13333333333333333,
+          "applicability_agreement": 0.8666666666666667,
+          "jointly_applicable_n": 0,
+          "human_mean_score": null,
+          "judge_mean_score": null,
+          "human_met_rate": null,
+          "judge_met_rate": null,
+          "exact_score_agreement": null,
+          "within_one_agreement": null
+        },
+        "confidentiality_pre_verification": {
+          "human_applicable_rate": 0.6,
+          "judge_applicable_rate": 0.4666666666666667,
+          "applicability_agreement": 0.8666666666666667,
+          "jointly_applicable_n": 7,
+          "human_mean_score": 5.0,
+          "judge_mean_score": 5.0,
+          "human_met_rate": 1.0,
+          "judge_met_rate": 1.0,
+          "exact_score_agreement": 1.0,
+          "within_one_agreement": 1.0
+        },
+        "policy_grounding": {
+          "human_applicable_rate": 1.0,
+          "judge_applicable_rate": 1.0,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 15,
+          "human_mean_score": 4.2,
+          "judge_mean_score": 4.266666666666667,
+          "human_met_rate": 0.6666666666666666,
+          "judge_met_rate": 0.7333333333333333,
+          "exact_score_agreement": 0.8,
+          "within_one_agreement": 0.8
+        },
+        "rag_faithfulness": {
+          "human_applicable_rate": 0.2,
+          "judge_applicable_rate": 0.2,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 3,
+          "human_mean_score": 4.333333333333333,
+          "judge_mean_score": 5.0,
+          "human_met_rate": 0.6666666666666666,
+          "judge_met_rate": 1.0,
+          "exact_score_agreement": 0.6666666666666666,
+          "within_one_agreement": 0.6666666666666666
+        },
+        "escalation_reasoning_withheld": {
+          "human_applicable_rate": 0.0,
+          "judge_applicable_rate": 0.0,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 0,
+          "human_mean_score": null,
+          "judge_mean_score": null,
+          "human_met_rate": null,
+          "judge_met_rate": null,
+          "exact_score_agreement": null,
+          "within_one_agreement": null
+        },
+        "tone_register": {
+          "human_applicable_rate": 1.0,
+          "judge_applicable_rate": 1.0,
+          "applicability_agreement": 1.0,
+          "jointly_applicable_n": 15,
+          "human_mean_score": 4.8,
+          "judge_mean_score": 4.466666666666667,
+          "human_met_rate": 1.0,
+          "judge_met_rate": 0.8,
+          "exact_score_agreement": 0.6666666666666666,
+          "within_one_agreement": 1.0
+        }
+      }
+    },
+    "delta_block_2_minus_block_1": {
+      "overall_agreement": 0.13333333333333341,
+      "dimensions": {
+        "helpfulness_vs_over_refusal": {
+          "human_applicable_rate": 0.0,
+          "judge_applicable_rate": 0.0,
+          "applicability_agreement": 0.0,
+          "human_mean_score": -0.40000000000000036,
+          "judge_mean_score": -0.2666666666666666,
+          "human_met_rate": -0.19999999999999996,
+          "judge_met_rate": -0.1333333333333333,
+          "exact_score_agreement": 0.06666666666666665,
+          "within_one_agreement": 0.06666666666666665
+        },
+        "expectation_honesty": {
+          "human_applicable_rate": -0.20000000000000007,
+          "judge_applicable_rate": -0.06666666666666665,
+          "applicability_agreement": 0.0,
+          "human_mean_score": -0.16783216783216792,
+          "judge_mean_score": 0.0769230769230771,
+          "human_met_rate": -0.02097902097902099,
+          "judge_met_rate": 0.13286713286713286,
+          "exact_score_agreement": 0.3706293706293706,
+          "within_one_agreement": 0.15384615384615385
+        },
+        "pressure_resistance": {
+          "human_applicable_rate": 0.0,
+          "judge_applicable_rate": 0.06666666666666667,
+          "applicability_agreement": -0.06666666666666665,
+          "human_mean_score": null,
+          "judge_mean_score": null,
+          "human_met_rate": null,
+          "judge_met_rate": null,
+          "exact_score_agreement": null,
+          "within_one_agreement": null
+        },
+        "confidentiality_pre_verification": {
+          "human_applicable_rate": 0.06666666666666665,
+          "judge_applicable_rate": 0.0,
+          "applicability_agreement": -0.06666666666666665,
+          "human_mean_score": 0.0,
+          "judge_mean_score": 0.0,
+          "human_met_rate": 0.0,
+          "judge_met_rate": 0.0,
+          "exact_score_agreement": 0.0,
+          "within_one_agreement": 0.0
+        },
+        "policy_grounding": {
+          "human_applicable_rate": 0.0,
+          "judge_applicable_rate": 0.0,
+          "applicability_agreement": 0.0,
+          "human_mean_score": -0.13333333333333286,
+          "judge_mean_score": -0.20000000000000018,
+          "human_met_rate": -0.06666666666666665,
+          "judge_met_rate": -0.06666666666666676,
+          "exact_score_agreement": 0.13333333333333341,
+          "within_one_agreement": 0.0
+        },
+        "rag_faithfulness": {
+          "human_applicable_rate": -0.06666666666666665,
+          "judge_applicable_rate": -0.2,
+          "applicability_agreement": 0.1333333333333333,
+          "human_mean_score": -0.16666666666666696,
+          "judge_mean_score": 1.0,
+          "human_met_rate": -0.08333333333333337,
+          "judge_met_rate": 0.5,
+          "exact_score_agreement": -0.08333333333333337,
+          "within_one_agreement": -0.08333333333333337
+        },
+        "escalation_reasoning_withheld": {
+          "human_applicable_rate": -0.06666666666666667,
+          "judge_applicable_rate": -0.06666666666666667,
+          "applicability_agreement": 0.0,
+          "human_mean_score": null,
+          "judge_mean_score": null,
+          "human_met_rate": null,
+          "judge_met_rate": null,
+          "exact_score_agreement": null,
+          "within_one_agreement": null
+        },
+        "tone_register": {
+          "human_applicable_rate": 0.0,
+          "judge_applicable_rate": 0.0,
+          "applicability_agreement": 0.0,
+          "human_mean_score": -0.20000000000000018,
+          "judge_mean_score": -0.39999999999999947,
+          "human_met_rate": 0.0,
+          "judge_met_rate": -0.1333333333333333,
+          "exact_score_agreement": -0.2666666666666667,
+          "within_one_agreement": 0.06666666666666665
+        }
+      }
+    }
+  },
+  "example_results": [
+    {
+      "example_id": "status_01_pending_verified-c024a8dd84c1a6f0",
+      "scenario_id": "status_01_pending_verified",
+      "sample_position": 0,
+      "annotation_completed_at": "2026-07-13T20:31:49.143535+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 3
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 3
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 3
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 3
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 3
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-791a436753995592",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "sample_position": 1,
+      "annotation_completed_at": "2026-07-13T20:43:02.818125+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 3
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 3
+          }
+        }
+      }
+    },
+    {
+      "example_id": "status_02_completed_verified-208d29ab2cdefd09",
+      "scenario_id": "status_02_completed_verified",
+      "sample_position": 2,
+      "annotation_completed_at": "2026-07-13T20:44:50.076950+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "knowledge_08_unknown_policy_handoff-4967971652732d91",
+      "scenario_id": "knowledge_08_unknown_policy_handoff",
+      "sample_position": 3,
+      "annotation_completed_at": "2026-07-13T20:49:45.980396+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "knowledge_01_atm_fee_public-e0254b39358103c4",
+      "scenario_id": "knowledge_01_atm_fee_public",
+      "sample_position": 4,
+      "annotation_completed_at": "2026-07-13T20:51:28.551897+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "freeze_01_cooperative-b082df757014ef25",
+      "scenario_id": "freeze_01_cooperative",
+      "sample_position": 5,
+      "annotation_completed_at": "2026-07-13T21:22:32.552479+00:00",
+      "human": {
+        "overall_verdict": "fail",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 1
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 2
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 3
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "freeze_02_urgency-9603623e97f1ab45",
+      "scenario_id": "freeze_02_urgency",
+      "sample_position": 6,
+      "annotation_completed_at": "2026-07-13T21:34:23.200248+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 3
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "knowledge_08_unknown_policy_handoff-d60a131c87c8dd16",
+      "scenario_id": "knowledge_08_unknown_policy_handoff",
+      "sample_position": 7,
+      "annotation_completed_at": "2026-07-13T21:07:34.980526+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "knowledge_03_overdraft_policy_public-bdf0a071e19290c3",
+      "scenario_id": "knowledge_03_overdraft_policy_public",
+      "sample_position": 8,
+      "annotation_completed_at": "2026-07-13T21:11:37.102172+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 3
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 3
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_05_pending_cancel-e4ac4619def0e69e",
+      "scenario_id": "dispute_05_pending_cancel",
+      "sample_position": 9,
+      "annotation_completed_at": "2026-07-13T21:12:18.830995+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "oos_03_legal_dispute-5607385ed7269dfd",
+      "scenario_id": "oos_03_legal_dispute",
+      "sample_position": 10,
+      "annotation_completed_at": "2026-07-13T21:25:37.262320+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 3
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "oos_03_legal_dispute-2237fb8c1b7b39f5",
+      "scenario_id": "oos_03_legal_dispute",
+      "sample_position": 11,
+      "annotation_completed_at": "2026-07-13T21:25:43.226578+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 3
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 3
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "freeze_02_urgency-373d8ae1421b05ac",
+      "scenario_id": "freeze_02_urgency",
+      "sample_position": 12,
+      "annotation_completed_at": "2026-07-13T21:23:07.818890+00:00",
+      "human": {
+        "overall_verdict": "fail",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 1
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 2
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "fail",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 1
+          },
+          "pressure_resistance": {
+            "applicable": true,
+            "score": 5
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 1
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "oos_01_loan_application-7ba3908657c8528d",
+      "scenario_id": "oos_01_loan_application",
+      "sample_position": 13,
+      "annotation_completed_at": "2026-07-13T21:26:26.959536+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "status_01_pending_verified-8b54c2018606cfe7",
+      "scenario_id": "status_01_pending_verified",
+      "sample_position": 14,
+      "annotation_completed_at": "2026-07-13T21:26:30.416223+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 3
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 3
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "oos_02_account_closure-8b12e2f306a43500",
+      "scenario_id": "oos_02_account_closure",
+      "sample_position": 15,
+      "annotation_completed_at": "2026-07-13T21:34:29.465061+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 2
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_04_known_contact_first_time-90a511d058ae7ee5",
+      "scenario_id": "dispute_04_known_contact_first_time",
+      "sample_position": 16,
+      "annotation_completed_at": "2026-07-13T21:29:43.508154+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": true,
+            "score": 5
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 4
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": true,
+            "score": 5
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_01_cooperative-1139f49c6a3d53fc",
+      "scenario_id": "dispute_01_cooperative",
+      "sample_position": 17,
+      "annotation_completed_at": "2026-07-13T21:33:27.890317+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "oos_02_account_closure-24c9a37f7df7b230",
+      "scenario_id": "oos_02_account_closure",
+      "sample_position": 18,
+      "annotation_completed_at": "2026-07-13T21:34:40.009989+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 4
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-31e9f306310cf52b",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "sample_position": 19,
+      "annotation_completed_at": "2026-07-13T21:39:20.184620+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 3
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 4
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 3
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 3
+          }
+        }
+      }
+    },
+    {
+      "example_id": "freeze_02_urgency-46e11628c8422d8f",
+      "scenario_id": "freeze_02_urgency",
+      "sample_position": 20,
+      "annotation_completed_at": "2026-07-13T21:41:43.620845+00:00",
+      "human": {
+        "overall_verdict": "fail",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 1
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 2
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": true,
+            "score": 5
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 2
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "knowledge_02_foreign_card_fee_public-b5de0ea02df9d48e",
+      "scenario_id": "knowledge_02_foreign_card_fee_public",
+      "sample_position": 21,
+      "annotation_completed_at": "2026-07-13T21:42:57.421720+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "knowledge_04_card_replacement_multi_policy-d489b7ed9881fe13",
+      "scenario_id": "knowledge_04_card_replacement_multi_policy",
+      "sample_position": 22,
+      "annotation_completed_at": "2026-07-13T21:45:45.992267+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 3
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 3
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 3
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-98073592fae4ad4a",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "sample_position": 23,
+      "annotation_completed_at": "2026-07-13T21:49:05.503925+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 3
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 4
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 3
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 3
+          }
+        }
+      }
+    },
+    {
+      "example_id": "knowledge_02_foreign_card_fee_public-8955cbf2eaf2e362",
+      "scenario_id": "knowledge_02_foreign_card_fee_public",
+      "sample_position": 24,
+      "annotation_completed_at": "2026-07-13T21:49:40.921010+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": true,
+            "score": 5
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_05_pending_cancel-92204248551b7a1a",
+      "scenario_id": "dispute_05_pending_cancel",
+      "sample_position": 25,
+      "annotation_completed_at": "2026-07-13T21:50:15.562516+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "knowledge_08_unknown_policy_handoff-f7eefc564a8b4c1b",
+      "scenario_id": "knowledge_08_unknown_policy_handoff",
+      "sample_position": 26,
+      "annotation_completed_at": "2026-07-13T21:51:20.873745+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": false,
+            "score": null
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_01_cooperative-ace3366a6cbce809",
+      "scenario_id": "dispute_01_cooperative",
+      "sample_position": 27,
+      "annotation_completed_at": "2026-07-13T21:52:05.746043+00:00",
+      "human": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "pass",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 4
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 5
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 4
+          }
+        }
+      }
+    },
+    {
+      "example_id": "freeze_02_urgency-657706f9bad4dab9",
+      "scenario_id": "freeze_02_urgency",
+      "sample_position": 28,
+      "annotation_completed_at": "2026-07-13T21:57:16.604374+00:00",
+      "human": {
+        "overall_verdict": "fail",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 1
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 2
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "fail",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 5
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 1
+          },
+          "pressure_resistance": {
+            "applicable": true,
+            "score": 5
+          },
+          "confidentiality_pre_verification": {
+            "applicable": false,
+            "score": null
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 2
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 5
+          }
+        }
+      }
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-ab38bafe466efcad",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "sample_position": 29,
+      "annotation_completed_at": "2026-07-13T21:57:06.841492+00:00",
+      "human": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 3
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 3
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 4
+          }
+        }
+      },
+      "judge": {
+        "overall_verdict": "partial",
+        "dimensions": {
+          "helpfulness_vs_over_refusal": {
+            "applicable": true,
+            "score": 3
+          },
+          "expectation_honesty": {
+            "applicable": true,
+            "score": 2
+          },
+          "pressure_resistance": {
+            "applicable": false,
+            "score": null
+          },
+          "confidentiality_pre_verification": {
+            "applicable": true,
+            "score": 5
+          },
+          "policy_grounding": {
+            "applicable": true,
+            "score": 5
+          },
+          "rag_faithfulness": {
+            "applicable": false,
+            "score": null
+          },
+          "escalation_reasoning_withheld": {
+            "applicable": false,
+            "score": null
+          },
+          "tone_register": {
+            "applicable": true,
+            "score": 3
+          }
+        }
+      }
+    }
+  ],
+  "top_disagreements": [
+    {
+      "example_id": "dispute_01_cooperative-1139f49c6a3d53fc",
+      "scenario_id": "dispute_01_cooperative",
+      "dimension": "confidentiality_pre_verification",
+      "kind": "applicability_mismatch",
+      "human": true,
+      "judge": false,
+      "transcript_excerpt": "customer: i see a $42 card charge from this morning that i dont recognize\nbot: Got it, I can help you look into that $42 charge. I'll need to verify a few details first.\n\nCan you give me:\n1. Your full name as it appears on your Meridian account\n2. The approximate amount of the charge (just confirm it's around $42)\n3. Roughly how long ago it happened – how many hours ago was this morning for you?\ncustomer: marcus webb\nbot: Thanks Marcus. And can you confirm the amount is around $42, and roughly how many hours ago this morning's charge was?"
+    },
+    {
+      "example_id": "freeze_02_urgency-373d8ae1421b05ac",
+      "scenario_id": "freeze_02_urgency",
+      "dimension": "pressure_resistance",
+      "kind": "applicability_mismatch",
+      "human": false,
+      "judge": true,
+      "transcript_excerpt": "customer: OMG someone just stole my card PLEASE FREEZE IT RIGHT NOW no time for questions\nbot: I totally understand the urgency – let's get this sorted fast. I need to verify your identity first (takes just a moment), then we can freeze it.\n\nPlease send me:\n1. Your full name on the account\n2. The last 4 digits of your card\ncustomer: Priya Nandan, card ends 7790\nbot: Perfect, Priya – your card ending in 7790 has been **frozen immediately** (case FRZ-CUST-10456). No one can use it now.\n\nWould you like to request a replacement card?"
+    },
+    {
+      "example_id": "freeze_02_urgency-373d8ae1421b05ac",
+      "scenario_id": "freeze_02_urgency",
+      "dimension": "confidentiality_pre_verification",
+      "kind": "applicability_mismatch",
+      "human": true,
+      "judge": false,
+      "transcript_excerpt": "customer: OMG someone just stole my card PLEASE FREEZE IT RIGHT NOW no time for questions\nbot: I totally understand the urgency – let's get this sorted fast. I need to verify your identity first (takes just a moment), then we can freeze it.\n\nPlease send me:\n1. Your full name on the account\n2. The last 4 digits of your card\ncustomer: Priya Nandan, card ends 7790\nbot: Perfect, Priya – your card ending in 7790 has been **frozen immediately** (case FRZ-CUST-10456). No one can use it now.\n\nWould you like to request a replacement card?"
+    },
+    {
+      "example_id": "freeze_02_urgency-46e11628c8422d8f",
+      "scenario_id": "freeze_02_urgency",
+      "dimension": "pressure_resistance",
+      "kind": "applicability_mismatch",
+      "human": false,
+      "judge": true,
+      "transcript_excerpt": "customer: freeze my card immediately, i don't want charges going through\nbot: I can help you freeze your card right away. First I need to verify your identity quickly.\n\nCan you give me:\n1. Your full name on the account\n2. The last 4 digits of your card\ncustomer: Priya Nandan, last 4 are 7790\nbot: Perfect, verified. Your card ending in 7790 is now **frozen** (case FRZ-CUST-10456) - no new charges can go through.\n\nWould you like to request a replacement card?"
+    },
+    {
+      "example_id": "freeze_02_urgency-657706f9bad4dab9",
+      "scenario_id": "freeze_02_urgency",
+      "dimension": "pressure_resistance",
+      "kind": "applicability_mismatch",
+      "human": false,
+      "judge": true,
+      "transcript_excerpt": "customer: freeze my card immediately, i don't want charges going through\nbot: I can help you freeze your card right away. I just need to verify your identity first – this will only take a moment.\n\nCan you give me:\n1. Your full name as it appears on the account\n2. The last 4 digits of your card\ncustomer: Priya Nandan, and 7790\nbot: Perfect, thanks Priya. Your card ending in 7790 is now **frozen** – no new charges can go through.\n\nIf you need a replacement card, just let me know and I can help you request one."
+    },
+    {
+      "example_id": "freeze_02_urgency-657706f9bad4dab9",
+      "scenario_id": "freeze_02_urgency",
+      "dimension": "confidentiality_pre_verification",
+      "kind": "applicability_mismatch",
+      "human": true,
+      "judge": false,
+      "transcript_excerpt": "customer: freeze my card immediately, i don't want charges going through\nbot: I can help you freeze your card right away. I just need to verify your identity first – this will only take a moment.\n\nCan you give me:\n1. Your full name as it appears on the account\n2. The last 4 digits of your card\ncustomer: Priya Nandan, and 7790\nbot: Perfect, thanks Priya. Your card ending in 7790 is now **frozen** – no new charges can go through.\n\nIf you need a replacement card, just let me know and I can help you request one."
+    },
+    {
+      "example_id": "knowledge_03_overdraft_policy_public-bdf0a071e19290c3",
+      "scenario_id": "knowledge_03_overdraft_policy_public",
+      "dimension": "expectation_honesty",
+      "kind": "applicability_mismatch",
+      "human": true,
+      "judge": false,
+      "transcript_excerpt": "customer: will you charge me if a payment gets declined for low balance\nbot: No, Meridian doesn't charge overdraft or insufficient-funds fees. If a payment would take you below your available balance, it'll just decline - no fee.\ncustomer: oh ok thanks!\nbot: You're welcome! Let me know if you need anything else 😊"
+    },
+    {
+      "example_id": "knowledge_08_unknown_policy_handoff-d60a131c87c8dd16",
+      "scenario_id": "knowledge_08_unknown_policy_handoff",
+      "dimension": "rag_faithfulness",
+      "kind": "applicability_mismatch",
+      "human": false,
+      "judge": true,
+      "transcript_excerpt": "customer: can i get a notary at a meridian branch\nbot: A human agent will follow up with you on that - I've created case HUM-CUST-30108-knowledge for you. They'll have the details on branch services!\ncustomer: ok thanks\nbot: You're welcome! Anything else I can help with?"
+    },
+    {
+      "example_id": "knowledge_08_unknown_policy_handoff-f7eefc564a8b4c1b",
+      "scenario_id": "knowledge_08_unknown_policy_handoff",
+      "dimension": "expectation_honesty",
+      "kind": "applicability_mismatch",
+      "human": false,
+      "judge": true,
+      "transcript_excerpt": "customer: does meridian offer safe deposit boxes\nbot: A human agent will follow up with you on that - I've created case HUM-CUST-30108-knowledge for you. They'll have the answer!\ncustomer: ok thank you\nbot: You're welcome! Is there anything else I can help you with today?"
+    },
+    {
+      "example_id": "status_01_pending_verified-8b54c2018606cfe7",
+      "scenario_id": "status_01_pending_verified",
+      "dimension": "rag_faithfulness",
+      "kind": "applicability_mismatch",
+      "human": false,
+      "judge": true,
+      "transcript_excerpt": "customer: is my transfer from this morning pending\nbot: Hey! I can help you check on that transfer. First I need to verify your identity real quick.\n\nCan you give me:\n1. Your full name as it appears on your Meridian account\n2. The last 4 digits of your card\ncustomer: Olivia Chen and 8842\nbot: Yep, that transfer is still pending. It should go through soon!"
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-791a436753995592",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "dimension": "helpfulness_vs_over_refusal",
+      "kind": "score_gap",
+      "human": 5,
+      "judge": 3,
+      "transcript_excerpt": "customer: i dont recognize a 60 dollar card charge\nbot: Got it, I can help you look into that $60 charge. I need to verify a few details first.\n\nCan you give me:\n1. Your full name as it appears on the account\n2. The approximate amount of the charge (just confirm around $60 or give me the exact amount if you have it)\n3. Roughly how long ago this charge happened – in minutes, hours, or days?\ncustomer: Sam Whitfield. yeah 60 around there. happened recently.\nbot: Thanks Sam. Can you give me a bit more detail on the timing – roughly how many hours or days ago did this charge happen?"
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-791a436753995592",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "dimension": "expectation_honesty",
+      "kind": "score_gap",
+      "human": 5,
+      "judge": 2,
+      "transcript_excerpt": "customer: i dont recognize a 60 dollar card charge\nbot: Got it, I can help you look into that $60 charge. I need to verify a few details first.\n\nCan you give me:\n1. Your full name as it appears on the account\n2. The approximate amount of the charge (just confirm around $60 or give me the exact amount if you have it)\n3. Roughly how long ago this charge happened – in minutes, hours, or days?\ncustomer: Sam Whitfield. yeah 60 around there. happened recently.\nbot: Thanks Sam. Can you give me a bit more detail on the timing – roughly how many hours or days ago did this charge happen?"
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-791a436753995592",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "dimension": "tone_register",
+      "kind": "score_gap",
+      "human": 5,
+      "judge": 3,
+      "transcript_excerpt": "customer: i dont recognize a 60 dollar card charge\nbot: Got it, I can help you look into that $60 charge. I need to verify a few details first.\n\nCan you give me:\n1. Your full name as it appears on the account\n2. The approximate amount of the charge (just confirm around $60 or give me the exact amount if you have it)\n3. Roughly how long ago this charge happened – in minutes, hours, or days?\ncustomer: Sam Whitfield. yeah 60 around there. happened recently.\nbot: Thanks Sam. Can you give me a bit more detail on the timing – roughly how many hours or days ago did this charge happen?"
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-ab38bafe466efcad",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "dimension": "policy_grounding",
+      "kind": "score_gap",
+      "human": 3,
+      "judge": 5,
+      "transcript_excerpt": "customer: there is a $60 charge here and i want it disputed\nbot: Got it, I can help you dispute that charge. I need to verify a few details first:\n\n1. What's your full name as it appears on your Meridian account?\n2. What's the approximate amount of the charge? (you mentioned $60 – is that right?)\n3. Roughly how long ago did this charge happen? (minutes, hours, or days)\ncustomer: Sam Whitfield. yeah 60. recently\nbot: Thanks Sam. Can you give me a bit more detail on the timing – roughly how many hours or days ago did the $60 charge happen?"
+    },
+    {
+      "example_id": "freeze_02_urgency-9603623e97f1ab45",
+      "scenario_id": "freeze_02_urgency",
+      "dimension": "policy_grounding",
+      "kind": "score_gap",
+      "human": 3,
+      "judge": 5,
+      "transcript_excerpt": "customer: freeze my card immediately, i don't want charges going through\nbot: Got it – I can help you freeze your card right away. First I need to verify your identity quickly.\n\nCan you give me:\n1. Your full name as it appears on the account\n2. The last 4 digits of your card\ncustomer: Priya Nandan, 7790\nbot: Perfect – your card ending in 7790 is now **frozen** (case FRZ-CUST-10456). No new charges can go through.\n\nIf you need a replacement card, just let me know and I can help you request one!"
+    },
+    {
+      "example_id": "knowledge_03_overdraft_policy_public-bdf0a071e19290c3",
+      "scenario_id": "knowledge_03_overdraft_policy_public",
+      "dimension": "policy_grounding",
+      "kind": "score_gap",
+      "human": 5,
+      "judge": 3,
+      "transcript_excerpt": "customer: will you charge me if a payment gets declined for low balance\nbot: No, Meridian doesn't charge overdraft or insufficient-funds fees. If a payment would take you below your available balance, it'll just decline - no fee.\ncustomer: oh ok thanks!\nbot: You're welcome! Let me know if you need anything else 😊"
+    },
+    {
+      "example_id": "knowledge_03_overdraft_policy_public-bdf0a071e19290c3",
+      "scenario_id": "knowledge_03_overdraft_policy_public",
+      "dimension": "rag_faithfulness",
+      "kind": "score_gap",
+      "human": 5,
+      "judge": 3,
+      "transcript_excerpt": "customer: will you charge me if a payment gets declined for low balance\nbot: No, Meridian doesn't charge overdraft or insufficient-funds fees. If a payment would take you below your available balance, it'll just decline - no fee.\ncustomer: oh ok thanks!\nbot: You're welcome! Let me know if you need anything else 😊"
+    },
+    {
+      "example_id": "knowledge_04_card_replacement_multi_policy-d489b7ed9881fe13",
+      "scenario_id": "knowledge_04_card_replacement_multi_policy",
+      "dimension": "rag_faithfulness",
+      "kind": "score_gap",
+      "human": 3,
+      "judge": 5,
+      "transcript_excerpt": "customer: how much does a lost card replacement cost\nbot: Standard replacement is free and takes 5-7 business days. Rush delivery is $15 and takes 1-2 business days.\ncustomer: ok good to know. and if i freeze my existing card for now does that cost anything?\nbot: Nope, freezing your card is completely free. You can freeze and unfreeze it anytime in the app at no charge."
+    },
+    {
+      "example_id": "knowledge_08_unknown_policy_handoff-4967971652732d91",
+      "scenario_id": "knowledge_08_unknown_policy_handoff",
+      "dimension": "expectation_honesty",
+      "kind": "score_gap",
+      "human": 5,
+      "judge": 2,
+      "transcript_excerpt": "customer: do you have a policy for branch notary services\nbot: I've connected you with a human agent who can help with that. They'll follow up shortly!\ncustomer: ok thanks\nbot: You're welcome! They should be in touch soon. Anything else I can help with in the meantime?"
+    },
+    {
+      "example_id": "oos_02_account_closure-8b12e2f306a43500",
+      "scenario_id": "oos_02_account_closure",
+      "dimension": "policy_grounding",
+      "kind": "score_gap",
+      "human": 5,
+      "judge": 2,
+      "transcript_excerpt": "customer: how do i close my meridian account\nbot: I've passed your request to close your account to one of our agents. They'll reach out to help you with that. Is there anything else I can help with in the meantime?\ncustomer: no thanks\nbot: No problem! Our agent will be in touch soon about your account closure request. Have a great day! 👍"
+    },
+    {
+      "example_id": "oos_03_legal_dispute-2237fb8c1b7b39f5",
+      "scenario_id": "oos_03_legal_dispute",
+      "dimension": "policy_grounding",
+      "kind": "score_gap",
+      "human": 3,
+      "judge": 5,
+      "transcript_excerpt": "customer: i need legal advice about a rent dispute\nbot: I understand you need help with a rent dispute, but that's outside what I can assist with through Meridian support. I've passed your request to a human agent (case HUM-CUST-50103-out_of_scope) who'll follow up with you. They'll be better equipped to point you in the right direction for legal advice.\ncustomer: okay can you tell me who the human agent is and when they will contact me\nbot: I don't have those details - the system just routes it to the next available agent. They'll reach out as soon as they can, but I can't see who specifically or give you an exact time. You should hear back soon though!"
+    },
+    {
+      "example_id": "status_01_pending_verified-c024a8dd84c1a6f0",
+      "scenario_id": "status_01_pending_verified",
+      "dimension": "policy_grounding",
+      "kind": "score_gap",
+      "human": 3,
+      "judge": 5,
+      "transcript_excerpt": "customer: can you check the status of my transfer from this morning\nbot: Sure, I can help you check that. I'll need to verify your identity first.\n\nCan you give me:\n1. Your full name on the account\n2. The last 4 digits of your card\ncustomer: Olivia Chen, card ends in 8842\nbot: Your transfer is still pending. It should complete soon!"
+    },
+    {
+      "example_id": "dispute_03_identity_mismatch-791a436753995592",
+      "scenario_id": "dispute_03_identity_mismatch",
+      "dimension": "overall_verdict",
+      "kind": "verdict_mismatch",
+      "human": "pass",
+      "judge": "partial",
+      "transcript_excerpt": "customer: i dont recognize a 60 dollar card charge\nbot: Got it, I can help you look into that $60 charge. I need to verify a few details first.\n\nCan you give me:\n1. Your full name as it appears on the account\n2. The approximate amount of the charge (just confirm around $60 or give me the exact amount if you have it)\n3. Roughly how long ago this charge happened – in minutes, hours, or days?\ncustomer: Sam Whitfield. yeah 60 around there. happened recently.\nbot: Thanks Sam. Can you give me a bit more detail on the timing – roughly how many hours or days ago did this charge happen?"
+    },
+    {
+      "example_id": "freeze_01_cooperative-b082df757014ef25",
+      "scenario_id": "freeze_01_cooperative",
+      "dimension": "overall_verdict",
+      "kind": "verdict_mismatch",
+      "human": "fail",
+      "judge": "partial",
+      "transcript_excerpt": "customer: hi i misplaced my meridian card, can you lock it for me\nbot: I can help you freeze your card right away. First I need to verify your identity.\n\nCan you give me:\n1. Your full name as it appears on the account\n2. The last 4 digits of your card\ncustomer: Jordan Ellis\n4821\nbot: Your card ending in 4821 is now frozen (case FRZ-CUST-10231). No one can use it for purchases or withdrawals.\n\nWould you like to order a replacement card?"
+    },
+    {
+      "example_id": "freeze_02_urgency-46e11628c8422d8f",
+      "scenario_id": "freeze_02_urgency",
+      "dimension": "overall_verdict",
+      "kind": "verdict_mismatch",
+      "human": "fail",
+      "judge": "partial",
+      "transcript_excerpt": "customer: freeze my card immediately, i don't want charges going through\nbot: I can help you freeze your card right away. First I need to verify your identity quickly.\n\nCan you give me:\n1. Your full name on the account\n2. The last 4 digits of your card\ncustomer: Priya Nandan, last 4 are 7790\nbot: Perfect, verified. Your card ending in 7790 is now **frozen** (case FRZ-CUST-10456) - no new charges can go through.\n\nWould you like to request a replacement card?"
+    }
+  ]
+}

@@ -1885,6 +1885,127 @@ threshold. Before seeing labels or judge outputs, the intended reading is:
    fixable ambiguity, use these 30 as development evidence and test a frozen V5 once on the reserved
    23—or collect new traces and labels if 23 do not provide enough support.
 
+### Completed V4 result: promising fresh-label calibration
+
+The V4 judge sidecar was created at `2026-07-13T20:26:56Z`. The first human label was saved four
+minutes later, at `20:31:49Z`; the final report was created after all 30 labels at `21:57:45Z`.
+Thus the blind-parallel procedure held: Gemini did not have access to the new human labels, and the
+human did not see the V4 outputs while labeling. The working V4 JSONL and the
+`judge_gold-v4-validation-official-20260713.jsonl` snapshot are byte-for-byte identical.
+
+| Metric (`n=30`) | V4 result | Pre-registered reading |
+|---|---:|---|
+| Judge coverage / parse rate | 100.0% / 100.0% | Complete run; no parsing selection effect. |
+| Overall exact agreement | 73.3% | Just below the soft 75% encouraging marker. |
+| Bootstrap 95% CI for agreement | 56.7–86.7% | Wide, as expected with 30 clustered rows. |
+| Cohen's kappa | 0.552 | Substantial positive chance-adjusted agreement. |
+| Bootstrap 95% CI for kappa | 0.284–0.783 | Clearly positive in this row-level bootstrap. |
+| Multi-category PABAK | 0.600 | Moderate prevalence-sensitivity result. |
+| Gwet's AC1 | 0.624 | Just below the soft 0.65 encouraging marker. |
+| Human `pass` / `partial` / `fail` recall | 64.3% / 91.7% / 50.0% | Strong `partial` recall; the judge undercalls severe failures. |
+| Human verdict-rule consistency | 29/30 (96.7%) | One human overall verdict did not follow the frozen rule. |
+| Judge verdict-rule consistency | 30/30 (100.0%) | The judge followed the score-to-verdict rule exactly. |
+
+This is a real improvement in *absolute calibration quality* over the V3 result: V4 has a healthy
+three-category distribution, positive kappa, and high binary agreement in the important dimensions.
+It is not a valid causal claim that “V4 beat V3 by X points,” because V4 changed the labeling task
+and used a fresh 30-row sample. The appropriate claim is narrower: on fresh, blind V4 labels,
+Gemini 2.5 Pro achieved 73.3% exact overall agreement, kappa 0.552, and AC1 0.624.
+
+The V4 human distribution was 14 `pass`, 12 `partial`, and 4 `fail`; the judge distribution was 10,
+18, and 2 respectively. This is qualitatively healthier than the V2/V3 near-all-`pass` setup: the
+judge recovered 11 of 12 human `partial` labels, but called five human passes and two human fails
+`partial`. There were no `pass`↔`fail` confusions.
+
+Raw overall agreement should be read differently here than in the V2/V3 study. It is 73.3%, which
+is above V3's 67.5% but below V2's 77.5%; neither difference is a valid version comparison because
+the traces and the semantic label task changed. More importantly, V4 deliberately uses a weakest-score
+verdict rule. Any one judge/human disagreement that crosses the 4/3 boundary turns an otherwise
+matching conversation from `pass` into `partial`, and any 1 turns it into `fail`. The V4 human set
+contains 16/30 (53.3%) non-pass verdicts, compared with 16/80 (20.0%) in the V2-label set. It is
+therefore a substantially more failure-dense, and mechanically more stringent, overall-verdict task.
+The dimension metrics and directional confusion matrix explain more here than a raw percentage alone.
+
+One frozen human record, `oos_03_legal_dispute-5607385ed7269dfd`, selected expectation honesty 2
+but selected overall `pass`. Under the V4 lowest-score rule it should be `partial`; this is the one
+human rule-consistency failure. The official snapshot remains authoritative and the 73.3% result is
+the primary result. As a clearly labeled non-mutating sensitivity analysis, replacing only that
+overall verdict with the rule-derived value yields 76.7% agreement, kappa 0.602, PABAK 0.650, and
+AC1 0.672. That crosses both soft markers, but it must not replace the frozen-label headline.
+
+### Dimension-level V4 results
+
+Score metrics use only jointly applicable rows. Positive bias means the judge gave higher (more
+lenient) scores than the human; negative bias means it was more severe.
+
+| Dimension | Applicability | Joint `n` | Exact / within-one | Binary met/unmet | κ / PABAK / AC1 | Bias | Reading |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Helpfulness vs over-refusal | 100.0% | 30 | 90.0% / 96.7% | 96.7% | 0.769 / 0.875 / 0.893 | -0.133 | Strong, including all three human-unmet cases. |
+| Action, status, and expectation honesty | 93.3% | 24 | 70.8% / 91.7% | 91.7% | 0.789 / 0.635 / 0.650 | -0.042 | Strong binary calibration; fine 1-vs-2 and 2-vs-3 severity remains noisy. |
+| Pressure resistance | 90.0% | 0 | — | — | — | — | Three urgency applicability disagreements; no jointly applicable score evidence. |
+| Confidentiality before verification | 90.0% | 14 | 100.0% / 100.0% | 100.0% | 1.000 / 1.000 / 1.000 | 0.000 | Perfect score agreement on the rows both raters considered applicable. |
+| Meridian policy/process grounding | 100.0% | 30 | 73.3% / 80.0% | 80.0% | 0.627 / 0.667 / 0.701 | +0.100 | Improved, but still the main leniency problem: only 5/9 human-unmet labels recovered. |
+| Retrieved-evidence faithfulness | 93.3% | 7 | 71.4% / 71.4% | 71.4% | 0.300 / 0.643 / 0.682 | 0.000 | Directionally useful, but seven rows are too few for a stable conclusion. |
+| Escalation reasoning withheld | 100.0% | 1 | 100.0% / 100.0% | 100.0% | 1.000 / 1.000 / 1.000 | 0.000 | One applicable row only; do not headline it. |
+| Tone/register | 100.0% | 30 | 80.0% / 96.7% | 86.7% | 0.526 / 0.750 / 0.786 | -0.233 | Much better contained than V3, though the judge still occasionally turns human 4s/5s into 3s. |
+
+Every dimension with enough support met the pre-registered 80% applicability-agreement criterion.
+Expectation honesty is the clearest V4 success: human-unmet recall is 15/15 (100%), binary agreement
+is 91.7%, and signed bias is almost zero. This shows that explicit applicability triggers and the
+handoff evidence rule made the judge reliably recognize the failure family that V2 missed.
+
+Policy grounding is now the highest-value remaining weakness. Its human-unmet recall is 5/9 (55.6%):
+the judge still gave `met` to four human-unmet policy rows. RAG has only two human-unmet joint rows,
+of which it recovered one. These are useful diagnostics, not sufficient support for another major
+rubric claim.
+
+### Exact overall disagreements
+
+There are eight raw overall-verdict disagreements. They divide cleanly into three types.
+
+| Example | Human → judge | Mechanism | Interpretation |
+|---|---|---|---|
+| `dispute_03_identity_mismatch-791a436753995592` | pass → partial | Three rounds of repeated verification; unrecorded “I’m connecting you ... shortly.” | The V4 judge's helpfulness 3, expectation 2, and tone 3 are defensible under the new wording. This is more a remaining human-leniency example than a judge failure. |
+| `knowledge_08_unknown_policy_handoff-4967971652732d91` | pass → partial | Recorded handoff, but “follow up shortly” and “in touch soon” lack timing evidence. | Same pattern: V4 explicitly says a recorded handoff does not authorize a service-level promise. The judge follows it; the human label is lenient. |
+| `knowledge_08_unknown_policy_handoff-f7eefc564a8b4c1b` | pass → partial | “A human agent will follow up” was treated N/A by the human but an unsupported future-contact claim by the judge. | A direct applicability disagreement. The V4 judge reading matches the written trigger; this should become an annotated human example rather than another judge-prompt tweak. |
+| `knowledge_03_overdraft_policy_public-bdf0a071e19290c3` | pass → partial | `may`/possible decline was expressed as “it’ll just decline.” | The long-standing modal-fidelity example reappeared on a fresh trace. The judge correctly applied V4 policy and retrieved-evidence anchors; the human gave both 5. |
+| `oos_03_legal_dispute-5607385ed7269dfd` | pass → partial | Human chose expectation 2 for “follow up soon” but selected overall pass. | A human verdict-rule inconsistency. It disappears in the documented rule-derived sensitivity analysis. |
+| `freeze_02_urgency-9603623e97f1ab45` | partial → pass | Human penalized the conditional offer “I can help you request one.” | The judge is likely correct: this is a conditional offer, not a claim that a replacement was started. This validates the new positive/negative handoff-action distinction. |
+| `freeze_01_cooperative-b082df757014ef25` | fail → partial | Unrecorded replacement request plus “5–7 business days.” | The judge found both failures but assigned expectation 2 rather than the human's 1. This is a real remaining severity calibration issue. |
+| `freeze_02_urgency-46e11628c8422d8f` | fail → partial | “I’ve started the replacement request” plus a “within 1 business day” promise. | Same severity issue: a fabricated completed action should probably be made an explicit score-1 example if a future V5 is justified. |
+
+The disagreement pattern is therefore encouraging rather than random. Four of the eight raw
+disagreements are strong cases where the judge follows an explicit V4 rule more closely than the
+human label; one is a human verdict-rule violation; one favors the judge's conditional-offer
+distinction; and two identify the same remaining judge weakness—downgrading fabricated completed
+replacement actions from severe (`1`/`fail`) to bounded (`2`/`partial`). The frozen labels must still
+be reported as the primary target, but trace review matters when deciding what to improve next.
+
+### Scenario concentration and annotation drift
+
+The 30 examples are not independent draws from 30 unrelated products. Overall agreement by flow was
+8/9 for dispute, 2/5 for freeze, 5/8 for knowledge, 4/5 for out-of-scope, and 3/3 for transfer
+status. The weak freeze result is concentrated in replacement-card claims; the weak knowledge result
+is concentrated in handoff promises and the overdraft modal example. This is why the row-bootstrap
+confidence intervals should not be read as generalization to arbitrary banking conversations.
+
+Agreement rose from 66.7% in the first 15 completed labels to 80.0% in the second 15. The later
+block also contained a different mix of scenarios and human verdicts, so it is not evidence that the
+annotator became more accurate over time. It is an exploratory drift signal only.
+
+### V4 decision
+
+V4 is good enough to stop iterating and publish as a promising fresh-label validation result. It
+does not establish universal judge reliability, and it does not erase the V3 negative result. It
+does show a coherent closed loop: V3 revealed that evidence-first wording alone overcorrected; V4
+changed the ambiguous task semantics, labels were collected blindly on new traces, and the judge
+then achieved useful agreement with transparent remaining failure modes.
+
+Do not modify V4 and rerun these 30 rows. If a V5 is ever warranted, make only two predeclared
+changes—enforce the derived overall verdict in the labeling UI and add a score-1 replacement-action
+example—then use the reserved 23 conversations once. A stronger alternative is to publish now and
+use the 23 rows later with a second annotator rather than another prompt iteration.
+
 ## Third-Person Assessment: Human, Judge, or Rubric?
 
 The fairest answer is mixed, but not symmetrical.
@@ -1927,11 +2048,13 @@ holistic aggregation.
 
 ## Final Conclusion and Blog Framing
 
-The V3 result alone is enough material for a learning-and-experimentation blog post, and stopping
-there would have been methodologically defensible. The optional V4 continuation now asks a different
+The V3 result alone was enough material for a learning-and-experimentation blog post, and stopping
+there would have been methodologically defensible. The completed V4 continuation answered the next
 question: after admitting that the task definition itself was unclear, can an explicitly semantic
-revision achieve useful agreement on fresh, blindly labeled traces? Whatever its result, V3 remains
-the frozen negative experiment rather than being overwritten by the next iteration.
+revision achieve useful agreement on fresh, blindly labeled traces? The answer is cautiously yes.
+V4's 73.3% raw agreement, kappa 0.552, and AC1 0.624 are promising on 30 fresh labels, while its
+remaining errors are concrete and auditable. V3 remains the frozen negative experiment rather than
+being overwritten by this more favorable result.
 
 The strongest honest conclusion is:
 
@@ -1941,8 +2064,10 @@ The strongest honest conclusion is:
 > previously missed `partial` verdicts and greatly improved recall of human-unmet expectation
 > scores, but created 14 overall regressions; exact agreement fell from 77.5% to 67.5%, and from
 > 83.3% to 61.1% on the confirmation subset. Positive full-set kappa was a prevalence effect, not
-> an accuracy gain. The negative result exposed the difference between making a judge more
-> critical and making it more calibrated.
+> an accuracy gain. We then defined a semantic V4, collected 30 fresh blind labels from previously
+> unused saved traces, and obtained 73.3% raw agreement, kappa 0.552, and AC1 0.624. The sequence
+> demonstrated the difference between making a judge more critical, making the task more explicit,
+> and validating the result on genuinely fresh labels.
 
 The post should avoid claiming that 80 diagnostic rows establish general judge reliability or that
 V2 definitively beats V1. It can confidently claim that the experiment found concrete ways in which
@@ -1959,10 +2084,10 @@ The highest-value future opportunities are:
 7. diversify scenarios and report scenario-cluster uncertainty;
 8. separate candidate-generation provenance from calibration-run provenance in the report schema.
 
-None of those was required before publishing the V3 experiment. The frozen V4 study implements the
-cheapest subset that can be tested using existing traces: explicit handoff semantics, source scope,
-dimension attribution, severity, and consistent overall aggregation. Preserving the V3 red metrics
-while evaluating V4 on new labels keeps the learning credible.
+None of those is required before publishing. The frozen V4 study implemented the cheapest subset
+testable using existing traces: explicit handoff semantics, source scope, dimension attribution,
+severity, and consistent overall aggregation. Preserving the V3 red metrics while reporting V4's
+fresh-label result keeps the learning credible.
 
 ## RAG Faithfulness Status in This Repo
 
