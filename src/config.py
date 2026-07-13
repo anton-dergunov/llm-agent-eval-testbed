@@ -7,17 +7,20 @@ load_dotenv()
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/openai/"
+VERTEX_PROJECT = os.environ.get("MERIDIAN_VERTEX_PROJECT", os.environ.get("GOOGLE_CLOUD_PROJECT", ""))
+VERTEX_LOCATION = os.environ.get("MERIDIAN_VERTEX_LOCATION", os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1"))
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OPENROUTER_API_BASE = "https://openrouter.ai/api/v1"
 
 # Which gateway src/llm.py talks to: "openrouter" (default - real bot/user-sim/judge models,
-# one API key, many vendors) or "gemini" (Gemini-direct, kept as a fallback path).
+# one API key, many vendors), "gemini" (Gemini Developer API), or "vertex" (Vertex AI using ADC).
 LLM_PROVIDER = os.environ.get("MERIDIAN_LLM_PROVIDER", "openrouter")
 
 # Per-provider default models, one entry per role. `None` means "fall back to BOT_MODEL"
 # (used by the gemini branch, which historically ran all three roles on one cheap model).
 _DEFAULT_MODELS = {
     "gemini": {"bot": "gemini-3.1-flash-lite", "user": None, "judge": None},
+    "vertex": {"bot": "google/gemini-2.5-flash", "user": None, "judge": "google/gemini-2.5-pro"},
     "openrouter": {
         "bot": "anthropic/claude-sonnet-4.5",
         "user": "google/gemini-2.5-flash",

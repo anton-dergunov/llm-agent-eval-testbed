@@ -1,5 +1,6 @@
 python-dotenv
 openai
+google-auth
 pyyaml
 pygments
 rich

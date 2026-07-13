@@ -152,6 +152,7 @@ def test_build_calibration_report_handles_not_applicable_dimension():
     report = build_calibration_report([example], labels, sample_id="s1", bootstrap_iterations=0)
 
     assert report["n_labeled"] == 1
+    assert report["label_sample_id"] == "s1"
     assert report["overall_verdict"]["agreement"] == 1.0
     assert report["dimensions"][JUDGE_DIMENSIONS[0]]["applicability"]["agreement"] == 0.0
 

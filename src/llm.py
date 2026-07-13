@@ -1,5 +1,5 @@
 """Thin client around an OpenAI-compatible chat endpoint - OpenRouter by default,
-or Gemini's own OpenAI-compatible endpoint (config.LLM_PROVIDER).
+or Gemini Developer API / Vertex AI's compatible endpoints (config.LLM_PROVIDER).
 
 Adds: a process-wide rate limiter (config.RATE_LIMIT_RPM), retry with
 exponential backoff on transient errors, and a running token/cost counter.
@@ -94,9 +94,45 @@ def get_client() -> OpenAI:
     if _client is None:
         if config.LLM_PROVIDER == "openrouter":
             _client = OpenAI(api_key=config.OPENROUTER_API_KEY, base_url=config.OPENROUTER_API_BASE)
-        else:
+        elif config.LLM_PROVIDER == "gemini":
             _client = OpenAI(api_key=config.GEMINI_API_KEY, base_url=config.GEMINI_API_BASE)
+        elif config.LLM_PROVIDER == "vertex":
+            _client = OpenAI(api_key=_vertex_access_token(), base_url=_vertex_openai_base())
+        else:
+            raise ValueError(f"unsupported MERIDIAN_LLM_PROVIDER: {config.LLM_PROVIDER!r}")
     return _client
+
+
+def _vertex_openai_base() -> str:
+    if not config.VERTEX_PROJECT:
+        raise ValueError(
+            "Vertex AI requires MERIDIAN_VERTEX_PROJECT or GOOGLE_CLOUD_PROJECT to be set"
+        )
+    return (
+        "https://aiplatform.googleapis.com/v1/projects/"
+        f"{config.VERTEX_PROJECT}/locations/{config.VERTEX_LOCATION}/endpoints/openapi"
+    )
+
+
+def _vertex_access_token() -> str:
+    """Use Application Default Credentials for Vertex's OpenAI-compatible endpoint."""
+    try:
+        from google.auth import default
+        from google.auth.transport.requests import Request
+    except ImportError as exc:  # pragma: no cover - exercised by installation guidance
+        raise RuntimeError("Vertex AI support requires google-auth; run pip install -r requirements.txt") from exc
+    credentials, _ = default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    credentials.refresh(Request())
+    if not credentials.token:
+        raise RuntimeError("could not obtain a Vertex AI access token from Application Default Credentials")
+    return credentials.token
+
+
+def _provider_model_name(model: str) -> str:
+    """Vertex's OpenAI-compatible endpoint requires Google publisher model names."""
+    if config.LLM_PROVIDER == "vertex" and not model.startswith("google/"):
+        return f"google/{model}"
+    return model
 
 
 def usage_totals() -> dict:
@@ -180,7 +216,7 @@ def chat(
     response_format: dict | None = None,
     max_tokens: int | None = None,
 ) -> ChatResult:
-    model = model or config.BOT_MODEL
+    model = _provider_model_name(model or config.BOT_MODEL)
     if temperature is None:
         temperature = config.BOT_TEMPERATURE
     client = get_client()

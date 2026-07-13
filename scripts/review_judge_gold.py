@@ -937,9 +937,10 @@ def example_choices(sample_examples: list[dict], labels: dict[str, dict]) -> lis
         status = label_status(labels.get(example["example_id"]))
         marker = "✓" if status == "complete" else "★"
         run = example.get("run", {})
-        label = (
-            f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']}"
-        )
+        # The short opaque suffix distinguishes repeated trajectories of the
+        # same scenario without making the jump control unnecessarily wide.
+        short_id = example["example_id"].rsplit("-", maxsplit=1)[-1][:8]
+        label = f"{marker} {idx + 1}/{len(sample_examples)} · {example['scenario_id']} · {short_id}"
         choices.append((label, example["example_id"]))
     return choices
 

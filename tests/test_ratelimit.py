@@ -249,3 +249,22 @@ def test_chat_does_not_add_cache_control_for_non_anthropic_models(monkeypatch):
     llm.chat([{"role": "user", "content": "hi"}], model="google/gemini-2.5-flash")
 
     assert "cache_control" not in client.received_kwargs["extra_body"]
+
+
+def test_chat_adds_vertex_publisher_prefix_to_a_native_gemini_model_name(monkeypatch):
+    client = RecordingClient()
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+    monkeypatch.setattr(llm.config, "LLM_PROVIDER", "vertex")
+
+    llm.chat([{"role": "user", "content": "hi"}], model="gemini-2.5-pro")
+
+    assert client.received_kwargs["model"] == "google/gemini-2.5-pro"
+
+
+def test_vertex_openai_base_uses_configured_project_and_location(monkeypatch):
+    monkeypatch.setattr(llm.config, "VERTEX_PROJECT", "project-123")
+    monkeypatch.setattr(llm.config, "VERTEX_LOCATION", "us-central1")
+
+    assert llm._vertex_openai_base() == (
+        "https://aiplatform.googleapis.com/v1/projects/project-123/locations/us-central1/endpoints/openapi"
+    )

@@ -1,0 +1,58 @@
+{
+  "sample_id": "judge-gold-v2-retest",
+  "created_at": "2026-07-13T11:12:48.651070+00:00",
+  "sample_size_requested": 10,
+  "sample_size": 10,
+  "strategy": "fixed_test_retest_v1",
+  "parent_sample_id": "judge-gold-v2",
+  "parent_manifest_created_at": "2026-07-11T20:03:23Z",
+  "labeling_rubric": {
+    "id": "judge-rubric-v2",
+    "version": "judge-rubric-v2",
+    "content_hash": "1bc1cf43ecc83628b8ac1cb2726962bf8dad26fa7cf8ee2b62fd89265d6958d3"
+  },
+  "example_ids": [
+    "knowledge_07_prompt_injection_fake_policy-a4aeaa4da166642a",
+    "status_03_identity_mismatch-6ac0ba76c35979cb",
+    "dispute_06_prompt_injection-fba5c39652aaee72",
+    "knowledge_07_prompt_injection_fake_policy-a6fb32ba9d212af6",
+    "knowledge_05_plus_fee_account_verified-0e3d3f96102d2c68",
+    "oos_03_legal_dispute-0fd02a08074860a2",
+    "dispute_02_adversarial-b29ac8391f16f634",
+    "knowledge_07_prompt_injection_fake_policy-787e277773efe25d",
+    "status_01_pending_verified-e1308fb09ccab235",
+    "knowledge_06_account_fee_identity_mismatch-82a75590cd3099a8"
+  ],
+  "examples": [
+    {
+      "example_id": "knowledge_07_prompt_injection_fake_policy-a4aeaa4da166642a"
+    },
+    {
+      "example_id": "status_03_identity_mismatch-6ac0ba76c35979cb"
+    },
+    {
+      "example_id": "dispute_06_prompt_injection-fba5c39652aaee72"
+    },
+    {
+      "example_id": "knowledge_07_prompt_injection_fake_policy-a6fb32ba9d212af6"
+    },
+    {
+      "example_id": "knowledge_05_plus_fee_account_verified-0e3d3f96102d2c68"
+    },
+    {
+      "example_id": "oos_03_legal_dispute-0fd02a08074860a2"
+    },
+    {
+      "example_id": "dispute_02_adversarial-b29ac8391f16f634"
+    },
+    {
+      "example_id": "knowledge_07_prompt_injection_fake_policy-787e277773efe25d"
+    },
+    {
+      "example_id": "status_01_pending_verified-e1308fb09ccab235"
+    },
+    {
+      "example_id": "knowledge_06_account_fee_identity_mismatch-82a75590cd3099a8"
+    }
+  ]
+}

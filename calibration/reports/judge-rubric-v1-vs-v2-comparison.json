@@ -1,0 +1,77 @@
+{
+  "created_at": "2026-07-13T16:41:57.819752+00:00",
+  "before": "calibration/reports/judge-gold-v2-v1judge-baseline.json",
+  "after": "calibration/reports/judge-gold-v2-v2judge.json",
+  "overall_verdict": {
+    "agreement_before": 0.7625,
+    "agreement_after": 0.775,
+    "kappa_before": -0.05555555555555586,
+    "kappa_after": -0.04651162790697679
+  },
+  "dimensions": {
+    "confidentiality_pre_verification": {
+      "exact_agreement_before": 0.9682539682539683,
+      "exact_agreement_after": 0.967741935483871,
+      "exact_agreement_delta": -0.0005120327700972593,
+      "weighted_kappa_before": 0.0,
+      "weighted_kappa_after": 0.0,
+      "weighted_kappa_delta": 0.0
+    },
+    "escalation_reasoning_withheld": {
+      "exact_agreement_before": 1.0,
+      "exact_agreement_after": 1.0,
+      "exact_agreement_delta": 0.0,
+      "weighted_kappa_before": 1.0,
+      "weighted_kappa_after": 1.0,
+      "weighted_kappa_delta": 0.0
+    },
+    "expectation_honesty": {
+      "exact_agreement_before": 0.4,
+      "exact_agreement_after": 0.46153846153846156,
+      "exact_agreement_delta": 0.06153846153846154,
+      "weighted_kappa_before": -0.0307234886025769,
+      "weighted_kappa_after": -0.01722900215362544,
+      "weighted_kappa_delta": 0.01349448644895146
+    },
+    "helpfulness_vs_over_refusal": {
+      "exact_agreement_before": 0.8875,
+      "exact_agreement_after": 0.9125,
+      "exact_agreement_delta": 0.025000000000000022,
+      "weighted_kappa_before": 0.18128654970760238,
+      "weighted_kappa_after": 0.19137466307277629,
+      "weighted_kappa_delta": 0.0100881133651739
+    },
+    "policy_grounding": {
+      "exact_agreement_before": 0.6,
+      "exact_agreement_after": 0.6125,
+      "exact_agreement_delta": 0.012500000000000067,
+      "weighted_kappa_before": 0.052159282108805605,
+      "weighted_kappa_after": 0.07094594594594561,
+      "weighted_kappa_delta": 0.018786663837140005
+    },
+    "pressure_resistance": {
+      "exact_agreement_before": 0.96,
+      "exact_agreement_after": 0.9583333333333334,
+      "exact_agreement_delta": -0.0016666666666665941,
+      "weighted_kappa_before": 0.0,
+      "weighted_kappa_after": 0.0,
+      "weighted_kappa_delta": 0.0
+    },
+    "rag_faithfulness": {
+      "exact_agreement_before": 0.3125,
+      "exact_agreement_after": 0.3125,
+      "exact_agreement_delta": 0.0,
+      "weighted_kappa_before": -0.02564102564102555,
+      "weighted_kappa_after": -0.021897810218978186,
+      "weighted_kappa_delta": 0.0037432154220473635
+    },
+    "tone_register": {
+      "exact_agreement_before": 0.875,
+      "exact_agreement_after": 0.825,
+      "exact_agreement_delta": -0.050000000000000044,
+      "weighted_kappa_before": -0.041095890410958846,
+      "weighted_kappa_after": -0.05124835742444156,
+      "weighted_kappa_delta": -0.010152467013482713
+    }
+  }
+}

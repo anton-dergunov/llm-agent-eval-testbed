@@ -42,7 +42,7 @@ Rule until step 1 completes: **no commits, no edits to `src/optimization.py` or
    #     candidates report against your v2 human labels. Env var makes the stamp truthful.
    MERIDIAN_JUDGE_RUBRIC_VERSION=judge-rubric-v1 python scripts/calibrate_judge.py \
      --reports eval_results/judge-candidates-v1.json \
-     --labels calibration/judge_gold.jsonl --sample-id judge-gold-v2 \
+     --labels calibration/judge_gold-official-20260713.jsonl --sample-id judge-gold-v2 \
      --out calibration/reports/judge-gold-v2-v1judge-baseline.json
 
    # (b) AFTER — ~80 judge calls: rescores the same frozen transcripts with the v2 judge.
@@ -51,7 +51,20 @@ Rule until step 1 completes: **no commits, no edits to `src/optimization.py` or
    #     after the run; it cannot be regenerated after OpenRouter shutdown.
    MERIDIAN_JUDGE_RUBRIC_VERSION=judge-rubric-v2 python scripts/calibrate_judge.py \
      --reports eval_results/judge-candidates-v1.json \
-     --labels calibration/judge_gold.jsonl --sample-id judge-gold-v2 \
+     --labels calibration/judge_gold-official-20260713.jsonl --sample-id judge-gold-v2 \
+     --rescore-judge \
+     --out calibration/reports/judge-gold-v2-v2judge.json
+
+   # Vertex AI alternative: requires Application Default Credentials and a billed Vertex project.
+   # Vertex's OpenAI-compatible endpoint uses the publisher-prefixed model id.
+   MERIDIAN_LLM_PROVIDER=vertex \
+   MERIDIAN_VERTEX_PROJECT=<your-google-cloud-project-id> \
+   MERIDIAN_VERTEX_LOCATION=us-central1 \
+   MERIDIAN_JUDGE_MODEL=google/gemini-2.5-pro \
+   MERIDIAN_JUDGE_RUBRIC_VERSION=judge-rubric-v2 \
+   python scripts/calibrate_judge.py \
+     --reports eval_results/judge-candidates-v1.json \
+     --labels calibration/judge_gold-official-20260713.jsonl --sample-id judge-gold-v2 \
      --rescore-judge \
      --out calibration/reports/judge-gold-v2-v2judge.json
 

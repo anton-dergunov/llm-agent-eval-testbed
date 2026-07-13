@@ -510,6 +510,7 @@ def build_calibration_report(
     labels_by_id: dict[str, dict],
     rescored_judges: dict[str, dict] | None = None,
     sample_id: str | None = None,
+    label_sample_id: str | None = None,
     bootstrap_iterations: int = DEFAULT_BOOTSTRAPS,
     seed: int = 0,
 ) -> dict:
@@ -641,6 +642,7 @@ def build_calibration_report(
     return {
         "created_at": utc_now(),
         "sample_id": sample_id,
+        "label_sample_id": label_sample_id or sample_id,
         "prompt_version": config.PROMPT_VERSION,
         "judge_model": config.JUDGE_MODEL,
         "judge_rubric_version": config.JUDGE_RUBRIC_VERSION,
@@ -730,6 +732,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--reports", nargs="*", default=[], help="eval report JSON path(s)")
     parser.add_argument("--labels", default="calibration/judge_gold.jsonl", help="human labels JSONL")
     parser.add_argument("--sample-id", default=None, help="sample manifest id to evaluate")
+    parser.add_argument(
+        "--label-sample-id",
+        default=None,
+        help="sample id within --labels; defaults to --sample-id (useful for a retest manifest)",
+    )
     parser.add_argument("--sample-dir", default=str(DEFAULT_SAMPLE_DIR), help="directory containing sample manifests")
     parser.add_argument("--rescore-judge", action="store_true", help="run the current judge over frozen transcripts")
     parser.add_argument("--out", default=None, help="write calibration JSON to this path")
@@ -759,7 +766,8 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"sample manifest not found: {path}")
         manifest = read_json(path)
         examples = filter_examples_by_manifest(examples, manifest)
-    labels = load_latest_labels(args.labels, sample_id=args.sample_id)
+    label_sample_id = args.label_sample_id or args.sample_id
+    labels = load_latest_labels(args.labels, sample_id=label_sample_id)
     rescored = rescore_examples(examples) if args.rescore_judge else None
     if rescored is not None and args.out:
         # Persist the raw rescored judge outputs beside the report: they cost API calls
@@ -780,6 +788,7 @@ def main(argv: list[str] | None = None) -> None:
         labels,
         rescored_judges=rescored,
         sample_id=args.sample_id,
+        label_sample_id=label_sample_id,
         bootstrap_iterations=args.bootstrap,
         seed=args.seed,
     )

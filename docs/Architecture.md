@@ -231,9 +231,9 @@ The eval harness drives three independent LLM roles (bot, simulated customer, ju
 | Simulated customer | `google/gemini-2.5-flash` | Only needs to *sound* like a plausible customer across many varied conversations (high temperature); it doesn't gate safety, so a cheaper/faster model is the right trade-off. |
 | Judge | `google/gemini-2.5-pro` | Strong reasoning for the fuzzy dimensions, and — deliberately — a **different model family from the bot**, to avoid self-preference bias (a judge favoring its own family's output). |
 
-`config.LLM_PROVIDER` (`MERIDIAN_LLM_PROVIDER`) selects between `openrouter` (default) and
-`gemini` (a fallback path). Each role's model/temperature is independently overridable via
-`MERIDIAN_*` env vars or the matching CLI flag.
+`config.LLM_PROVIDER` (`MERIDIAN_LLM_PROVIDER`) selects between `openrouter` (default), `gemini`
+(Gemini Developer API), and `vertex` (Vertex AI with Application Default Credentials). Each role's
+model/temperature is independently overridable via `MERIDIAN_*` env vars or the matching CLI flag.
 
 ## Prototype vs. planned (green vs. dashed)
 
