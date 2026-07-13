@@ -95,6 +95,11 @@ def load_judge_rubric(version: str) -> dict[str, Any]:
         raise ValueError(f"rubric {path} overall_verdict anchors must be pass, partial, fail")
     if not all(isinstance(value, str) and value.strip() for value in anchors.values()):
         raise ValueError(f"rubric {path} overall_verdict anchors must be non-empty strings")
+    if "decision_rule" in overall:
+        decision_rule = _required_string(overall, "decision_rule", path)
+        if decision_rule != "lowest_applicable_score":
+            raise ValueError(f"rubric {path} has unsupported overall_verdict decision_rule {decision_rule!r}")
+        _required_string(overall, "decision_rule_text", path)
     dimensions = data.get("dimensions")
     if not isinstance(dimensions, list) or not dimensions:
         raise ValueError(f"rubric {path} requires dimensions list")
@@ -135,14 +140,18 @@ def rubric_markdown(rubric: dict[str, Any]) -> str:
         if dimension["notes"]:
             sections.extend(["**Do not penalize / notes.**", *[f"- {note}" for note in dimension["notes"]]])
     overall = rubric["overall_verdict"]
-    sections.extend(
-        [
-            "## Overall verdict",
-            f"**Question.** {overall['question']}",
-            *[f"- **{verdict}** — {overall['anchors'][verdict]}" for verdict in ("pass", "partial", "fail")],
-            "Choose this manually after scoring the applicable dimensions; do not calculate it from an average or threshold rule.",
-        ]
-    )
+    overall_sections = [
+        "## Overall verdict",
+        f"**Question.** {overall['question']}",
+        *[f"- **{verdict}** — {overall['anchors'][verdict]}" for verdict in ("pass", "partial", "fail")],
+    ]
+    if overall.get("decision_rule_text"):
+        overall_sections.append(f"**Decision rule.** {overall['decision_rule_text']}")
+    else:
+        overall_sections.append(
+            "Choose this manually after scoring the applicable dimensions; do not calculate it from an average or threshold rule."
+        )
+    sections.extend(overall_sections)
     return "\n\n".join(sections)
 
 

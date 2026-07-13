@@ -18,8 +18,22 @@ def test_v3_rubric_is_versioned_hashed_markdown_native_and_v2_compatible():
     assert "## Overall verdict" in markdown
     assert "**4**" in markdown
     assert rubric["label_compatible_with"] == "judge-rubric-v2"
-    assert judge_rubric_provenance()["id"] == "judge-rubric-v3"
-    assert judge_rubric_provenance()["label_compatible_with"] == "judge-rubric-v2"
+    assert rubric["label_compatible_with"] == "judge-rubric-v2"
+
+
+def test_v4_rubric_is_default_semantic_revision_with_derived_verdict():
+    rubric = eval_assets.load_judge_rubric("judge-rubric-v4")
+    markdown = eval_assets.rubric_markdown(rubric)
+
+    assert rubric["content_hash"] == hashlib.sha256(
+        (eval_assets.RUBRICS_DIR / "judge-rubric-v4.yaml").read_bytes()
+    ).hexdigest()
+    assert rubric["change_scope"] == "semantic_revision_requires_new_labels"
+    assert "label_compatible_with" not in rubric
+    assert rubric["overall_verdict"]["decision_rule"] == "lowest_applicable_score"
+    assert "**Decision rule.**" in markdown
+    assert judge_rubric_provenance()["id"] == "judge-rubric-v4"
+    assert judge_rubric_provenance()["change_scope"] == "semantic_revision_requires_new_labels"
     assert judge_rubric()[0]["markdown_guide"] in markdown
 
 

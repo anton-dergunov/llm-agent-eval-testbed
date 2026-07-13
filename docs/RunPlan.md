@@ -123,6 +123,15 @@ E4. **One conservative V3 judge pass (~80 Vertex calls).** V3 preserves every V2
    derive the 18-row confirmation report offline. Do not regenerate candidate conversations or
    modify the official labels.
 
+E5. **Semantic V4 on 30 fresh saved traces (~30 Vertex calls + 30 new human labels).** V3 is now
+   frozen and its 18-row confirmation subset is consumed. V4 deliberately changes handoff
+   applicability, cross-dimension attribution, retrieved-evidence scope, tone severity, and overall
+   verdict aggregation, so never evaluate it as though the V2 labels were still authoritative.
+   The frozen `judge-gold-v4-validation` manifest excludes both the 20-row pilot and the 80-row
+   official set, selects 30 of the 53 unused candidates with seed `20260714`, and reserves 23.
+   Human and Gemini may label concurrently into separate files. Exact commands and preregistered
+   interpretation are in `docs/JudgeCalibration.md` under “Frozen V4 Fresh-Label Validation.”
+
 ## Before shutting off OpenRouter
 
 9. Completeness audit + archive logs + **export OpenRouter usage/cost totals** (irrecoverable later).

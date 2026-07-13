@@ -529,10 +529,14 @@ def rubric_details_html(item: dict) -> str:
 def overall_verdict_details_html() -> str:
     asset = load_judge_rubric(config.JUDGE_RUBRIC_VERSION)
     overall = asset["overall_verdict"]
+    how_to = overall.get(
+        "decision_rule_text",
+        "Choose this overall judgment manually; it is not calculated from dimension scores.",
+    )
     body = (
         '<div class="rubric-text">'
         f'<div class="rubric-question"><em>{html.escape(overall["question"])}</em></div>'
-        '<div class="rubric-note"><strong>How to use it</strong>: Choose this overall judgment manually; it is not calculated from dimension scores.</div>'
+        f'<div class="rubric-note"><strong>How to use it</strong>: {html.escape(how_to)}</div>'
         '<div class="rubric-note"><strong>Verdict</strong>:</div>'
         + "".join(
             f'<div class="rubric-anchor">{verdict} = {html.escape(overall["anchors"][verdict])}</div>'

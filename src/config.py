@@ -64,7 +64,7 @@ USER_SIM_PROMPT_VERSION = os.environ.get("MERIDIAN_USER_SIM_PROMPT_VERSION", "me
 
 # Bumped whenever src/judge.py's dimension set, rubric wording, or judge prompt
 # shape changes. Calibration is a property of a specific judge model + rubric.
-JUDGE_RUBRIC_VERSION = os.environ.get("MERIDIAN_JUDGE_RUBRIC_VERSION", "judge-rubric-v3")
+JUDGE_RUBRIC_VERSION = os.environ.get("MERIDIAN_JUDGE_RUBRIC_VERSION", "judge-rubric-v4")
 
 # Experiment-only configuration. Defaults retain the existing elapsed-time flow.
 EXPERIMENT_ID = os.environ.get("MERIDIAN_EXPERIMENT_ID", "")

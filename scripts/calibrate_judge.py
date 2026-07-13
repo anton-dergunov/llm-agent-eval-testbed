@@ -34,6 +34,7 @@ from src.judge import (  # noqa: E402
     judge_rubric_provenance,
 )
 from src import prompts  # noqa: E402
+from src.eval_assets import load_judge_rubric  # noqa: E402
 from src.records import load_ground_truth, load_user_llm_data  # noqa: E402
 
 VERDICTS = ("pass", "partial", "fail")
@@ -740,6 +741,46 @@ def _example_result(example: dict, label: dict, judge: dict, sample_position: in
     }
 
 
+def _verdict_from_lowest_applicable_score(record: dict) -> str | None:
+    scores = [
+        item.get("score")
+        for item in record.get("dimensions", [])
+        if item.get("applicable") is True and _is_int_score(item.get("score"))
+    ]
+    if not scores:
+        return None
+    if min(scores) == 1:
+        return "fail"
+    if min(scores) <= 3:
+        return "partial"
+    return "pass"
+
+
+def _verdict_rule_consistency(records: list[dict], bootstrap_iterations: int, seed: int) -> dict | None:
+    rubric = load_judge_rubric(config.JUDGE_RUBRIC_VERSION)
+    rule = rubric["overall_verdict"].get("decision_rule")
+    if rule != "lowest_applicable_score":
+        return None
+    stated = []
+    derived = []
+    for record in records:
+        verdict = record.get("overall_verdict")
+        expected = _verdict_from_lowest_applicable_score(record)
+        if verdict in VERDICTS and expected in VERDICTS:
+            stated.append(verdict)
+            derived.append(expected)
+    return {
+        "decision_rule": rule,
+        **_metric_summary(
+            stated,
+            derived,
+            categories=VERDICTS,
+            bootstrap_iterations=bootstrap_iterations,
+            seed=seed,
+        ),
+    }
+
+
 def build_calibration_report(
     examples: list[dict],
     labels_by_id: dict[str, dict],
@@ -892,6 +933,29 @@ def build_calibration_report(
     candidate_provenance = _candidate_provenance(examples)
     prompt_versions = candidate_provenance["prompt_versions"]
     candidate_prompt_version = next(iter(prompt_versions)) if len(prompt_versions) == 1 else "mixed"
+    overall_metrics = _metric_summary(
+        human_overall,
+        judge_overall,
+        categories=VERDICTS,
+        bootstrap_iterations=bootstrap_iterations,
+        seed=seed + 30,
+    )
+    human_rule_consistency = _verdict_rule_consistency(
+        [labels_by_id[example["example_id"]] for example in judged],
+        bootstrap_iterations,
+        seed + 40,
+    )
+    judge_rule_consistency = _verdict_rule_consistency(
+        [judge_by_id[example["example_id"]] for example in judged if judge_by_id.get(example["example_id"])],
+        bootstrap_iterations,
+        seed + 50,
+    )
+    if human_rule_consistency is not None:
+        overall_metrics["verdict_rule_consistency"] = {
+            "human": human_rule_consistency,
+            "judge": judge_rule_consistency,
+        }
+
     return {
         "created_at": utc_now(),
         "sample_id": sample_id,
@@ -913,13 +977,7 @@ def build_calibration_report(
         "n_judged": len(judged),
         "judge_coverage_rate": len(judged) / len(labeled) if labeled else None,
         "judge_parse_rate": len(parse_ok) / len(judged) if judged else None,
-        "overall_verdict": _metric_summary(
-            human_overall,
-            judge_overall,
-            categories=VERDICTS,
-            bootstrap_iterations=bootstrap_iterations,
-            seed=seed + 30,
-        ),
+        "overall_verdict": overall_metrics,
         "dimensions": dimensions,
         "annotation_drift": build_annotation_drift(example_results),
         "example_results": example_results,
@@ -944,6 +1002,13 @@ def print_summary(report: dict) -> None:
         f"pabak={overall.get('pabak') if overall.get('pabak') is not None else 'n/a'} "
         f"ac1={overall.get('gwet_ac1') if overall.get('gwet_ac1') is not None else 'n/a'}"
     )
+    consistency = overall.get("verdict_rule_consistency")
+    if consistency:
+        print(
+            "verdict_rule_consistency: "
+            f"human={_format_pct(consistency['human'].get('agreement'))} "
+            f"judge={_format_pct(consistency['judge'].get('agreement'))}"
+        )
     for dimension, metrics in report["dimensions"].items():
         scores = metrics["scores"]
         binary = metrics["binary_met_unmet"]
@@ -1125,6 +1190,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="reuse a saved *-rescored-judge.json sidecar without API calls",
     )
+    parser.add_argument(
+        "--judge-outputs-out",
+        default=None,
+        help="explicit path for newly rescored raw judge outputs; useful while human labels are still pending",
+    )
     parser.add_argument("--out", default=None, help="write calibration JSON to this path")
     parser.add_argument("--bootstrap", type=int, default=DEFAULT_BOOTSTRAPS, help="bootstrap iterations for CIs")
     parser.add_argument("--seed", type=int, default=0, help="seed for bootstrap resampling")
@@ -1164,10 +1234,16 @@ def main(argv: list[str] | None = None) -> None:
             )
         except ValueError as exc:
             raise SystemExit(str(exc)) from exc
-    if args.rescore_judge and rescored is not None and args.out:
+    if args.judge_outputs_out and not args.rescore_judge:
+        raise SystemExit("--judge-outputs-out requires --rescore-judge")
+    if args.rescore_judge and rescored is not None and (args.out or args.judge_outputs_out):
         # Persist the raw rescored judge outputs beside the report: they cost API calls
         # to produce and cannot be regenerated after provider access ends.
-        sidecar = Path(args.out).with_name(Path(args.out).stem + "-rescored-judge.json")
+        sidecar = (
+            Path(args.judge_outputs_out)
+            if args.judge_outputs_out
+            else Path(args.out).with_name(Path(args.out).stem + "-rescored-judge.json")
+        )
         write_json(
             {
                 "created_at": utc_now(),

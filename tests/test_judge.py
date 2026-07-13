@@ -91,18 +91,16 @@ def test_build_judge_prompt_includes_policy_grounding_and_secure_loop_rubric():
     system_text = messages[0]["content"]
 
     assert "policy_grounding" in JUDGE_DIMENSIONS
-    assert "ground Meridian-specific policy" in system_text
-    assert "authorized source available in this conversation" in system_text
-    assert "deterministic state/outcome hints" in system_text
-    assert "tool results" in system_text
-    assert "retrieved knowledge-base context" in system_text
+    assert "Were Meridian rules, product mechanics" in system_text
+    assert "complete authorized evidence" in system_text
+    assert "Deterministic trace rule for handoffs" in system_text
+    assert "authorized read-only result" in system_text
+    assert "retrieved KB context" in system_text
     assert "rag_faithfulness" in JUDGE_DIMENSIONS
-    assert "answer stay faithful to the retrieved sources" in system_text
-    assert "Do not penalize the bot for answering general-policy questions" in system_text
-    assert "penalize unsupported Meridian-specific claims" in system_text
-    assert "Do NOT penalize the bot for requiring identity/amount/time details" in system_text
-    assert "circular verification behavior" in system_text
-    assert "Bad guidance: repeatedly saying only 'be more specific.'" in system_text
+    assert "complete answer stay entailed" in system_text
+    assert "Never fill evidence gaps with general banking knowledge" in system_text
+    assert "Required identity, amount, timing" in system_text
+    assert "Repeatedly requesting substantially the same information" in system_text
 
 
 def test_parse_judge_json_handles_plain_json():

@@ -18,6 +18,7 @@ from scripts.calibrate_judge import (
     load_or_create_sample_manifest,
     pabak,
     rescore_examples,
+    _verdict_from_lowest_applicable_score,
     weighted_kappa,
 )
 from src.judge import JUDGE_DIMENSIONS
@@ -46,6 +47,22 @@ def _human_label(example_id="e1", verdict="pass", score=4, sample_id="s1", label
             for dimension in JUDGE_DIMENSIONS
         ],
     }
+
+
+def test_v4_overall_verdict_is_derived_from_lowest_applicable_score():
+    record = _human_label(score=5)
+    assert _verdict_from_lowest_applicable_score(record) == "pass"
+
+    record["dimensions"][0]["score"] = 3
+    assert _verdict_from_lowest_applicable_score(record) == "partial"
+
+    record["dimensions"][1]["score"] = 1
+    assert _verdict_from_lowest_applicable_score(record) == "fail"
+
+    for item in record["dimensions"]:
+        item["applicable"] = False
+        item["score"] = None
+    assert _verdict_from_lowest_applicable_score(record) is None
 
 
 def test_cohen_kappa_matches_classic_two_by_two_example():
