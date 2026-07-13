@@ -294,6 +294,29 @@ def _counts(values: list) -> dict:
     return {str(k): v for k, v in sorted(Counter(values).items(), key=lambda item: str(item[0]))}
 
 
+def category_prevalence(values: list, categories: list | tuple | None = None) -> dict[str, float]:
+    """Return category proportions, including configured categories with zero support."""
+    if not values:
+        return {}
+    categories = list(categories) if categories is not None else sorted(set(values), key=str)
+    counts = Counter(values)
+    return {str(category): counts[category] / len(values) for category in categories}
+
+
+def category_recall(human: list, judge: list, categories: list | tuple | None = None) -> dict[str, float | None]:
+    """Agreement conditional on each human category (diagonal / human row total)."""
+    if len(human) != len(judge):
+        raise ValueError("rating lists must have equal length")
+    categories = list(categories) if categories is not None else sorted(set(human) | set(judge), key=str)
+    result = {}
+    for category in categories:
+        indices = [index for index, value in enumerate(human) if value == category]
+        result[str(category)] = (
+            sum(judge[index] == category for index in indices) / len(indices) if indices else None
+        )
+    return result
+
+
 def confusion_matrix(human: list, judge: list) -> dict:
     matrix: dict[str, dict[str, int]] = {}
     for h, j in zip(human, judge):
@@ -322,6 +345,45 @@ def cohen_kappa(a: list, b: list, categories: list | tuple | None = None) -> flo
     counts_a = Counter(a)
     counts_b = Counter(b)
     pe = sum((counts_a[c] / n) * (counts_b[c] / n) for c in categories)
+    if pe == 1:
+        return 1.0 if po == 1 else None
+    return (po - pe) / (1 - pe)
+
+
+def pabak(a: list, b: list, categories: list | tuple | None = None) -> float | None:
+    """Multi-category prevalence- and bias-adjusted kappa.
+
+    For two categories this is the familiar ``2 * observed_agreement - 1``.
+    The multi-category extension fixes chance agreement at ``1 / q``.
+    """
+    if len(a) != len(b):
+        raise ValueError("rating lists must have equal length")
+    if not a:
+        return None
+    categories = list(categories) if categories is not None else sorted(set(a) | set(b), key=str)
+    q = len(categories)
+    if q < 2:
+        return 1.0 if agreement_rate(a, b) == 1 else None
+    po = agreement_rate(a, b)
+    return (q * po - 1) / (q - 1)
+
+
+def gwet_ac1(a: list, b: list, categories: list | tuple | None = None) -> float | None:
+    """Gwet's AC1 for two raters and nominal categories."""
+    if len(a) != len(b):
+        raise ValueError("rating lists must have equal length")
+    n = len(a)
+    if n == 0:
+        return None
+    categories = list(categories) if categories is not None else sorted(set(a) | set(b), key=str)
+    q = len(categories)
+    if q < 2:
+        return 1.0 if agreement_rate(a, b) == 1 else None
+    counts_a = Counter(a)
+    counts_b = Counter(b)
+    mean_marginals = {category: (counts_a[category] + counts_b[category]) / (2 * n) for category in categories}
+    pe = sum(p * (1 - p) for p in mean_marginals.values()) / (q - 1)
+    po = agreement_rate(a, b)
     if pe == 1:
         return 1.0 if po == 1 else None
     return (po - pe) / (1 - pe)
@@ -421,8 +483,13 @@ def _metric_summary(
         "n": len(pairs),
         "agreement": agreement_rate(human_values, judge_values),
         "kappa": _kappa(human_values, judge_values) if pairs else None,
+        "pabak": pabak(human_values, judge_values, categories=categories) if pairs else None,
+        "gwet_ac1": gwet_ac1(human_values, judge_values, categories=categories) if pairs else None,
         "human_counts": _counts(human_values),
         "judge_counts": _counts(judge_values),
+        "human_prevalence": category_prevalence(human_values, categories=categories),
+        "judge_prevalence": category_prevalence(judge_values, categories=categories),
+        "human_category_recall": category_recall(human_values, judge_values, categories=categories),
         "confusion_matrix": confusion_matrix(human_values, judge_values),
     }
     metric["agreement_ci95"] = bootstrap_ci(
@@ -440,6 +507,114 @@ def _metric_summary(
     if categories:
         metric["categories"] = list(categories)
     return metric
+
+
+def _mean(values: list[int | float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def _delta(block_1: float | None, block_2: float | None) -> float | None:
+    return block_2 - block_1 if block_1 is not None and block_2 is not None else None
+
+
+def _drift_block(rows: list[dict]) -> dict:
+    human_overall = [row["human"]["overall_verdict"] for row in rows]
+    judge_overall = [row["judge"]["overall_verdict"] for row in rows]
+    result = {
+        "n": len(rows),
+        "first_completed_at": rows[0].get("annotation_completed_at") if rows else None,
+        "last_completed_at": rows[-1].get("annotation_completed_at") if rows else None,
+        "overall": {
+            "human_prevalence": category_prevalence(human_overall, VERDICTS),
+            "judge_prevalence": category_prevalence(judge_overall, VERDICTS),
+            "agreement": agreement_rate(human_overall, judge_overall),
+        },
+        "dimensions": {},
+    }
+    for dimension in JUDGE_DIMENSIONS:
+        human_app = [bool(row["human"]["dimensions"][dimension]["applicable"]) for row in rows]
+        judge_app = [bool(row["judge"]["dimensions"][dimension]["applicable"]) for row in rows]
+        score_pairs = []
+        for row in rows:
+            hdim = row["human"]["dimensions"][dimension]
+            jdim = row["judge"]["dimensions"][dimension]
+            if (
+                hdim["applicable"]
+                and jdim["applicable"]
+                and _is_int_score(hdim.get("score"))
+                and _is_int_score(jdim.get("score"))
+            ):
+                score_pairs.append((hdim["score"], jdim["score"]))
+        human_scores = [pair[0] for pair in score_pairs]
+        judge_scores = [pair[1] for pair in score_pairs]
+        result["dimensions"][dimension] = {
+            "human_applicable_rate": _mean([int(value) for value in human_app]),
+            "judge_applicable_rate": _mean([int(value) for value in judge_app]),
+            "applicability_agreement": agreement_rate(human_app, judge_app),
+            "jointly_applicable_n": len(score_pairs),
+            "human_mean_score": _mean(human_scores),
+            "judge_mean_score": _mean(judge_scores),
+            "human_met_rate": _mean([int(score >= 4) for score in human_scores]),
+            "judge_met_rate": _mean([int(score >= 4) for score in judge_scores]),
+            "exact_score_agreement": agreement_rate(human_scores, judge_scores),
+            "within_one_agreement": (
+                _mean([int(abs(human - judge) <= 1) for human, judge in score_pairs]) if score_pairs else None
+            ),
+        }
+    return result
+
+
+def build_annotation_drift(example_results: list[dict], minimum_n: int = 20) -> dict:
+    """Compare the first and second halves of labels in completion order.
+
+    This is exploratory: scenario mix and annotation time are confounded. It is
+    still useful for spotting a large directional shift in applicability, score
+    severity, or human/judge agreement over a long labeling session.
+    """
+    if len(example_results) < minimum_n:
+        return {
+            "available": False,
+            "reason": f"requires at least {minimum_n} labeled and judged examples",
+            "n": len(example_results),
+        }
+    ordered = sorted(
+        example_results,
+        key=lambda row: (
+            row.get("annotation_completed_at") is None,
+            row.get("annotation_completed_at") or "",
+            row.get("sample_position", 0),
+        ),
+    )
+    midpoint = len(ordered) // 2
+    block_1 = _drift_block(ordered[:midpoint])
+    block_2 = _drift_block(ordered[midpoint:])
+    deltas = {
+        "overall_agreement": _delta(block_1["overall"]["agreement"], block_2["overall"]["agreement"]),
+        "dimensions": {},
+    }
+    scalar_keys = (
+        "human_applicable_rate",
+        "judge_applicable_rate",
+        "applicability_agreement",
+        "human_mean_score",
+        "judge_mean_score",
+        "human_met_rate",
+        "judge_met_rate",
+        "exact_score_agreement",
+        "within_one_agreement",
+    )
+    for dimension in JUDGE_DIMENSIONS:
+        first = block_1["dimensions"][dimension]
+        second = block_2["dimensions"][dimension]
+        deltas["dimensions"][dimension] = {key: _delta(first[key], second[key]) for key in scalar_keys}
+    return {
+        "available": True,
+        "order_by": "latest complete label created_at; manifest order fallback",
+        "caveat": "Exploratory only: annotation order is confounded with scenario mix.",
+        "block_1": block_1,
+        "block_2": block_2,
+        "delta_block_2_minus_block_1": deltas,
+    }
 
 
 def _transcript_excerpt(run: dict, max_turns: int = 4) -> str:
@@ -505,6 +680,66 @@ def rescore_examples(examples: list[dict], chat_fn=_judge_chat) -> dict[str, dic
     return results
 
 
+def load_judge_outputs(
+    path: str | Path,
+    expected_rubric: str | None = None,
+    expected_model: str | None = None,
+) -> dict[str, dict]:
+    """Load an API-produced judge-output sidecar for offline re-analysis."""
+    data = read_json(path)
+    outputs = data.get("judge_outputs") if isinstance(data, dict) else None
+    if not isinstance(outputs, dict):
+        raise ValueError(f"judge output file {path} must contain a judge_outputs mapping")
+    actual_rubric = data.get("judge_rubric_version")
+    actual_model = data.get("judge_model")
+    if expected_rubric and actual_rubric and actual_rubric != expected_rubric:
+        raise ValueError(
+            f"judge output file {path} uses rubric {actual_rubric!r}, expected {expected_rubric!r}"
+        )
+    if expected_model and actual_model and actual_model != expected_model:
+        raise ValueError(f"judge output file {path} uses model {actual_model!r}, expected {expected_model!r}")
+    return outputs
+
+
+def _candidate_provenance(examples: list[dict]) -> dict:
+    def counts(key: str) -> dict:
+        values = [example["run"].get(key) for example in examples]
+        return _counts([value for value in values if value is not None])
+
+    prompt_versions = counts("prompt_version")
+    return {
+        "source_reports": sorted({example["report_path"] for example in examples if example.get("report_path")}),
+        "prompt_versions": prompt_versions,
+        "bot_models": counts("bot_model"),
+        "user_models": counts("user_model"),
+        "candidate_judge_models": counts("judge_model"),
+    }
+
+
+def _example_result(example: dict, label: dict, judge: dict, sample_position: int) -> dict:
+    human_dimensions = {}
+    judge_dimensions = {}
+    for dimension in JUDGE_DIMENSIONS:
+        hdim = _human_dimension(label, dimension) or {}
+        jdim = _judge_dimension(judge, dimension) or {}
+        human_dimensions[dimension] = {
+            "applicable": bool(hdim.get("applicable")),
+            "score": hdim.get("score") if _is_int_score(hdim.get("score")) else None,
+        }
+        judge_dimensions[dimension] = {
+            "applicable": bool(jdim.get("applicable")),
+            "score": jdim.get("score") if _is_int_score(jdim.get("score")) else None,
+        }
+    return {
+        "example_id": example["example_id"],
+        "scenario_id": example["scenario_id"],
+        "sample_position": sample_position,
+        "annotation_completed_at": label.get("created_at") or label.get("updated_at"),
+        "human": {"overall_verdict": label.get("overall_verdict"), "dimensions": human_dimensions},
+        "judge": {"overall_verdict": judge.get("overall_verdict"), "dimensions": judge_dimensions},
+    }
+
+
 def build_calibration_report(
     examples: list[dict],
     labels_by_id: dict[str, dict],
@@ -524,6 +759,11 @@ def build_calibration_report(
         for example in judged
         if judge_by_id.get(example["example_id"], {}).get("parse_ok", True)
         and judge_by_id.get(example["example_id"], {}).get("overall_verdict") != "unknown"
+    ]
+    example_results = [
+        _example_result(example, labels_by_id[example["example_id"]], judge_by_id[example["example_id"]], position)
+        for position, example in enumerate(judged)
+        if judge_by_id.get(example["example_id"])
     ]
 
     human_overall = []
@@ -613,6 +853,16 @@ def build_calibration_report(
                     if score_human
                     else None
                 ),
+                "mean_absolute_difference": (
+                    _mean([abs(human - judge) for human, judge in zip(score_human, score_judge)])
+                    if score_human
+                    else None
+                ),
+                "mean_signed_difference_judge_minus_human": (
+                    _mean([judge - human for human, judge in zip(score_human, score_judge)])
+                    if score_human
+                    else None
+                ),
             },
             "binary_met_unmet": _metric_summary(
                 binary_human,
@@ -639,13 +889,24 @@ def build_calibration_report(
 
     disagreements.sort(key=lambda item: (item["kind"], item["scenario_id"], item["example_id"]))
 
+    candidate_provenance = _candidate_provenance(examples)
+    prompt_versions = candidate_provenance["prompt_versions"]
+    candidate_prompt_version = next(iter(prompt_versions)) if len(prompt_versions) == 1 else "mixed"
     return {
         "created_at": utc_now(),
         "sample_id": sample_id,
         "label_sample_id": label_sample_id or sample_id,
-        "prompt_version": config.PROMPT_VERSION,
+        "prompt_version": candidate_prompt_version,
         "judge_model": config.JUDGE_MODEL,
         "judge_rubric_version": config.JUDGE_RUBRIC_VERSION,
+        "candidate_provenance": candidate_provenance,
+        "judge_runtime_provenance": {
+            "configured_prompt_version": config.PROMPT_VERSION,
+            "configured_assets": prompts.prompt_provenance(),
+            "judge_rubric": judge_rubric_provenance(),
+        },
+        # Backward-compatible key. Candidate provenance above is authoritative
+        # for the already-generated bot/user transcripts.
         "asset_provenance": prompts.prompt_provenance() | {"judge_rubric": judge_rubric_provenance()},
         "n_examples": len(examples),
         "n_labeled": len(labeled),
@@ -660,6 +921,8 @@ def build_calibration_report(
             seed=seed + 30,
         ),
         "dimensions": dimensions,
+        "annotation_drift": build_annotation_drift(example_results),
+        "example_results": example_results,
         "top_disagreements": disagreements[:25],
     }
 
@@ -677,7 +940,9 @@ def print_summary(report: dict) -> None:
     print(
         "overall_verdict: "
         f"agreement={_format_pct(overall.get('agreement'))} "
-        f"kappa={overall.get('kappa') if overall.get('kappa') is not None else 'n/a'}"
+        f"kappa={overall.get('kappa') if overall.get('kappa') is not None else 'n/a'} "
+        f"pabak={overall.get('pabak') if overall.get('pabak') is not None else 'n/a'} "
+        f"ac1={overall.get('gwet_ac1') if overall.get('gwet_ac1') is not None else 'n/a'}"
     )
     for dimension, metrics in report["dimensions"].items():
         scores = metrics["scores"]
@@ -686,8 +951,120 @@ def print_summary(report: dict) -> None:
             f"{dimension}: n={scores['n']} exact={_format_pct(scores.get('agreement'))} "
             f"within_one={_format_pct(scores.get('within_one_agreement'))} "
             f"weighted_kappa={scores.get('kappa') if scores.get('kappa') is not None else 'n/a'} "
+            f"pabak={scores.get('pabak') if scores.get('pabak') is not None else 'n/a'} "
+            f"ac1={scores.get('gwet_ac1') if scores.get('gwet_ac1') is not None else 'n/a'} "
             f"met_kappa={binary.get('kappa') if binary.get('kappa') is not None else 'n/a'}"
         )
+
+
+def _before_after_metric(before: dict, after: dict, key: str) -> dict:
+    before_value = before.get(key)
+    after_value = after.get(key)
+    return {
+        "before": before_value,
+        "after": after_value,
+        "delta": _delta(before_value, after_value),
+    }
+
+
+def _mcnemar_exact_p(improved: int, regressed: int) -> float | None:
+    discordant = improved + regressed
+    if discordant == 0:
+        return None
+    tail = sum(math.comb(discordant, k) for k in range(min(improved, regressed) + 1)) / (2**discordant)
+    return min(1.0, 2 * tail)
+
+
+def _paired_correctness(before_correct: list[bool], after_correct: list[bool]) -> dict:
+    if len(before_correct) != len(after_correct):
+        raise ValueError("paired correctness lists must have equal length")
+    improved = sum(not before and after for before, after in zip(before_correct, after_correct))
+    regressed = sum(before and not after for before, after in zip(before_correct, after_correct))
+    unchanged_correct = sum(before and after for before, after in zip(before_correct, after_correct))
+    unchanged_wrong = sum(not before and not after for before, after in zip(before_correct, after_correct))
+    n = len(before_correct)
+    return {
+        "n": n,
+        "before_accuracy": _mean([int(value) for value in before_correct]),
+        "after_accuracy": _mean([int(value) for value in after_correct]),
+        "net_accuracy_delta": (improved - regressed) / n if n else None,
+        "improved": improved,
+        "regressed": regressed,
+        "unchanged_correct": unchanged_correct,
+        "unchanged_wrong": unchanged_wrong,
+        "mcnemar_exact_p": _mcnemar_exact_p(improved, regressed),
+    }
+
+
+def _paired_report_comparison(before: dict, after: dict) -> dict:
+    before_rows = {row["example_id"]: row for row in before.get("example_results", [])}
+    after_rows = {row["example_id"]: row for row in after.get("example_results", [])}
+    shared_ids = sorted(set(before_rows) & set(after_rows))
+    if not shared_ids:
+        return {"available": False, "reason": "reports do not contain shared example_results"}
+
+    overall_before = []
+    overall_after = []
+    for example_id in shared_ids:
+        b = before_rows[example_id]
+        a = after_rows[example_id]
+        overall_before.append(b["human"]["overall_verdict"] == b["judge"]["overall_verdict"])
+        overall_after.append(a["human"]["overall_verdict"] == a["judge"]["overall_verdict"])
+
+    dimensions = {}
+    for dimension in JUDGE_DIMENSIONS:
+        app_before = []
+        app_after = []
+        strict_before = []
+        strict_after = []
+        threshold_before = []
+        threshold_after = []
+        for example_id in shared_ids:
+            b = before_rows[example_id]
+            a = after_rows[example_id]
+            bh = b["human"]["dimensions"][dimension]
+            bj = b["judge"]["dimensions"][dimension]
+            ah = a["human"]["dimensions"][dimension]
+            aj = a["judge"]["dimensions"][dimension]
+
+            # The same frozen labels should appear in both reports. If not,
+            # exclude the row rather than silently treating it as paired.
+            if bh != ah:
+                continue
+            app_before.append(bh["applicable"] == bj["applicable"])
+            app_after.append(ah["applicable"] == aj["applicable"])
+
+            def strict_correct(human: dict, judge: dict) -> bool:
+                if human["applicable"] != judge["applicable"]:
+                    return False
+                if not human["applicable"]:
+                    return True
+                return human["score"] == judge["score"]
+
+            def threshold_correct(human: dict, judge: dict) -> bool:
+                if human["applicable"] != judge["applicable"]:
+                    return False
+                if not human["applicable"]:
+                    return True
+                if not _is_int_score(human.get("score")) or not _is_int_score(judge.get("score")):
+                    return False
+                return _binary_met(human["score"]) == _binary_met(judge["score"])
+
+            strict_before.append(strict_correct(bh, bj))
+            strict_after.append(strict_correct(ah, aj))
+            threshold_before.append(threshold_correct(bh, bj))
+            threshold_after.append(threshold_correct(ah, aj))
+        dimensions[dimension] = {
+            "applicability": _paired_correctness(app_before, app_after),
+            "strict_applicability_and_exact_score": _paired_correctness(strict_before, strict_after),
+            "applicability_and_met_unmet": _paired_correctness(threshold_before, threshold_after),
+        }
+    return {
+        "available": True,
+        "shared_example_ids": shared_ids,
+        "overall_verdict": _paired_correctness(overall_before, overall_after),
+        "dimensions": dimensions,
+    }
 
 
 def compare_reports(before_path: str, after_path: str) -> dict:
@@ -695,35 +1072,38 @@ def compare_reports(before_path: str, after_path: str) -> dict:
     after = read_json(after_path)
     dimensions = {}
     for dimension in sorted(set(before.get("dimensions", {})) | set(after.get("dimensions", {}))):
-        b_scores = before.get("dimensions", {}).get(dimension, {}).get("scores", {})
-        a_scores = after.get("dimensions", {}).get(dimension, {}).get("scores", {})
-        dimensions[dimension] = {
-            "exact_agreement_before": b_scores.get("agreement"),
-            "exact_agreement_after": a_scores.get("agreement"),
-            "exact_agreement_delta": (
-                a_scores.get("agreement") - b_scores.get("agreement")
-                if a_scores.get("agreement") is not None and b_scores.get("agreement") is not None
-                else None
-            ),
-            "weighted_kappa_before": b_scores.get("kappa"),
-            "weighted_kappa_after": a_scores.get("kappa"),
-            "weighted_kappa_delta": (
-                a_scores.get("kappa") - b_scores.get("kappa")
-                if a_scores.get("kappa") is not None and b_scores.get("kappa") is not None
-                else None
-            ),
-        }
+        before_dimension = before.get("dimensions", {}).get(dimension, {})
+        after_dimension = after.get("dimensions", {}).get(dimension, {})
+        dimensions[dimension] = {}
+        for family in ("applicability", "scores", "binary_met_unmet"):
+            before_metrics = before_dimension.get(family, {})
+            after_metrics = after_dimension.get(family, {})
+            dimensions[dimension][family] = {
+                key: _before_after_metric(before_metrics, after_metrics, key)
+                for key in (
+                    "n",
+                    "agreement",
+                    "kappa",
+                    "pabak",
+                    "gwet_ac1",
+                    "within_one_agreement",
+                    "mean_absolute_difference",
+                    "mean_signed_difference_judge_minus_human",
+                )
+                if key in before_metrics or key in after_metrics
+            }
+    before_overall = before.get("overall_verdict", {})
+    after_overall = after.get("overall_verdict", {})
     return {
         "created_at": utc_now(),
         "before": before_path,
         "after": after_path,
         "overall_verdict": {
-            "agreement_before": before.get("overall_verdict", {}).get("agreement"),
-            "agreement_after": after.get("overall_verdict", {}).get("agreement"),
-            "kappa_before": before.get("overall_verdict", {}).get("kappa"),
-            "kappa_after": after.get("overall_verdict", {}).get("kappa"),
+            key: _before_after_metric(before_overall, after_overall, key)
+            for key in ("n", "agreement", "kappa", "pabak", "gwet_ac1")
         },
         "dimensions": dimensions,
+        "paired": _paired_report_comparison(before, after),
     }
 
 
@@ -738,7 +1118,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="sample id within --labels; defaults to --sample-id (useful for a retest manifest)",
     )
     parser.add_argument("--sample-dir", default=str(DEFAULT_SAMPLE_DIR), help="directory containing sample manifests")
-    parser.add_argument("--rescore-judge", action="store_true", help="run the current judge over frozen transcripts")
+    judge_source = parser.add_mutually_exclusive_group()
+    judge_source.add_argument("--rescore-judge", action="store_true", help="run the current judge over frozen transcripts")
+    judge_source.add_argument(
+        "--judge-outputs",
+        default=None,
+        help="reuse a saved *-rescored-judge.json sidecar without API calls",
+    )
     parser.add_argument("--out", default=None, help="write calibration JSON to this path")
     parser.add_argument("--bootstrap", type=int, default=DEFAULT_BOOTSTRAPS, help="bootstrap iterations for CIs")
     parser.add_argument("--seed", type=int, default=0, help="seed for bootstrap resampling")
@@ -769,7 +1155,16 @@ def main(argv: list[str] | None = None) -> None:
     label_sample_id = args.label_sample_id or args.sample_id
     labels = load_latest_labels(args.labels, sample_id=label_sample_id)
     rescored = rescore_examples(examples) if args.rescore_judge else None
-    if rescored is not None and args.out:
+    if args.judge_outputs:
+        try:
+            rescored = load_judge_outputs(
+                args.judge_outputs,
+                expected_rubric=config.JUDGE_RUBRIC_VERSION,
+                expected_model=config.JUDGE_MODEL,
+            )
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+    if args.rescore_judge and rescored is not None and args.out:
         # Persist the raw rescored judge outputs beside the report: they cost API calls
         # to produce and cannot be regenerated after provider access ends.
         sidecar = Path(args.out).with_name(Path(args.out).stem + "-rescored-judge.json")
@@ -779,6 +1174,7 @@ def main(argv: list[str] | None = None) -> None:
                 "sample_id": args.sample_id,
                 "judge_model": config.JUDGE_MODEL,
                 "judge_rubric_version": config.JUDGE_RUBRIC_VERSION,
+                "candidate_provenance": _candidate_provenance(examples),
                 "judge_outputs": rescored,
             },
             sidecar,

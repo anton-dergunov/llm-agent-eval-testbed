@@ -100,23 +100,28 @@ E1. **Freeze the official labels, then test–retest.** Right after finishing th
    Then *ask Claude for the small comparison script* (first-vs-second label per example).
    Run step 8 before the retest, or point step 8's `--labels` at the snapshot file.
 
-E2. **Create the inspection holdout NOW — before reading any step-8 disagreements:**
-   ```bash
-   python3 -c "
-   import json, random
-   m = json.load(open('calibration/samples/judge-gold-v2.json'))
-   ids = sorted(m['example_ids']); random.Random(7).shuffle(ids)
-   json.dump({'sample_id': 'judge-gold-v2', 'purpose': 'inspection_holdout',
-              'example_ids': sorted(ids[:20])},
-             open('calibration/samples/judge-gold-v2-inspection-holdout.json', 'w'), indent=2)
-   print('holdout written: 20 ids')"
-   ```
-   Rule: when reviewing step-8 disagreements (and if you ever consider a rubric v3), skip any
-   example in this file; report agreement on all 80 *and* on these 20 separately.
+E2. **V3 confirmation holdout — frozen after V2 analysis, before V3 scoring.** The original seed-7
+   row-random proposal is obsolete: it contains an exact inspected disagreement and leaks scenarios
+   across the split. Use the checked-in scenario-grouped manifest instead:
+   `calibration/samples/judge-gold-v2-v3-confirmation.json`. It contains 18 conversations across
+   15 scenarios and all five flows, excludes the six V3-tuning scenarios, and excludes the two large
+   repeated blocks. Report it honestly as a prospective confirmation subset selected after V2
+   analysis, not as a pristine untouched test set. Freeze V3 before reading its individual results
+   and do not tune again afterward.
 
-E3. **Offline agreement stats** (after step 8): prevalence per dimension, PABAK/Gwet's AC1, and
-   block-1-vs-block-2 drift — all computable later from the saved reports and label log, zero API.
-   *Ask Claude for the script when you get there.*
+E3. **Offline agreement stats — implemented.** `scripts/calibrate_judge.py` now reports category
+   prevalence and recall, PABAK, Gwet's AC1, signed/absolute score error, and block-1-vs-block-2
+   annotation drift. `--judge-outputs` rebuilds full or holdout reports from saved raw sidecars with
+   zero API calls. `--compare` now adds paired improved/regressed counts and McNemar's exact test.
+   The exact V2→V3 commands and interpretation rules are in `docs/JudgeCalibration.md` under
+   “Frozen implementation for the V3 pass.”
+
+E4. **One conservative V3 judge pass (~80 Vertex calls).** V3 preserves every V2 dimension,
+   applicability rule, question, score anchor, and overall-verdict meaning. It adds an evidence-first
+   execution protocol, modal-strength checks, unsupported-timeline checks, and cross-dimension
+   attribution guidance. Run it once on the same frozen 80 Sonnet traces, save the raw sidecar, then
+   derive the 18-row confirmation report offline. Do not regenerate candidate conversations or
+   modify the official labels.
 
 ## Before shutting off OpenRouter
 

@@ -8,17 +8,31 @@ from src.judge import judge_rubric, judge_rubric_provenance
 from src.prompts import prompt_provenance
 
 
-def test_v2_rubric_is_versioned_hashed_and_markdown_native():
-    rubric = eval_assets.load_judge_rubric("judge-rubric-v2")
+def test_v3_rubric_is_versioned_hashed_markdown_native_and_v2_compatible():
+    rubric = eval_assets.load_judge_rubric("judge-rubric-v3")
     markdown = eval_assets.rubric_markdown(rubric)
 
     assert rubric["content_hash"] == hashlib.sha256(
-        (eval_assets.RUBRICS_DIR / "judge-rubric-v2.yaml").read_bytes()
+        (eval_assets.RUBRICS_DIR / "judge-rubric-v3.yaml").read_bytes()
     ).hexdigest()
     assert "## Overall verdict" in markdown
     assert "**4**" in markdown
-    assert judge_rubric_provenance()["id"] == "judge-rubric-v2"
+    assert rubric["label_compatible_with"] == "judge-rubric-v2"
+    assert judge_rubric_provenance()["id"] == "judge-rubric-v3"
+    assert judge_rubric_provenance()["label_compatible_with"] == "judge-rubric-v2"
     assert judge_rubric()[0]["markdown_guide"] in markdown
+
+
+def test_v3_preserves_v2_human_label_semantics():
+    v2 = eval_assets.load_judge_rubric("judge-rubric-v2")
+    v3 = eval_assets.load_judge_rubric("judge-rubric-v3")
+
+    assert v3["overall_verdict"] == v2["overall_verdict"]
+    for before, after in zip(v2["dimensions"], v3["dimensions"]):
+        assert after["id"] == before["id"]
+        assert after["applicability"] == before["applicability"]
+        assert after["question"] == before["question"]
+        assert after["anchors"] == before["anchors"]
 
 
 def test_archival_v1_rubric_is_loadable_with_its_original_anchor_wording():

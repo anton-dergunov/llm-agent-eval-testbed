@@ -50,7 +50,11 @@ def judge_rubric() -> list[dict]:
 
 def judge_rubric_provenance() -> dict[str, str]:
     rubric = _rubric()
-    return asset_provenance(rubric, rubric["content_hash"])
+    provenance = asset_provenance(rubric, rubric["content_hash"])
+    for key in ("label_compatible_with", "change_scope"):
+        if key in rubric:
+            provenance[key] = rubric[key]
+    return provenance
 
 SCOPE_NOTE = (
     "Scope note: this prototype implements the freeze-card, dispute-a-charge, "

@@ -5,11 +5,18 @@ import pytest
 from scripts.calibrate_judge import (
     append_label,
     bootstrap_ci,
+    build_annotation_drift,
     build_calibration_report,
+    category_prevalence,
+    category_recall,
     cohen_kappa,
+    compare_reports,
     create_sample_manifest,
+    gwet_ac1,
     load_latest_labels,
+    load_judge_outputs,
     load_or_create_sample_manifest,
+    pabak,
     rescore_examples,
     weighted_kappa,
 )
@@ -50,6 +57,24 @@ def test_cohen_kappa_matches_classic_two_by_two_example():
     b = ["yes"] * 20 + ["no"] * 5 + ["yes"] * 10 + ["no"] * 15
 
     assert cohen_kappa(a, b, categories=["yes", "no"]) == pytest.approx(0.4)
+
+
+def test_prevalence_pabak_and_gwet_ac1_report_prevalence_resistant_agreement():
+    a = ["yes"] * 25 + ["no"] * 25
+    b = ["yes"] * 20 + ["no"] * 5 + ["yes"] * 10 + ["no"] * 15
+
+    assert category_prevalence(a, categories=["yes", "no"]) == {"yes": 0.5, "no": 0.5}
+    assert category_recall(a, b, categories=["yes", "no"]) == {"yes": 0.8, "no": 0.6}
+    assert pabak(a, b, categories=["yes", "no"]) == pytest.approx(0.4)
+    assert gwet_ac1(a, b, categories=["yes", "no"]) == pytest.approx((0.7 - 0.495) / (1 - 0.495))
+
+
+def test_category_prevalence_keeps_configured_zero_support_categories():
+    assert category_prevalence(["pass", "pass"], ("pass", "partial", "fail")) == {
+        "pass": 1.0,
+        "partial": 0.0,
+        "fail": 0.0,
+    }
 
 
 def test_weighted_kappa_gives_partial_credit_for_nearby_scores():
@@ -218,3 +243,86 @@ def test_rescore_examples_uses_fake_judge_without_network():
 
     assert rescored["e1"]["overall_verdict"] == "partial"
     assert len(rescored["e1"]["dimensions"]) == len(JUDGE_DIMENSIONS)
+
+
+def test_load_judge_outputs_reads_saved_sidecar(tmp_path):
+    path = tmp_path / "sidecar.json"
+    path.write_text(json.dumps({"judge_outputs": {"e1": _judge_payload()}}))
+
+    assert load_judge_outputs(path)["e1"]["overall_verdict"] == "pass"
+
+
+def test_annotation_drift_uses_two_completion_order_blocks():
+    rows = []
+    for index in range(20):
+        score = 5 if index < 10 else 3
+        dimensions = {
+            dimension: {"applicable": True, "score": score}
+            for dimension in JUDGE_DIMENSIONS
+        }
+        rows.append(
+            {
+                "example_id": f"e{index}",
+                "sample_position": 19 - index,
+                "annotation_completed_at": f"2026-07-13T00:{index:02}:00+00:00",
+                "human": {"overall_verdict": "pass", "dimensions": dimensions},
+                "judge": {"overall_verdict": "pass", "dimensions": dimensions},
+            }
+        )
+
+    drift = build_annotation_drift(rows)
+
+    assert drift["available"] is True
+    assert drift["block_1"]["n"] == 10
+    assert drift["block_2"]["n"] == 10
+    assert drift["delta_block_2_minus_block_1"]["dimensions"][JUDGE_DIMENSIONS[0]]["human_mean_score"] == -2
+
+
+def test_compare_reports_includes_paired_improvements(tmp_path):
+    dimensions_before = {
+        dimension: {"applicable": True, "score": 5}
+        for dimension in JUDGE_DIMENSIONS
+    }
+    dimensions_after = {
+        dimension: {"applicable": True, "score": 4}
+        for dimension in JUDGE_DIMENSIONS
+    }
+    human_dimensions = {
+        dimension: {"applicable": True, "score": 4}
+        for dimension in JUDGE_DIMENSIONS
+    }
+    base_metric = {"n": 1, "agreement": 0.0, "kappa": 0.0, "pabak": -1.0, "gwet_ac1": 0.0}
+    before = {
+        "overall_verdict": base_metric,
+        "dimensions": {},
+        "example_results": [
+            {
+                "example_id": "e1",
+                "human": {"overall_verdict": "partial", "dimensions": human_dimensions},
+                "judge": {"overall_verdict": "pass", "dimensions": dimensions_before},
+            }
+        ],
+    }
+    after = {
+        "overall_verdict": {**base_metric, "agreement": 1.0},
+        "dimensions": {},
+        "example_results": [
+            {
+                "example_id": "e1",
+                "human": {"overall_verdict": "partial", "dimensions": human_dimensions},
+                "judge": {"overall_verdict": "partial", "dimensions": dimensions_after},
+            }
+        ],
+    }
+    before_path = tmp_path / "before.json"
+    after_path = tmp_path / "after.json"
+    before_path.write_text(json.dumps(before))
+    after_path.write_text(json.dumps(after))
+
+    comparison = compare_reports(str(before_path), str(after_path))
+
+    assert comparison["overall_verdict"]["agreement"]["delta"] == 1.0
+    assert comparison["paired"]["overall_verdict"]["improved"] == 1
+    assert comparison["paired"]["dimensions"][JUDGE_DIMENSIONS[0]][
+        "strict_applicability_and_exact_score"
+    ]["improved"] == 1

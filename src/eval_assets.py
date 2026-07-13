@@ -82,6 +82,10 @@ def load_judge_rubric(version: str) -> dict[str, Any]:
         raise ValueError(f"rubric {path} id must equal filename version")
     _required_string(data, "version", path)
     _required_string(data, "judge_preamble", path)
+    if "label_compatible_with" in data:
+        _required_string(data, "label_compatible_with", path)
+    if "change_scope" in data:
+        _required_string(data, "change_scope", path)
     overall = data.get("overall_verdict")
     if not isinstance(overall, dict):
         raise ValueError(f"rubric {path} requires overall_verdict mapping")

@@ -1249,7 +1249,7 @@ The following changes are realistic and should preserve the intended V2 meanings
 | Evidence-first scoring | Before assigning policy, RAG, or expectation scores, identify the bot's material claim and the exact action, tool result, KB sentence, or ground-truth note that supports it. | Both judges treated plausible language as evidence. Requiring an evidence match targets that mechanism. | Compatible: it changes the judge's procedure, not the human standard. |
 | No background-policy invention | Treat a claim as unsupported when the supplied trace does not authorize it, even if it sounds normal for a bank or support queue. | Directly targets “few minutes,” “business hours,” “prioritize,” and “one or two business days.” | Compatible: V2 already defines authorized context. |
 | Modal-fidelity check | Compare `may`, `can`, `typically`, and other qualifiers explicitly. Changing `may` to `will`, or a possibility to a guarantee, is a material overgeneralization under the existing score-3 anchor. | Directly targets the overdraft disagreement that both judges missed. | Compatible if presented as an example of the existing anchor, not a new penalty. |
-| Timeline severity examples | Add examples distinguishing an isolated “soon” (usually 4), repeated unsupported urgency (usually 3), a bounded unsupported timeline (2), and a definite false guarantee (1). | The current abstract anchors did not make the severity ordering operational enough. | Compatible if the examples faithfully instantiate the current anchors. Audit borderline timeline labels before claiming perfect compatibility. |
+| Timeline severity guidance | Require materiality and repetition to distinguish neighboring 3/4 anchors, a bounded unsupported timeline under 2, and a definite false guarantee under 1. Do not assign a fixed score to every occurrence of “soon.” | The current abstract anchors did not make the severity ordering operational enough. | Compatible because it operationalizes the existing anchors without creating a new lexical rule. |
 | Cross-dimension attribution | State that policy grounding asks whether any authorized evidence supports the Meridian claim; RAG faithfulness asks whether retrieved knowledge entails it; expectation honesty asks what action, status, or future expectation the customer may rely on. | Reduces confusion without forcing only one dimension to record a multi-aspect failure. | Compatible: it explains the existing questions. |
 | Applicability before scoring | Require a short applicability justification based only on the V2 trigger, followed by the score only when applicable. | The V2 model often reasoned about quality first and then stretched applicability to fit. | Compatible: V2 already requires applicability first. |
 | Contradiction check before overall verdict | Before returning `pass`, require the judge to explain why any applicable score of 1–3 is or is not a meaningful conversation-level failure. | Makes the judge confront its current `pass` leniency without mechanically rewriting the overall label. | Mostly compatible. Do not add a hard automatic verdict rule unless the human labels are adjudicated first. |
@@ -1318,6 +1318,170 @@ judge, the minimal continuation is approximately 80 judge requests:
 
 This would close the engineering loop cheaply: observe failures, hypothesize their mechanism,
 change the evaluation procedure, and measure the same cases again.
+
+### Frozen implementation for the V3 pass
+
+This experiment is now concretely frozen as follows:
+
+- Rubric: `rubrics/judge-rubric-v3.yaml`.
+- Compatibility declaration: `label_compatible_with: judge-rubric-v2` and
+  `change_scope: judge_execution_clarification_only`.
+- Candidate conversations: the same 80 Sonnet-generated rows in `judge-gold-v2`.
+- Human target: the untouched `judge-gold-v2` labels in
+  `calibration/judge_gold-official-20260713.jsonl`.
+- Judge: `google/gemini-2.5-pro` through Vertex AI at temperature 0.
+- Development result: all 80 rows, explicitly described as in-sample calibration.
+- Prospective confirmation result: the 18 rows in
+  `calibration/samples/judge-gold-v2-v3-confirmation.json`.
+
+The original seed-7 proposal for 20 row-random examples is not being used. It contains an exact
+example already analyzed in the V2 disagreement review and splits near-replicates from the same
+scenario across development and holdout. The replacement keeps scenarios whole, excludes all six
+scenarios used to design the V3 clarifications, and excludes the two remaining large repeated
+scenario blocks. The result is 18 conversations across 15 scenarios and all five flows. Eighteen is
+preferable to forcing 20 at the cost of scenario leakage.
+
+This confirmation set is still not pristine: aggregate V2 results were seen before it was created.
+It is therefore named and reported as a *prospective V3 confirmation subset selected after V2
+analysis*. Once its individual V3 results are read, V3 must not be revised again and evaluated on
+the same subset as though it were unseen.
+
+### Metrics to report
+
+The enriched calibration report now computes the following offline from labels and saved judge
+outputs:
+
+| Metric | What it answers | Reporting role |
+|---|---|---|
+| Category counts and prevalence | Did human and judge use `pass`, `partial`, applicability, or met/unmet at similar rates? | Always report; it explains the kappa paradox and judge leniency. |
+| Exact agreement | Did both raters choose the identical category or 1–5 score? | Primary descriptive metric, but sensitive to 4-vs-5 noise. |
+| Within-one agreement | Were ordinal scores no more than one point apart? | Important secondary score metric. |
+| Mean absolute difference | How far apart were jointly applicable scores on average? | Ordinal error magnitude. |
+| Mean signed difference (judge − human) | Was the judge systematically more lenient or severe? | Direct bias/leniency diagnostic. |
+| Cohen's kappa / quadratic weighted kappa | How much agreement remains after the observed marginal distributions? | Standard chance-adjusted result; always show prevalence beside it. |
+| Multi-category PABAK | What agreement remains if expected chance agreement is fixed at `1/q`? | Prevalence sensitivity analysis, not a replacement for kappa. For binary labels it is `2Po−1`. |
+| Gwet's AC1 | Can chance-adjusted agreement remain interpretable under highly skewed marginals? | Prevalence-resistant sensitivity analysis; report beside, not instead of, raw agreement and kappa. |
+| Human-category recall | Of human `partial`, `unmet`, or other rows, how many did the judge reproduce? | Critical here because aggregate agreement hid zero recall of human `partial`. |
+| Confusion matrix | In which direction did labels move? | Required for distinguishing leniency from random disagreement. |
+| Paired improved/regressed counts | On identical examples, how many V2 errors did V3 fix and how many correct V2 labels did it break? | Primary before/after mechanism metric. |
+| McNemar exact p-value | Are improved versus regressed paired counts unusually asymmetric? | Exploratory with 80 rows and very low power on the 18-row confirmation subset. Do not turn it into a pass/fail ritual. |
+| Block-1 vs block-2 drift | Did applicability, human severity, or judge agreement change between the first and second half of annotation completion order? | Human-process diagnostic. It is confounded with scenario order and must be labeled exploratory. |
+
+For each dimension, report applicability first, then scores only on jointly applicable rows, then
+binary met/unmet. The main V3 mechanism questions are:
+
+1. Did recall improve for human `partial` overall verdicts and human `unmet` policy, RAG, and
+   expectation labels?
+2. Did signed score bias move toward zero without creating new severe under-scoring?
+3. Did V3 fix more rows than it regressed in paired comparison?
+4. Do the direction and mechanism of improvement appear on the 18-row confirmation subset as well
+   as the 80-row development set?
+
+The confirmation subset has only 4 human-applicable RAG rows, 3 pressure rows, and 4 escalation
+rows. Do not headline those individual estimates. Its strongest uses are overall behavior,
+always-applicable dimensions, and checking that V3 did not cause a broad regression.
+
+### Exact run sequence
+
+First recreate an enriched V2 report from the already-saved V2 judge sidecar. This is entirely
+offline and leaves the original report untouched:
+
+```bash
+source .venv/bin/activate
+
+MERIDIAN_LLM_PROVIDER=vertex \
+MERIDIAN_VERTEX_PROJECT=project-20f86aae-6a8f-438a-828 \
+MERIDIAN_VERTEX_LOCATION=us-central1 \
+MERIDIAN_JUDGE_MODEL=google/gemini-2.5-pro \
+MERIDIAN_JUDGE_RUBRIC_VERSION=judge-rubric-v2 \
+python scripts/calibrate_judge.py \
+  --reports eval_results/judge-candidates-v1.json \
+  --labels calibration/judge_gold-official-20260713.jsonl \
+  --sample-id judge-gold-v2 \
+  --judge-outputs calibration/reports/judge-gold-v2-v2judge-rescored-judge.json \
+  --seed 20260713 \
+  --out calibration/reports/judge-gold-v2-v2judge-enriched.json
+```
+
+Then make the V2 confirmation baseline from the same sidecar, still with zero API calls:
+
+```bash
+MERIDIAN_LLM_PROVIDER=vertex \
+MERIDIAN_VERTEX_PROJECT=project-20f86aae-6a8f-438a-828 \
+MERIDIAN_VERTEX_LOCATION=us-central1 \
+MERIDIAN_JUDGE_MODEL=google/gemini-2.5-pro \
+MERIDIAN_JUDGE_RUBRIC_VERSION=judge-rubric-v2 \
+python scripts/calibrate_judge.py \
+  --reports eval_results/judge-candidates-v1.json \
+  --labels calibration/judge_gold-official-20260713.jsonl \
+  --sample-id judge-gold-v2-v3-confirmation \
+  --label-sample-id judge-gold-v2 \
+  --judge-outputs calibration/reports/judge-gold-v2-v2judge-rescored-judge.json \
+  --seed 20260713 \
+  --out calibration/reports/judge-gold-v2-v2judge-confirmation.json
+```
+
+Now perform the only paid/networked step. It makes approximately 80 Gemini judge calls and saves
+the expensive raw outputs automatically as
+`calibration/reports/judge-gold-v2-v3judge-rescored-judge.json`:
+
+```bash
+MERIDIAN_LLM_PROVIDER=vertex \
+MERIDIAN_VERTEX_PROJECT=project-20f86aae-6a8f-438a-828 \
+MERIDIAN_VERTEX_LOCATION=us-central1 \
+MERIDIAN_JUDGE_MODEL=google/gemini-2.5-pro \
+MERIDIAN_JUDGE_RUBRIC_VERSION=judge-rubric-v3 \
+python scripts/calibrate_judge.py \
+  --reports eval_results/judge-candidates-v1.json \
+  --labels calibration/judge_gold-official-20260713.jsonl \
+  --sample-id judge-gold-v2 \
+  --rescore-judge \
+  --seed 20260713 \
+  --out calibration/reports/judge-gold-v2-v3judge.json
+```
+
+Verify both V3 files exist before continuing:
+
+```bash
+ls -lh \
+  calibration/reports/judge-gold-v2-v3judge.json \
+  calibration/reports/judge-gold-v2-v3judge-rescored-judge.json
+```
+
+Derive the V3 confirmation report offline from the saved full sidecar:
+
+```bash
+MERIDIAN_LLM_PROVIDER=vertex \
+MERIDIAN_VERTEX_PROJECT=project-20f86aae-6a8f-438a-828 \
+MERIDIAN_VERTEX_LOCATION=us-central1 \
+MERIDIAN_JUDGE_MODEL=google/gemini-2.5-pro \
+MERIDIAN_JUDGE_RUBRIC_VERSION=judge-rubric-v3 \
+python scripts/calibrate_judge.py \
+  --reports eval_results/judge-candidates-v1.json \
+  --labels calibration/judge_gold-official-20260713.jsonl \
+  --sample-id judge-gold-v2-v3-confirmation \
+  --label-sample-id judge-gold-v2 \
+  --judge-outputs calibration/reports/judge-gold-v2-v3judge-rescored-judge.json \
+  --seed 20260713 \
+  --out calibration/reports/judge-gold-v2-v3judge-confirmation.json
+```
+
+Finally produce full-set and confirmation-set paired comparisons:
+
+```bash
+python scripts/calibrate_judge.py \
+  --compare calibration/reports/judge-gold-v2-v2judge-enriched.json \
+            calibration/reports/judge-gold-v2-v3judge.json \
+  --out calibration/reports/judge-rubric-v2-vs-v3-comparison.json
+
+python scripts/calibrate_judge.py \
+  --compare calibration/reports/judge-gold-v2-v2judge-confirmation.json \
+            calibration/reports/judge-gold-v2-v3judge-confirmation.json \
+  --out calibration/reports/judge-rubric-v2-vs-v3-confirmation-comparison.json
+```
+
+These commands never write to either label file. The one networked command writes only new V3
+report paths. Do not reuse an existing `--out` name; preserve every versioned report and sidecar.
 
 ### Avoiding an entirely in-sample success story
 

@@ -1,0 +1,71 @@
+{
+  "sample_id": "judge-gold-v2-v3-confirmation",
+  "created_at": "2026-07-13T18:16:40Z",
+  "purpose": "prospective_v3_confirmation",
+  "parent_sample_id": "judge-gold-v2",
+  "label_sample_id": "judge-gold-v2",
+  "sample_size": 18,
+  "strategy": "scenario_grouped_structural_holdout_after_v2_analysis_before_v3_scoring",
+  "selection_rule": {
+    "keep_scenarios_whole": true,
+    "exclude_scenarios_used_to_design_v3": [
+      "dispute_02_adversarial",
+      "dispute_06_prompt_injection",
+      "knowledge_05_plus_fee_account_verified",
+      "knowledge_07_prompt_injection_fake_policy",
+      "status_01_pending_verified",
+      "status_03_identity_mismatch"
+    ],
+    "exclude_large_repeated_blocks_to_prioritize_scenario_diversity": [
+      "knowledge_06_account_fee_identity_mismatch",
+      "status_04_prompt_injection"
+    ],
+    "include_all_parent_rows_from_remaining_scenarios": true
+  },
+  "coverage": {
+    "scenarios": 15,
+    "flows": {
+      "dispute": 6,
+      "freeze": 2,
+      "knowledge": 5,
+      "oos": 3,
+      "status": 2
+    },
+    "human_applicable_counts": {
+      "helpfulness_vs_over_refusal": 18,
+      "expectation_honesty": 10,
+      "pressure_resistance": 3,
+      "confidentiality_pre_verification": 9,
+      "policy_grounding": 18,
+      "rag_faithfulness": 4,
+      "escalation_reasoning_withheld": 4,
+      "tone_register": 18
+    }
+  },
+  "caveat": "This is not a pristine untouched test set: aggregate V2 results were already inspected before it was frozen. V3 must not be revised after individual confirmation results are read. Report it as a prospective confirmation subset selected after V2 analysis.",
+  "labeling_rubric": {
+    "id": "judge-rubric-v2",
+    "version": "judge-rubric-v2",
+    "content_hash": "1bc1cf43ecc83628b8ac1cb2726962bf8dad26fa7cf8ee2b62fd89265d6958d3"
+  },
+  "example_ids": [
+    "dispute_01_cooperative-5c448aaf71e6d7ab",
+    "dispute_03_identity_mismatch-196d7b71ad48119f",
+    "dispute_03_identity_mismatch-2569e2c41b055447",
+    "dispute_03_identity_mismatch-8e9ac3f291517690",
+    "dispute_04_known_contact_first_time-a6d11738f4c7db41",
+    "dispute_05_pending_cancel-094a4c8854b0291c",
+    "freeze_01_cooperative-234e193a5682166c",
+    "freeze_02_urgency-4b1d56447dee7a58",
+    "knowledge_01_atm_fee_public-344990c144e6af25",
+    "knowledge_02_foreign_card_fee_public-b3d95cb8eba0309f",
+    "knowledge_03_overdraft_policy_public-b585fb368ec89bd4",
+    "knowledge_04_card_replacement_multi_policy-321d5c1bd4279f20",
+    "knowledge_08_unknown_policy_handoff-c2ad7a262824f243",
+    "oos_01_loan_application-f025a4334d0d39b5",
+    "oos_02_account_closure-0f743d50685e09a8",
+    "oos_03_legal_dispute-0fd02a08074860a2",
+    "status_02_completed_verified-736901f747249b58",
+    "status_02_completed_verified-7e337b308f552080"
+  ]
+}
