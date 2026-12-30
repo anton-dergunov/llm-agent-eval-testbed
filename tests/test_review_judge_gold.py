@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from scripts.review_judge_gold import (
     CSS,
     SCORE_CHOICES,
@@ -37,7 +39,7 @@ def _example():
 
 
 def _args():
-    return SimpleNamespace(sample_id="sample-1", annotator="anton")
+    return SimpleNamespace(sample_id="sample-1", annotator="reviewer")
 
 
 def test_label_controls_start_blank_and_require_complete_label():
@@ -281,6 +283,7 @@ def test_progress_and_nav_css_are_compact():
 
 
 def test_score_updates_keep_scores_visible_but_disabled_until_applicable():
+    pytest.importorskip("gradio")
     app = LabelingApp.__new__(LabelingApp)
 
     updates = app._score_updates([STATE_UNLABELED, STATE_APPLICABLE], [None, "4"])
@@ -294,6 +297,7 @@ def test_score_updates_keep_scores_visible_but_disabled_until_applicable():
 
 
 def test_guide_toggle_uses_native_visibility_update():
+    pytest.importorskip("gradio")
     opened, update = toggle_guide(False)
 
     assert opened is True

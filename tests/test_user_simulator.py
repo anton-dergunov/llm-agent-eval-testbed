@@ -31,7 +31,7 @@ def test_build_user_system_prompt_includes_goal_persona_facts_initial_message_an
 
 def test_build_user_system_prompt_carries_the_anti_fabrication_rule():
     # The load-bearing improvement: the sim must never invent an account detail to pass a check
-    # (docs/Lessons.md L2). Assert the rule text is actually present in what the sim receives.
+    # (docs/lessons.md, L2). Assert the rule text is actually present in what the sim receives.
     prompt = build_user_system_prompt(USER_LLM_DATA, "i lost my card")
     assert "full extent of your knowledge" in prompt
     assert "never invent an account detail" in prompt

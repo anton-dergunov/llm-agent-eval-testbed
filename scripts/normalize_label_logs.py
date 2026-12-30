@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Compact judge-label JSONL append logs to their last line per example_id.
+"""Compact judge-label JSONL append logs to one line per example_id.
 
 The labelling UI (review_judge_gold.py) appends a new JSON line to its
 --labels file on every rubric edit, not just when a transcript is finished.
 Read paths already treat the file as "last line per example_id wins"
-(calibrate_judge.load_latest_labels), so this script makes that the file's
-actual on-disk contents: for each example_id, keep only its last occurrence,
-in original file order, dropping the superseded intermediate writes.
+(calibrate_judge.load_latest_labels), except that they skip unfinished drafts.
+This script does the same: for each example_id it keeps the last finished label,
+or the last draft if no label was ever finished, in original file order.
 
-One-off cleanup, safe to re-run later if a log grows again (idempotent: a
-file with no duplicate example_ids is left unchanged).
+Safe to re-run if a log grows again (idempotent: a file with no duplicate
+example_ids is left unchanged).
 """
 
 from __future__ import annotations
@@ -21,9 +21,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+
+from calibrate_judge import _is_complete_label  # noqa: E402
 
 DEFAULT_TARGETS = [
     "calibration/judge_gold.jsonl",
+    "calibration/judge_gold-pilot-v1.jsonl",
     "calibration/judge_gold-official-20260713.jsonl",
     "calibration/judge_gold-v2-retest.jsonl",
     "calibration/judge_gold-v4-validation.jsonl",
@@ -35,6 +39,7 @@ def compact(path: Path) -> tuple[list[str], int, int]:
     """Return (kept_lines, total_line_count, unique_key_count) for path."""
     raw_lines = path.read_text(encoding="utf-8").splitlines()
     last_index_for_key: dict[str, int] = {}
+    finished_keys: set[str] = set()
     parsed: list[tuple[int, str, str] | None] = []
     for i, raw in enumerate(raw_lines):
         line = raw.strip()
@@ -49,7 +54,11 @@ def compact(path: Path) -> tuple[list[str], int, int]:
         if not key:
             raise ValueError(f"{path}:{i + 1}: record has no 'example_id' field")
         parsed.append((i, key, raw))
-        last_index_for_key[key] = i
+        finished = _is_complete_label(record)
+        if finished or key not in finished_keys:
+            last_index_for_key[key] = i
+        if finished:
+            finished_keys.add(key)
 
     kept = []
     for entry in parsed:

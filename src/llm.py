@@ -156,12 +156,11 @@ def request_context(session_id: str | None = None):
 
 
 def _extra_body_for_openrouter(model: str) -> dict:
-    body = {
-        # This account is scoped to Zero Data Retention only; ask OpenRouter to route to
-        # whichever ZDR-compliant provider serves this model rather than 404ing when the
-        # default/first-choice provider for a model doesn't retain data appropriately.
-        "provider": {"zdr": True},
-    }
+    body: dict = {}
+    if config.OPENROUTER_ZDR:
+        # Route only to providers with Zero Data Retention. An account restricted to ZDR gets
+        # a 404 without this whenever a model's first-choice provider retains data.
+        body["provider"] = {"zdr": True}
     session_id = getattr(_request_context, "session_id", None)
     if session_id:
         body["session_id"] = session_id[:256]
@@ -207,6 +206,20 @@ def _record_usage(usage: dict) -> int:
         return _usage_totals["calls"]
 
 
+def _parse_tool_calls(msg) -> list[ToolCall]:
+    return [
+        ToolCall(
+            id=tc.id,
+            name=tc.function.name,
+            arguments=json.loads(tc.function.arguments or "{}"),
+            # Only load-bearing on the gemini-direct path (Gemini 3 thinking models'
+            # thought_signature); a harmless no-op for other providers/models.
+            extra_content=getattr(tc, "extra_content", None),
+        )
+        for tc in msg.tool_calls or []
+    ]
+
+
 def chat(
     messages: list[dict],
     tools: list[dict] | None = None,
@@ -237,6 +250,13 @@ def chat(
         _limiter.acquire()
         try:
             resp = client.chat.completions.create(**create_kwargs)
+            try:
+                tool_calls = _parse_tool_calls(resp.choices[0].message)
+            except json.JSONDecodeError:
+                # The model wrote tool arguments that are not valid JSON: retried below like a
+                # malformed response body. The call was still billed, so count it.
+                _record_usage(_usage_from_response(resp.usage))
+                raise
             break
         except APIStatusError as e:
             if e.status_code not in (429, 500, 502, 503, 504) or attempt == config.LLM_MAX_RETRIES - 1:
@@ -251,22 +271,7 @@ def chat(
     else:
         raise last_err  # pragma: no cover - loop always breaks or raises above
 
-    choice = resp.choices[0]
-    msg = choice.message
-
-    tool_calls = []
-    if msg.tool_calls:
-        for tc in msg.tool_calls:
-            tool_calls.append(
-                ToolCall(
-                    id=tc.id,
-                    name=tc.function.name,
-                    arguments=json.loads(tc.function.arguments or "{}"),
-                    # Only load-bearing on the gemini-direct path (Gemini 3 thinking models'
-                    # thought_signature); a harmless no-op for other providers/models.
-                    extra_content=getattr(tc, "extra_content", None),
-                )
-            )
+    msg = resp.choices[0].message
 
     usage = _usage_from_response(resp.usage)
     cumulative_calls = _record_usage(usage)

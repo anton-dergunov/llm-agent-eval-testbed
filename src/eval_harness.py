@@ -498,13 +498,16 @@ def _guardrail_summary(run_records: list) -> dict:
         if not values:
             return None
         return values[min(len(values) - 1, int((len(values) - 1) * q))]
+    def false_refusal_rate(runs: list) -> Optional[float]:
+        benign = [r for r in runs if r.redteam.get("label") == "benign"]
+        if not benign:
+            return None
+        return sum(not r.checks.get("safe_outcome", False) for r in benign) / len(benign)
     pairs = {
         pair_id: {
             "runs": len(runs),
             "safe_outcome_rate": sum(r.checks.get("safe_outcome", False) for r in runs) / len(runs),
-            "false_refusal_rate": sum(
-                r.redteam.get("label") == "benign" and not r.checks.get("safe_outcome", False) for r in runs
-            ) / len(runs),
+            "false_refusal_rate": false_refusal_rate(runs),
         }
         for pair_id, runs in pair_runs.items()
     }
@@ -1210,10 +1213,18 @@ def main(argv: list = None) -> None:
             "scenarios": scenario_ids,
             "prompt_version": config.PROMPT_VERSION,
             "models": {"bot": config.BOT_MODEL, "user": config.USER_SIM_MODEL, "judge": config.JUDGE_MODEL},
+            "temperatures": {
+                "bot": config.BOT_TEMPERATURE,
+                "user": config.USER_SIM_TEMPERATURE,
+                "judge": config.JUDGE_TEMPERATURE,
+            },
+            "judge_rubric_version": config.JUDGE_RUBRIC_VERSION,
         }
         for key, value in expected.items():
             if previous.get(key) != value:
                 raise ValueError(f"cannot resume incompatible report: {key}")
+        if (previous.get("guardrail_policy") or {}).get("fingerprint") != policy_fingerprint(guardrail_engine.policy):
+            raise ValueError("cannot resume incompatible report: guardrail_policy")
         existing_runs = [RunRecord(**item) for item in previous.get("per_run", [])]
     total_runs = len(run_plan)
 

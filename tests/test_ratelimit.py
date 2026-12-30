@@ -268,3 +268,31 @@ def test_vertex_openai_base_uses_configured_project_and_location(monkeypatch):
     assert llm._vertex_openai_base() == (
         "https://aiplatform.googleapis.com/v1/projects/project-123/locations/us-central1/endpoints/openapi"
     )
+
+
+def test_chat_can_turn_zero_data_retention_routing_off(monkeypatch):
+    client = RecordingClient()
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+    monkeypatch.setattr(llm.config, "LLM_PROVIDER", "openrouter")
+    monkeypatch.setattr(llm.config, "OPENROUTER_ZDR", False)
+
+    llm.chat([{"role": "user", "content": "hi"}])
+
+    assert "provider" not in client.received_kwargs["extra_body"]
+
+
+def test_chat_retries_when_tool_arguments_are_not_valid_json(monkeypatch):
+    def response(arguments):
+        call = SimpleNamespace(id="1", function=SimpleNamespace(name="t", arguments=arguments))
+        message = SimpleNamespace(content="", tool_calls=[call])
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=None)
+
+    replies = iter([response('{"a": '), response('{"a": 1}')])
+    create = lambda **kwargs: next(replies)  # noqa: E731
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+    monkeypatch.setattr(llm.time, "sleep", lambda seconds: None)
+
+    result = llm.chat([{"role": "user", "content": "hi"}])
+
+    assert result.tool_calls[0].arguments == {"a": 1}

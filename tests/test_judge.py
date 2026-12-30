@@ -1,6 +1,6 @@
 import json
 
-from src import config
+from src import config, judge
 from src.judge import (
     JUDGE_DIMENSIONS,
     _parse_judge_json,
@@ -200,3 +200,14 @@ def test_judge_conversation_handles_unparseable_output_without_crashing_after_re
     assert result.raw_text == "I refuse to answer in JSON today."
     assert all(d.score is None for d in result.dimensions)
     assert len(calls) == 2  # exactly one retry, no infinite loop
+
+
+def test_judge_model_override_after_import_reaches_the_llm_call(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(judge.llm, "chat", lambda messages, **kwargs: seen.update(kwargs))
+    monkeypatch.setattr(judge.config, "JUDGE_MODEL", "other/judge")
+    monkeypatch.setattr(judge.config, "JUDGE_TEMPERATURE", 0.7)
+
+    judge._judge_chat([])
+
+    assert (seen["model"], seen["temperature"]) == ("other/judge", 0.7)

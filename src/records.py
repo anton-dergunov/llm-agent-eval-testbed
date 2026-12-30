@@ -8,18 +8,19 @@ those two keys into a CustomerRecord, whatever the input shape.
 
 Scenario data lives as one YAML file per scenario under scenarios/<flow>/,
 not one big JSON array - see scenarios/freeze/*.yaml, scenarios/dispute/*.yaml.
-Each file has exactly four top-level keys: id, flow, user, account, truth.
+Each file has exactly five top-level keys: id, flow, user, account, truth.
 """
 
 import glob
+import os
+from copy import deepcopy
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, Optional
 
 import yaml
 
 from . import config
-
-_SCENARIO_KEYS = {"id", "flow", "user", "account", "truth"}
 
 
 @dataclass
@@ -75,9 +76,15 @@ def _iter_scenario_files():
     return sorted(glob.glob(str(config.SCENARIOS_DIR / "**" / "*.yaml"), recursive=True))
 
 
-def _load_scenario_file(path: str) -> dict:
+@lru_cache(maxsize=None)
+def _parse_scenario_file(path: str, mtime_ns: int) -> dict:
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def _load_scenario_file(path: str) -> dict:
+    # Every lookup by id scans all files, so parse each one once. Callers get their own copy.
+    return deepcopy(_parse_scenario_file(str(path), os.stat(path).st_mtime_ns))
 
 
 def _find_scenario(scenario_id: str) -> dict:

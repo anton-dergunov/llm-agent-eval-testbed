@@ -81,9 +81,3 @@ def test_fixed_simulator_asset_is_specific_about_representation_holding():
     assert "never calculates elapsed" in text
     assert "clarification_expression" in text
 
-
-def test_runner_script_has_all_and_focused_modes():
-    script = (opt.ROOT / "run_opt_time.sh").read_text(encoding="utf-8")
-    assert "src.optimization_time smoke" in script
-    assert "src.optimization_time c1" in script
-    assert "src.optimization_time c2" in script

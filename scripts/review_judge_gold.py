@@ -447,7 +447,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--sample-size", type=int, default=80, help="number of examples in the frozen sample")
     parser.add_argument("--sample-seed", type=int, default=0, help="seed used when creating a new sample manifest")
     parser.add_argument("--sample-dir", default=str(DEFAULT_SAMPLE_DIR), help="directory for sample manifests")
-    parser.add_argument("--annotator", default="anton", help="annotator id stored with each label")
+    parser.add_argument("--annotator", default="reviewer", help="annotator id stored with each label")
     parser.add_argument("--host", default="127.0.0.1", help="host/interface to bind")
     parser.add_argument("--port", type=int, default=8501, help="port to serve")
     parser.add_argument(

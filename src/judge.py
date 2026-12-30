@@ -18,7 +18,6 @@ import re
 from dataclasses import asdict, dataclass, field
 
 from . import config, llm
-from .config import JUDGE_MODEL, JUDGE_TEMPERATURE
 from .eval_assets import asset_provenance, dimension_markdown, load_judge_rubric, rubric_markdown
 
 
@@ -185,10 +184,11 @@ def _coerce_score(raw) -> int | None:
 
 
 def _judge_chat(messages: list, max_tokens: int | None = None) -> llm.ChatResult:
+    # Read at call time: `eval_harness --judge-model` changes config after this module is imported.
     return llm.chat(
         messages,
-        model=JUDGE_MODEL,
-        temperature=JUDGE_TEMPERATURE,
+        model=config.JUDGE_MODEL,
+        temperature=config.JUDGE_TEMPERATURE,
         response_format={"type": "json_object"},
         max_tokens=max_tokens or config.JUDGE_MAX_TOKENS,
     )

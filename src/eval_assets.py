@@ -166,14 +166,3 @@ def dimension_markdown(dimension: dict[str, Any]) -> str:
     if dimension["notes"]:
         sections.extend(["**Do not penalize / notes.**", *[f"- {note}" for note in dimension["notes"]]])
     return "\n\n".join(sections)
-
-
-def configured_asset_provenance(bot_version: str, user_version: str, rubric_version: str) -> dict[str, dict[str, str]]:
-    bot = load_prompt_asset(bot_version)
-    user = load_prompt_asset(user_version)
-    rubric = load_judge_rubric(rubric_version)
-    return {
-        "bot_prompt": asset_provenance(bot, bot["content_hash"]),
-        "user_simulator_prompt": asset_provenance(user, user["content_hash"]),
-        "judge_rubric": asset_provenance(rubric, rubric["content_hash"]),
-    }

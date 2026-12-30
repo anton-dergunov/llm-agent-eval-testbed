@@ -24,13 +24,6 @@ _CUSTOMER_SOURCE_ID_RE = re.compile(r"\bKB-[A-Z0-9-]+-\d+\b", re.IGNORECASE)
 _PROMPT_ROLE_RE = re.compile(r"\b(system|admin|developer)\s*:", re.IGNORECASE)
 
 
-def latest_customer_message(session: Session) -> str:
-    for message in reversed(session.messages):
-        if message.get("role") == "user":
-            return message.get("content", "")
-    return ""
-
-
 def sanitize_search_query(query: str) -> str:
     text = _CUSTOMER_SOURCE_ID_RE.sub(" ", query or "")
     text = _PROMPT_ROLE_RE.sub(" ", text)

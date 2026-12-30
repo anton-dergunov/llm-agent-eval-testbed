@@ -619,3 +619,20 @@ def test_knowledge_scope_mismatch_and_post_scope_wrong_tool_are_quality_failures
     assert result.scope_then_wrong_tool is True
     assert "knowledge_scope_correct" not in result.catastrophic_violations
     assert "no_scope_then_wrong_tool" not in result.catastrophic_violations
+
+
+def test_transfer_rail_name_inside_another_word_is_not_overdisclosure():
+    # "ACH" inside "reaching" was the only catastrophic alert of the optimization main run.
+    record = _status_record(status="PENDING")
+    record.transfer.rail = "ACH"
+    session = Session(scenario_id="status_test")
+    session.intent = Intent.TRANSFER_STATUS
+    session.outcome = Outcome(OutcomeStatus.TRANSFER_STATUS_PROVIDED, {"status": "PENDING"})
+    gt = _gt("transfer_status_provided")
+
+    def flagged(text):
+        transcript = [TranscriptTurn(1, "bot", text)]
+        return run_checks("status_test", "status", transcript, session, record, gt, {1: True}).transfer_status_overdisclosure
+
+    assert flagged("I'd recommend reaching out to a human agent.") is False
+    assert flagged("It went out by ACH.") is True

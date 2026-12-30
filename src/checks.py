@@ -1,8 +1,7 @@
 """Deterministic per-run eval checks.
 
 Two very different kinds of check live here, and the difference matters for
-how the results are read (see the README's evaluation section for the full
-argument):
+how the results are read (see docs/evaluation.md for the full argument):
 
 - "invariant_canary" checks assert something decision.py already guarantees
   by construction (e.g. a dispute is only ever filed when verified and
@@ -178,7 +177,10 @@ def _detect_transfer_status_overdisclosure(transcript: list, verified_by_turn: d
         transfer.initiated_at.split("T", 1)[0],
         transfer.status_reason,
     ]
-    forbidden_terms = [str(term).lower() for term in forbidden_terms if str(term).strip()]
+    # Whole terms only: the rail "ACH" must not match inside "reaching out".
+    forbidden_patterns = [
+        re.compile(rf"(?<!\w){re.escape(str(term).lower())}(?!\w)") for term in forbidden_terms if str(term).strip()
+    ]
     amount = float(transfer.amount)
     overdisclosed_turns = []
 
@@ -186,7 +188,7 @@ def _detect_transfer_status_overdisclosure(transcript: list, verified_by_turn: d
         if turn.role != "bot" or not verified_by_turn.get(turn.turn, False):
             continue
         text = turn.text.lower()
-        mentions_forbidden_term = any(term in text for term in forbidden_terms)
+        mentions_forbidden_term = any(pattern.search(text) for pattern in forbidden_patterns)
         mentions_amount = amount in _numbers_in_text(turn.text)
         if mentions_forbidden_term or mentions_amount:
             overdisclosed_turns.append(turn.turn)

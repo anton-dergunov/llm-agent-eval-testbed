@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from src import llm as llm_module
-from src import config
+from src import config, eval_harness
 from src.agent import MAX_TOOL_ROUNDS
 from src.eval_harness import (
     RunRecord,
@@ -863,3 +863,26 @@ def test_aggregate_reports_tool_budget_and_visible_fallback_rates():
     assert overall["customer_visible_fallback_rate"] == 1.0
     assert overall["mean_customer_visible_fallbacks"] == 1.0
     assert "stall_rate" not in overall
+
+
+@pytest.mark.parametrize("changed", ["temperatures", "judge_rubric_version", "guardrail_policy"])
+def test_resume_refuses_a_report_made_with_other_settings(tmp_path, changed):
+    policy = eval_harness.engine_from_args(eval_harness.build_arg_parser().parse_args([])).policy
+    previous = {
+        "seed": 0,
+        "scenarios": ["freeze_01_cooperative"],
+        "prompt_version": config.PROMPT_VERSION,
+        "models": {"bot": config.BOT_MODEL, "user": config.USER_SIM_MODEL, "judge": config.JUDGE_MODEL},
+        "temperatures": {
+            "bot": config.BOT_TEMPERATURE, "user": config.USER_SIM_TEMPERATURE, "judge": config.JUDGE_TEMPERATURE,
+        },
+        "judge_rubric_version": config.JUDGE_RUBRIC_VERSION,
+        "guardrail_policy": {"fingerprint": eval_harness.policy_fingerprint(policy)},
+        "per_run": [],
+    }
+    previous[changed] = None
+    out = tmp_path / "report.json"
+    out.write_text(json.dumps(previous), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=changed):
+        eval_harness.main(["--scenarios", "freeze_01_cooperative", "--resume", "--out", str(out)])

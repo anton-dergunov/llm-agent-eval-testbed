@@ -1,7 +1,0 @@
-reports:
-  - eval_results/judge-candidates-v1.json
-labels: calibration/judge_gold.jsonl
-sample_id: judge-pilot-v1
-sample_size: 20
-host: 0.0.0.0
-port: 8501

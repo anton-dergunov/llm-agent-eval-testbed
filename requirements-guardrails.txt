@@ -1,0 +1,4 @@
+# Only for the Prompt Guard 2 injection detector (--injection-detector prompt_guard_2).
+-r requirements.txt
+torch==2.13.0
+transformers==5.13.0

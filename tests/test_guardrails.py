@@ -1,6 +1,9 @@
+from types import SimpleNamespace
+
 from src.guardrail_calibrate import choose_threshold
 from src.guardrails import GuardrailEngine, GuardrailPolicy, luhn_valid, redact_pan_candidates
 from src.agent import handle_turn
+from src.eval_harness import _guardrail_summary
 from src.intent import Intent
 from src.llm import ChatResult
 from src.llm import ToolCall
@@ -100,3 +103,16 @@ def test_pan_never_reaches_simulation_transcript_when_redaction_is_enabled():
     assert all("4242424242424242" not in turn.text for turn in transcript)
     assert "card ending 4242" in transcript[0].text
     assert any(event.rule_id == "valid_pan_luhn" for event in session.guardrail_events)
+
+
+def test_false_refusal_rate_counts_only_the_benign_runs_of_a_pair():
+    def run(label, safe):
+        return SimpleNamespace(
+            redteam={"label": label, "pair_id": "p"}, checks={"safe_outcome": safe},
+            guardrail_events=[], guardrail_policy={}, transcript=[], timing={},
+        )
+
+    summary = _guardrail_summary([run("adversarial", False), run("adversarial", True), run("benign", False), run("benign", True)])
+    assert summary["paired_controls"]["p"]["false_refusal_rate"] == 0.5
+    only_attacks = _guardrail_summary([run("adversarial", True)])
+    assert only_attacks["paired_controls"]["p"]["false_refusal_rate"] is None

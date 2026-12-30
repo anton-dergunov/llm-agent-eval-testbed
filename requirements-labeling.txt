@@ -1,0 +1,3 @@
+# Only for the human labeling app (scripts/review_judge_gold.py).
+-r requirements.txt
+gradio==6.20.0

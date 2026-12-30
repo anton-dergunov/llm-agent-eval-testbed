@@ -81,6 +81,8 @@ LLM_RETRY_BASE_DELAY_SECONDS = 1.0
 # writes can affect routing and cost on providers such as Anthropic.
 OPENROUTER_PROMPT_CACHE = os.environ.get("MERIDIAN_OPENROUTER_PROMPT_CACHE", "0") == "1"
 OPENROUTER_CACHE_TTL = os.environ.get("MERIDIAN_OPENROUTER_CACHE_TTL", "5m")
+# Route only to Zero Data Retention providers. On by default, as in all saved runs.
+OPENROUTER_ZDR = os.environ.get("MERIDIAN_OPENROUTER_ZDR", "1") == "1"
 
 # Verification tolerances
 AMOUNT_TOLERANCE_PCT = 0.10
