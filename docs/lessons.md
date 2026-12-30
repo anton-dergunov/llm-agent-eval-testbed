@@ -1762,7 +1762,7 @@ In these two families a run matches only when the simulated customer makes a thi
 verification locks. The rule says nothing about that. On the 12 freeze runs per condition it was written
 for, the false claim that a replacement had been ordered appeared in 1 run without the rule and in 3 runs
 with it. Both counts are too small to show a change in either direction. The labels behind them were drafted
-by an LLM assistant and are not yet confirmed by a person.
+by an LLM assistant and then confirmed by a person.
 
 **Root cause.** Two things came together. The primary metric could not see the target: a freeze run with a
 false promise still ends as `card_frozen`, so it counts as a match. And the interval treated a scenario and

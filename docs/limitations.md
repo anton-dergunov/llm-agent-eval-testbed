@@ -97,7 +97,8 @@ conversation. The median is about 3 s for the first turn and 0.1 s for later one
 
 **The list for reviewing over-promises stayed empty.** The design asked for a recorded human decision on
 every flagged reply before choosing a prompt. The traces were read, but no decisions were recorded, and the
-absolute rule was set aside after the results were known.
+absolute rule was set aside after the results were known. The 72 freeze runs were labelled in
+December 2026 and confirmed by a person. Other flagged replies have no recorded decision.
 
 **Five pilot labels had been overwritten.** They were saved again under a later rubric, one of them without a
 verdict. The original 20 are restored in

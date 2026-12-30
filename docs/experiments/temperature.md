@@ -351,7 +351,7 @@ policy-grounding and expectation-honesty means at temperature 0.6.
 | 0.2 | 3/12 | 3/4 | 2/12 |
 | 0.6 | 3/12 | 3/5 | 3/12 |
 
-These are the 12 freeze runs of each condition, with the same draft labels as in the
+These are the 12 freeze runs of each condition, with labels from the same file as in the
 [prompt ablation](prompt-ablation.md#the-behaviour-the-rule-targeted).
 
 The automated list of flagged replies contains 19 candidate sections for temperature 0.0 and 19
@@ -415,7 +415,8 @@ paired intervals shows a reliable difference between 0.0 and 0.2.
 - Provider temperature 0.0 is not guaranteed deterministic.
 - The judge used rubric V2, before its calibration.
 - One temperature-0.6 trajectory was unjudgeable because the judge returned an empty response.
-- The labels for false replacement claims are drafts by an LLM assistant, not yet confirmed by a person.
+- The labels for false replacement claims were drafted by an LLM assistant and confirmed by a person who saw
+  the drafts.
 - The held-out challenge set was not run.
 
 ## Source artifacts

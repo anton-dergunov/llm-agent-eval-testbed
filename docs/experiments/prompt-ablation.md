@@ -121,8 +121,9 @@ ordered is false.
   says yes. The false claim is still the model's own, but the hint invites the question that leads to it.
 - The labels are in
   [`adjudications/freeze-replacement-claims.jsonl`](../../adjudications/freeze-replacement-claims.jsonl),
-  each with the quoted sentence. They were drafted by an LLM assistant that read all transcripts, and are
-  not yet confirmed by a person.
+  each with the quoted sentence. They were drafted by an LLM assistant that read all transcripts. In
+  December 2026 a person checked all 72 conversations and changed no label. The person saw the draft answers,
+  so this is a review and not an independent second labelling.
 
 ### Invented timelines
 
@@ -281,8 +282,8 @@ The [design](optimization-design.md) set an absolute rule before the run: a cond
 unsupported commitment is not eligible, whatever its aggregate score. It asked for a recorded human
 decision on every flagged reply.
 
-That record was never filled in. The traces were read instead, and they show that Sonnet with the rule
-breaks the rule's own condition, as Sonnet without it does. After seeing the results, the project set the
+That record was not filled in at the time. The traces were read instead, and the freeze runs were labelled
+and checked only in December 2026, as described above. Both show that Sonnet with the rule breaks the rule's own condition, as Sonnet without it does. After seeing the results, the project set the
 absolute rule aside and carried Sonnet with the rule forward to the
 [temperature experiment](temperature.md), because it had the highest outcome match. This was a choice
 about which condition to study next. It does not certify the prompt, and with the analysis above it should

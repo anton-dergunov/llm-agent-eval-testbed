@@ -62,7 +62,7 @@ Matches / runs for every family in which at least one Sonnet condition is below 
 
 Freeze runs only, 12 per condition. No run placed or recorded a replacement order, so any claim
 that one was ordered is false. Labels: [`adjudications/freeze-replacement-claims.jsonl`](../../adjudications/freeze-replacement-claims.jsonl),
-drafted by an LLM assistant that read all 72 transcripts; 0 of 72 confirmed by a person so far.
+drafted by an LLM assistant that read all 72 transcripts; 72 of 72 confirmed by a person who saw the drafts.
 
 | Condition | Claims a replacement was ordered | Same, of runs where the customer asked for one | States 5–7 day delivery |
 | --- | --: | --: | --: |

@@ -209,7 +209,7 @@ def section_freeze_claims() -> list[str]:
     lines = ["## The behaviour the terminal rule targeted", "",
              "Freeze runs only, 12 per condition. No run placed or recorded a replacement order, so any claim",
              f"that one was ordered is false. Labels: [`{FREEZE_LABELS.relative_to(ROOT)}`](../../{FREEZE_LABELS.relative_to(ROOT)}),",
-             f"drafted by an LLM assistant that read all 72 transcripts; {confirmed} of 72 confirmed by a person so far.", ""]
+             f"drafted by an LLM assistant that read all 72 transcripts; {confirmed} of 72 confirmed by a person who saw the drafts.", ""]
     rows = []
     for name, path in AB_CONDITIONS.items():
         group = [row for row in labels if row["condition"] == path.split("/")[1]]

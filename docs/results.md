@@ -70,7 +70,7 @@ policy. In those cases the step that should have rewritten the reply came back e
 | Prompt with the rule, Haiku, t = 0.2 | 83.8% | 79.4% | 0 |
 
 The last column is the behaviour the rule was written for. Its labels were drafted by an LLM assistant and
-are not yet confirmed by a person.
+then confirmed by a person.
 
 ## Time verification
 
