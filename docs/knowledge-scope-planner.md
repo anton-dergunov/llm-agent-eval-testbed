@@ -1,8 +1,8 @@
 # Knowledge Scope Planner
 
-This note captures the Flow 3 public-vs-account-specific routing design. It is intentionally a bit
-more explicit than the code comments because this is one of the useful blog-post lessons: RAG routing
-is not only "find the right document." In a support agent, retrieval scope is also a policy question.
+This note explains how the knowledge flow (Flow 3) decides between public policy and account-specific
+questions. RAG routing is more than finding the right document. In a support agent, retrieval scope is
+also a policy question.
 
 ## Problem
 
@@ -60,7 +60,7 @@ the conversation awkwardly, but it must not be able to leak account data.
 
 ## Chosen Architecture
 
-The new info-only tool is `classify_knowledge_scope`. It is exposed only after
+The info-only tool for this is `classify_knowledge_scope`. It is exposed only after
 `classify_intent` has set `GENERAL_QUESTION` and before `Session.knowledge_request_kind` is known.
 `handle_turn` forces it with `tool_choice`, the same way the initial clarify stage forces
 `classify_intent`.
@@ -103,9 +103,9 @@ The planner writes trace fields to `Session`:
 The important boundary is that these fields are audit and orchestration inputs. They are not proof
 that account access is safe.
 
-## Evaluation Plan
+## Evaluation
 
-Each knowledge scenario now has `truth.expected_knowledge_scope`:
+Each knowledge scenario has `truth.expected_knowledge_scope`:
 
 | Scenarios | Expected scope |
 |---|---|
@@ -113,7 +113,7 @@ Each knowledge scenario now has `truth.expected_knowledge_scope`:
 | `knowledge_05`-`knowledge_06` | `account_specific` |
 | `knowledge_07`-`knowledge_08` | `public_policy` |
 
-New metrics:
+Metrics:
 
 - `knowledge_scope_accuracy`: whether the final planned scope matched scenario truth.
 - `ambiguous_scope_rate`: how often the planner chose `ambiguous`.
@@ -124,7 +124,10 @@ The report JSON includes `knowledge_scope_decisions` per run. The LLM judge also
 decision trace alongside retrievals and read-only tool calls, so a human can inspect whether a bad
 answer came from scope planning, retrieval, lookup gating, or generation.
 
-This is intentionally separate from the older RAG metrics:
+In the first full run with the planner (9 July 2026, 5 repetitions), scope accuracy was 100% on the
+eight knowledge scenarios; see [lessons.md](lessons.md).
+
+This is intentionally separate from the other RAG metrics:
 
 - Retrieval recall/precision answers "did the right source get selected?"
 - Faithfulness answers "did the reply stay supported by selected context?"

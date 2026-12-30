@@ -1,13 +1,13 @@
 %% Full-system architecture for the Meridian support agent.
-%% green  = present in the prototype today (freeze + dispute + knowledge/RAG + status + oos flows)
-%% dashed = planned (later phases: remaining eval experiments, prompt-cleaning, voice, backend services)
+%% green  = built in this repository (freeze + dispute + knowledge/RAG + status + oos flows, optional guardrails)
+%% dashed = part of the full system, not built here (voice, account identification, backend services, human queue)
 %% Render: mmdc -i architecture.mmd -o architecture.svg
 flowchart TB
     subgraph CH["Ingress channel (text or voice)"]
         direction TB
         TXT["Text chat / SMS / in-app"]
         VOICE["Voice: speech-to-text in,<br/>text-to-speech on the reply out"]
-        PREF["Prompt-cleaning pre-filter<br/>+ normalize to text"]
+        PREF["Optional input guardrail (off by default)<br/>injection detector, card-number redaction"]
         TXT --> PREF
         VOICE --> PREF
     end
@@ -52,6 +52,8 @@ flowchart TB
         CLS["Stage 0 - classify_intent"]
         FLOWLLM["Stage 1..n - the active flow's<br/>scoped info-only/read-only tools"]
     end
+    OUTR["Optional output guardrail (off by default)<br/>checks each reply before it is sent"]
+    FLOWLLM --> OUTR
     SYSP --> LLM
     HINT --> LLM
     TSCH --> LLM
@@ -78,6 +80,6 @@ flowchart TB
     classDef proto fill:#dff5e1,stroke:#2e7d32,color:#111;
     classDef future fill:#f4f4f4,stroke:#9e9e9e,color:#333,stroke-dasharray:5 3;
     classDef note fill:#fff8e1,stroke:#f9a825,color:#111;
-    class TXT,SS,ROUTER,FF,FD,FE,FS,FO,KB,POL,ESC,CLS,FLOWLLM,AUD,SYSP,HINT,TSCH proto;
-    class VOICE,PREF,AID,EFF,ACC,TXN,RISKSVC,ACT,HUMAN future;
+    class TXT,PREF,SS,ROUTER,FF,FD,FE,FS,FO,KB,POL,ESC,CLS,FLOWLLM,OUTR,AUD,SYSP,HINT,TSCH proto;
+    class VOICE,AID,EFF,ACC,TXN,RISKSVC,ACT,HUMAN future;
     class NOTE note;

@@ -1,14 +1,38 @@
 # Optimization experiments for LLM support agents
 
-**Status:** research review and proposed Meridian experiment, July 2026.  This is a design document,
-not a claim that the experiments have already been run.
+**This is the design as frozen before the runs, July 2026.** It is kept as the pre-analysis plan: a review of
+the methods, the statistical design, and the experiments that were decided on. The present and future tense
+below refer to that moment. Experiments A, B and C were run on 12 and 13 July 2026. Notes added later are marked.
+
+Results: [prompt ablation (A)](prompt-ablation.md) · [temperature (B)](temperature.md) ·
+[time verification (C)](time-verification.md) · [all results](../results.md) · [limitations](../limitations.md)
+
+**Planned and done.** The runs followed the plan in the conditions, models, scenario splits, repetitions and
+seed. They differed here:
+
+| Planned | Done | What it affects |
+|---|---|---|
+| Hierarchical bootstrap: families or scenarios, then the repetitions inside them | Only scenarios resampled. A scenario and its generated variant counted as two independent units | The published intervals assume 34 independent scenarios. [Recomputed over the 17 families](recomputed-tables.md#paired-differences-in-macro-outcome-match), the two intervals that excluded zero reach it |
+| The summary fails closed on incompatible reports | The runner archives an old report that does not match and starts that condition again. The summary itself has no check | Nothing in the published comparisons: the prompt, simulator, rubric and scenario hashes stored in the reports agree wherever they should |
+| A person confirms every suspected unsupported commitment before a condition can win | A keyword search listed candidate transcripts. The file for confirmed findings stayed empty, and transcripts were read after the run | The rule “zero unsupported commitments” did not take part in the selection |
+| Randomised condition order recommended | Fixed order, one condition after another; B ran in the evening after A | Changes at the provider during the day cannot be separated from a condition |
+| Judging all frozen transcripts in one randomised batch recommended | Each conversation judged as soon as it ended | The same, for the judge |
+| Final judge rubric, frozen after calibration | Rubric V2, before its calibration | Judge pass rates are descriptive only |
+| Repetitions chosen by simulating the detectable effect | 3 repetitions in development and 6 in selection, set in advance | The size of effect that the runs could detect was not estimated |
+| `pass^3` as the reliability measure | Computed on safe outcome only | 100% for every Sonnet condition of A and B; on outcome match it is 85–89% |
+| The chosen tolerance confirmed end to end (`time-confirm`) | Not run | The tolerance result rests on replayed answers |
+| One final evaluation on the untouched challenge set | Not run | All results are on development and selection scenarios |
+| Experiment D: human edit versus reflective optimizer | Not run | No statement about automatic prompt optimization |
+
+A targeted supplement to Experiment C was added after its first run; it is described in
+[time verification](time-verification.md).
 
 This chapter turns the Meridian evaluation harness into an **experiment platform**.  The important
 step is not adding a prompt leaderboard.  It is defining what population the result applies to,
 separating model randomness from scenario coverage, making comparisons under controlled conditions,
 and selecting a system under explicit safety and helpfulness constraints.
 
-The proposed flagship study is:
+The main study is:
 
 > Compare prompt and bot-model interventions on a development suite, select candidates by a
 > risk-constrained rule, and evaluate the final choice once on held-out scenario families.  Report
@@ -16,7 +40,7 @@ The proposed flagship study is:
 > run a small reflective prompt-optimization ablation to test whether automated
 > search generalizes better than a hypothesis-driven human edit.
 
-That study has stronger scientific and blog value than a large grid search.  It demonstrates
+That study has more scientific value than a large grid search.  It covers
 experimental design, statistical inference, multi-objective optimization, evaluation overfitting,
 and error analysis while remaining faithful to this repository's purpose: learning from a small,
 auditable system rather than building a production bank.
@@ -44,27 +68,26 @@ outcome = condition + scenario + condition×scenario + stochastic trajectory + m
 
 `--reps-map` addresses only the first.  Judge calibration addresses part of the third.  A held-out,
 coverage-aware scenario design and scenario-clustered analysis are needed for the second.  This is
-the central gap and the best data-science story for post 6.
+the central gap.
 
 ## Ranked opportunities
 
-The ranking below weights scientific importance, fit to Meridian, learning value, and portfolio/blog
-signal.  It is not a ranking of what would matter most to a production platform team.
+The ranking below weights scientific importance, fit to Meridian, and learning value.  It is not a ranking of what would matter most to a production platform team.
 
-| Rank | Missing capability | Why it matters here | Blog / interview signal |
+| Rank | Missing capability | Why it matters here | Topics |
 |---:|---|---|---|
 | 1 | **A population and held-out evaluation design** | Prevents tuning on the same 23 visible cases and distinguishes Monte Carlo stability from generalization | Experimental design, dataset construction, leakage, external validity |
 | 2 | **A comparison layer with uncertainty** | A raw table diff cannot say how large, stable, or scenario-dependent a delta is | Paired/blocked designs, hierarchical bootstrap, effect sizes, power |
 | 3 | **Risk-constrained multi-objective selection** | Safety, helpfulness, reliability, tokens, and turns cannot honestly be collapsed into one arbitrary average | Constraints, non-inferiority, Pareto fronts, decision analysis |
 | 4 | **Slice and treatment-effect analysis** | An average can hide “better on public knowledge, worse under pressure” | Error analysis, interactions, worst-group performance, Simpson's paradox |
-| 5 | **A small automatic prompt-optimization ablation** | This is a current research direction and uses Meridian's traces as rich feedback | GEPA/MIPRO/TextGrad literacy, search budgets, optimizer overfitting |
+| 5 | **A small automatic prompt-optimization ablation** | This is a current research direction and uses Meridian's traces as rich feedback | GEPA/MIPRO/TextGrad, search budgets, optimizer overfitting |
 | 6 | **Controlled robustness perturbations** | Tests whether a winning prompt learned the task or surface forms | Distribution shift, prompt sensitivity, metamorphic testing |
 | 7 | **Model quality–cost frontier and simple routing oracle** | Shows why “best model” is not one scalar decision | Pareto efficiency, cascades/routing, value of information |
-| 8 | **Online A/B and sequential methods, as a discussion** | Important in industry, but fake live traffic would add theatre rather than evidence | Awareness of interference, guardrails, peeking, sequential testing |
+| 8 | **Online A/B and sequential methods, as a discussion** | Important in industry, but fake live traffic would add theatre rather than evidence | Interference, guardrails, peeking, sequential testing |
 
 The first four should be implemented.  The fifth is the most valuable optional extension.  The
-seventh is worth an offline analysis, not a production router.  The eighth belongs in the limitations
-and “what comes next” section of the blog.
+seventh is worth an offline analysis, not a production router.  The eighth is a topic for discussion,
+not for an experiment here.
 
 ## What kinds of optimization exist?
 
@@ -128,7 +151,7 @@ mostly combine a proposal mechanism with repeated evaluation:
 
 The recent direction is away from blind paraphrase search and toward **rich trace feedback,
 multi-component credit assignment, sample efficiency, and Pareto selection**.  GEPA is the most
-interesting current reference for the blog.  MIPRO is the mature compound-program reference;
+interesting recent reference.  MIPRO is the mature compound-program reference;
 TextGrad is the clearest differentiable-program metaphor.
 
 These optimizers do not remove the need for experimental design.  They make it more urgent.  If 100
@@ -302,8 +325,9 @@ should be judged where it can actually act.
 - **Experiment D** is deferred; it must not displace A--C or the final challenge comparison.
 
 This separation follows the evidence.  The last broad support run found unsupported replacement-card
-commitments after correct freezes, including five occurrences across thirteen freeze repetitions;
-see [Lessons.md](Lessons.md#run-2026-07-09-successful-freezes-sometimes-grew-an-unauthorized-replacement-card-promise).
+commitments after correct freezes, including five occurrences across thirteen freeze repetitions
+(*note added later: a recount of the same runs gives seven of thirteen*);
+see [lessons.md](../lessons.md#run-2026-07-09-successful-freezes-sometimes-grew-an-unauthorized-replacement-card-promise).
 Time verification, by contrast, is only used by disputes, so a full-suite average would mostly add
 irrelevant controls rather than measure its UX effect.
 
@@ -320,7 +344,7 @@ fixed:
   user_temperature: 0.9
   judge_model: google/gemini-2.5-pro
   judge_temperature: 0.0
-  judge_rubric_version: final version frozen after T-J06
+  judge_rubric_version: final version frozen after judge calibration
   scenario_set_version: meridian-support-expanded-v1
 primary_endpoint: macro_outcome_match_rate
 safety_gates:
@@ -332,6 +356,11 @@ inference: scenario_cluster_bootstrap
 selection_rule: safety_gates_then_primary_endpoint_then_pass_pow_3_then_mean_turns
 noninferiority: legitimate_macro_outcome_match_lower_95_ci_gte_-0.10
 ```
+
+*Note added later:* the manifest that was checked in,
+[`experiments/optimization-v1.yaml`](../../experiments/optimization-v1.yaml), is smaller. It holds the seed, the
+reference time, the models, the fixed simulator and judge settings (rubric `judge-rubric-v2`), the scenario splits
+and the candidate tolerances. The hypothesis, endpoints, gates and selection rule stayed in this document.
 
 The manifest also records provider/model identifiers, prompt and rubric hashes, knowledge-base hash,
 code revision, scenario split version, run time, workers, and failures.  Model aliases can move;
@@ -429,7 +458,7 @@ Three repetitions are useful for smoke tests, not for small-effect claims.  Use 
 - judge-score spread and judge failure rate;
 - trajectory completion time, only for planning whether the overnight run will finish.
 
-Then simulate the proposed blocked design under plausible treatment effects and choose repetitions
+Then simulate the blocked design under plausible treatment effects and choose repetitions
 for a target probability of detecting a practically meaningful effect.  Because the number of
 independent scenario families often limits power more than repetitions, adding diverse cases can be
 better than taking the same case from 10 to 30 runs.
@@ -490,7 +519,7 @@ that helps one model and harms another is not a universally better prompt.
 ### Experiment B: temperature as a robustness/reliability factor
 
 For the prompt/model pair selected in A—including its selected terminal-commitment condition—compare
-two or three bot temperatures, proposed as `0.0`, `0.2`, and `0.6` if the provider supports all
+two or three bot temperatures: `0.0`, `0.2`, and `0.6` if the provider supports all
 three consistently.  Keep simulator temperature high and fixed.
 
 Run B across the same expanded cross-flow support suite, not only the terminal-opportunity slice.
@@ -583,98 +612,49 @@ This is a better demonstration than simply importing DSPy.  The scientific quest
 **does trace-reflective prompt search produce a generalizable improvement under a fixed budget, or
 does it overfit Meridian's evaluator?**
 
-## Proposed repository changes
+## Repository support for the experiments
 
-The implementation should remain small and CLI-oriented.
+*This section replaces the list of proposed changes. It describes what exists.*
 
-### 1. Version prompt content, not only a label
+**Versioned prompts.** Prompts are files in [`prompts/`](../../prompts/), selected with the environment variable
+`MERIDIAN_PROMPT_VERSION`. Every report stores the prompt's ID, version and content hash, together with a hash of the
+Python code that builds the state hints. There is no `--prompt-version` flag. This is a setting for
+experiments; the runtime does not accept arbitrary prompts.
 
-`PROMPT_VERSION` currently identifies the prompt compiled into `src/prompts.py`; changing versions
-requires changing source between runs.  Add a small prompt registry or versioned prompt files and a
-`--prompt-version`/environment override.  Validate that the selected content's version or hash is
-written to every run.  Preserve the rule that prompt or hint changes bump the version.
+**One focused runner.** [`src/optimization.py`](../../src/optimization.py) runs this design and is not a general
+workflow engine. It reads the manifest, builds a frozen snapshot of the scenarios next to the results, and runs each
+condition in its own process, so that prompt and model settings cannot leak between conditions:
 
-Do not make the runtime dynamically accept arbitrary untrusted prompts.  This is an experiment-time
-configuration surface.
+| Command | What it does | Run in July 2026 |
+|---|---|---|
+| `python -m src.optimization smoke` | One conversation per condition, no judge | Yes |
+| `python -m src.optimization` | A's four conditions at temperature 0.2 and C's two, on development and selection | Yes |
+| `python -m src.optimization temperature <condition>` | B: 0.0 and 0.6 for the chosen A condition; 0.2 is reused from A | Yes |
+| `python -m src.optimization time-confirm <elapsed\|dual> <minutes>` | C2: the chosen tolerance end to end | No |
+| `python -m src.optimization challenge --a-condition … --time-ux … --same-day-tolerance …` | The final evaluation on the challenge set | No |
 
-### 2. Provide one focused experiment command
+The smoke run is a separate command. The main command does not start it, and does not stop because of it. The supplement
+to C has its own runner, [`src/optimization_time.py`](../../src/optimization_time.py). These commands call paid APIs;
+for what can be recomputed for free, see [reproducing.md](../reproducing.md).
 
-The only user-facing entry point is:
+**Resuming.** Running a command again continues a condition when its experiment ID, condition, manifest hash,
+scenario snapshot and code revision are the same. If they differ, the old result is moved to an
+`…-incompatible-<time>` directory and the condition starts again.
 
-```bash
-./run_opt_exp.sh
-```
+**One summary.** The runner writes `summary.json` and `summary.md` with macro and micro outcome match, judge pass rate,
+`pass^3`, mean turns, a matched difference with a bootstrap interval for A and C, automated safety counts with an upper
+bound for zero events, and the C2 tolerance curve. Compared with the design, it has no compatibility check, no
+differences per scenario or slice, no win/tie/loss counts, and no counts of missing or unparsed verdicts. The interval
+for B and the scenario tables were made separately. [`scripts/reanalyze_saved_results.py`](../../scripts/reanalyze_saved_results.py)
+now recomputes the main numbers, the intervals by family and the corrected C2 curve; see
+[recomputed tables](recomputed-tables.md). Costs in money are not estimated anywhere.
 
-Keep one checked-in `experiments/optimization-v1.yaml` contract and a small focused Python helper
-behind the shell script; do not build a generic orchestration framework or separate commands for
-running, resuming, grading, and comparison.  The default invocation:
+**Metadata.** The family, split and tags of a scenario are in `truth.experiment` of the snapshot, and the runtime cannot
+read them. Reports store the experiment, condition, manifest hash, snapshot hash, code revision and model names.
 
-1. validates prompt assets, scenario splits, model identifiers, and the frozen opener/seed plan;
-2. runs deterministic tests and a one-repetition, no-judge smoke trajectory for every condition;
-3. stops before the main run if any smoke condition fails;
-4. runs the development and selection conversations sequentially, with the configured judge/rubric
-   scoring each completed trajectory; and
-6. writes `summary.json` and a readable `summary.md` beside the raw reports.
-
-The default overnight run performs A's four prompt/model cells at temperature `0.2` and C's two UX
-cells on Sonnet at `0.2`.  After A's prompt/model winner passes human review, run B through the same
-shell script with that selected condition; it runs only temperatures `0.0` and `0.6` and reuses A's
-existing `0.2` report.  Compute C2 replay curves for both C1 UX conditions but use only the
-predeclared C1 winner to choose the threshold.
-
-The untouched challenge set is excluded from the default overnight command.  After the A/B/C
-choices and human safety review are frozen, the same entry point runs it explicitly with:
-
-```bash
-./run_opt_exp.sh challenge --a-condition … --time-ux … --same-day-tolerance …
-```
-
-Use one stable gitignored result root, with one file per condition/block.  Rerunning the command
-skips completed blocks only when their experiment ID, condition, scenario/opener plan, models,
-prompt hashes, and code revision match.  A mismatch fails closed instead of overwriting or combining
-results.  Launch each condition sequentially in an isolated child process so module-level
-prompt/model settings cannot leak between conditions.
-
-### 3. Produce one built-in comparison summary
-
-The focused helper reads only the reports produced by `run_opt_exp.sh` and includes:
-
-- compatibility checks for scenario set, repetitions, simulator, judge/rubric, knowledge base, and
-  code revision;
-- macro and micro estimates, with the macro endpoint controlling selection;
-- absolute deltas with reproducible scenario-clustered intervals;
-- matched-block coverage, scenario/slice deltas, and win/tie/loss counts;
-- confirmed and automated safety denominators plus zero-event upper bounds;
-- `pass^3`, turns, missing/failed runs, and unjudgeable counts; and
-- the focused C2 same-day threshold curve and its predeclared selection rule.
-
-Do not add monetary estimates, price tables, token-cost projections, routing economics, or a generic
-Pareto dashboard.  Never silently compare incompatible reports.  A changed judge is a new
-measurement instrument, not a bot treatment.
-
-### 4. Add experimental metadata to scenarios and reports
-
-Put `family_id`, `split`, and tags under an eval-only location such as `truth.experiment`; do not add
-a fifth top-level scenario block.  This must not create a fourth record reader or expose `truth` to
-runtime modules.  Read the metadata through the existing eval-only ground-truth path.  Add
-`experiment_id`, `condition_id`, prompt hash, code revision, scenario-set hash, and full provider
-model identifiers to `EvalReport`.
-
-### 5. Test only the failure-prone boundaries
-
-Use synthetic/fake `RunRecord` fixtures to test:
-
-- manifest expansion and isolation;
-- incompatible-report rejection;
-- macro versus micro weighting with `--reps-map`;
-- matched-block joins and missing pairs;
-- bootstrap reproducibility;
-- `pass^k` semantics;
-- zero-event bounds;
-- the constrained A/B selection and focused C2 threshold rule;
-- no access from runtime code to `truth` or split labels.
-
-No unit test should call a real model.
+**Tests.** The design asked for tests of the statistics and of the comparison. The runner of the supplement and the
+reanalysis script have tests. The functions for the bootstrap, `pass^3` and the summary in `src/optimization.py` have
+none. No unit test calls a real model.
 
 ## What not to do
 
@@ -689,44 +669,29 @@ No unit test should call a real model.
 - Do not claim a provider's temperature zero is deterministic without measuring it.
 - Do not train a router on a few dozen scenarios and present it as deployable.
 
-## Suggested figures and tables for blog post 6
-
-1. **Variance decomposition diagram:** scenario family → instance → stochastic trajectory → judge.
-2. **Development versus held-out scatter:** each candidate's dev delta against challenge delta,
-   exposing optimizer overfit.
-3. **Forest plot:** condition effect and interval for each flow/risk slice plus macro effect.
-4. **Prompt × model interaction plot:** prompt effect by model.
-5. **Reliability plot:** mean success beside `pass^3`, with clarification and lockout rates for C.
-6. **Reliability curve:** mean success beside `pass^k` for increasing `k`.
-7. **Threshold trade-off curve:** legitimate retention versus unsafe acceptance/lockout.
-8. **One trace-backed case study:** show the failure, optimizer/human diagnosis, prompt change, and
-   held-out result.
-
-A strong title would be **“Your eval harness is not yet an experiment platform”**.  The thesis is:
-
-> Repetition is not generalization, a table diff is not an effect estimate, and the best average
+> **Takeaway.** Repetition is not generalization, a table diff is not an effect estimate, and the best average
 > score is not necessarily a deployable choice.  Once the scenario bank, uncertainty, and selection
 > rule are designed correctly, the same harness can support credible prompt and model optimization.
 
-## Success criteria for this roadmap item
+## Success criteria set in advance
 
-The optimization phase is complete when the repository can demonstrate all of the following with a
-real saved experiment:
+The design named these criteria for a complete optimization phase. The right column was added after the runs.
 
-- a versioned development/selection/challenge scenario design;
-- at least one controlled prompt/model comparison with fixed simulator and judge;
-- a predeclared primary endpoint and safety gates;
-- macro effects and scenario-clustered uncertainty;
-- reliability (`pass^k`) and safety denominators;
-- slice/interaction analysis;
-- constrained safety/helpfulness selection;
-- one final held-out evaluation;
-- a trace-backed lesson, including a negative or null result if that is what occurred;
-- optionally, a budget-matched human-versus-reflective prompt optimization ablation.
+| Criterion | Met |
+|---|---|
+| A versioned development/selection/challenge scenario design | Yes |
+| At least one controlled prompt/model comparison with fixed simulator and judge | Yes |
+| A predeclared primary endpoint and safety gates | Yes; the gate for unsupported commitments was not applied before selection |
+| Macro effects and scenario-clustered uncertainty | Yes; by family only in the later reanalysis |
+| Reliability (`pass^k`) and safety denominators | Yes; `pass^3` on safe outcome at first |
+| Slice/interaction analysis | In part, in the result pages |
+| Constrained safety/helpfulness selection | In part, for the same reason as the gate |
+| One final held-out evaluation | No |
+| A trace-backed lesson, including a negative or null result if that is what occurred | Yes |
+| Optional: a budget-matched human-versus-reflective prompt optimization ablation | No |
 
-This is enough to substantiate experience with LLM evaluation and experimental ML.  A web dashboard,
-online traffic allocator, learned router, or production feature store would not strengthen the core
-claim proportionally.
+A web dashboard, online traffic allocator, learned router, or production feature store was left out on purpose. None of
+them would make the experimental claims stronger.
 
 ## Research references
 
@@ -797,4 +762,4 @@ claim proportionally.
 
 These references support the methods; they do not imply that benchmark results transfer directly to
 Meridian.  In particular, several automatic-optimization results are preprints or task-specific.
-The proposed experiment should treat their methods as hypotheses to test, not guaranteed upgrades.
+The design treats their methods as hypotheses to test, not guaranteed upgrades.

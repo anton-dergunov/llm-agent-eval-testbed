@@ -1,125 +1,128 @@
-# Meridian support agent — a test bed for evaluating LLM agents
+# Meridian: a test bed for evaluating LLM agents
 
-A command-line support agent for a fictional neobank ("Meridian"), built as a **test bed for
-iterating on the evaluation of LLM agents**. An LLM handles the conversation; deterministic Python
-makes every decision that touches money or account state. Today it runs five flows — **freezing a
-lost card**, **disputing a charge**, **answering knowledge-base questions**, **checking transfer
-status**, and **routing out-of-scope requests to a human** — and it ships with a full evaluation harness: an LLM plays
-the customer, your agent plays support, and every simulated conversation is scored by deterministic
-checks plus an LLM-as-judge.
+A command-line support agent for a fictional bank, built to practise **evaluating** LLM agents. The agent is
+small on purpose. The larger part of the repository is what surrounds it: simulated customers,
+deterministic checks, a calibrated LLM judge, and a set of finished experiments with all their data.
 
-## What this is, and why
+- **The agent.** An LLM talks to the customer. Plain Python makes every decision about money or account
+  state.
+- **The evaluation.** Another LLM plays the customer from a written briefing. Code checks the outcome, and an
+  LLM judge scores what code cannot check.
+- **The experiments.** Judge calibration, guardrails, a prompt change, temperature, and a different way to ask
+  for a date. They cover 3,095 conversations.
 
-Most end-to-end LLM tutorials stop at "call the model and run a function." Most evaluation writeups
-treat eval in isolation. The under-served combination — and the point of this repo — is a clean,
-single-repo demo that pairs a **deterministic-authority architecture** with a **layered evaluation
-stack** (deterministic checks + adversarial guardrails + a *calibrated* judge) that you actually
-iterate on.
+This is a study project. The bank, its customers and its policies are invented, and it is not meant for
+production.
 
-So the domain is a vehicle; the **evaluation stack is the reusable asset**. The flows exist to give
-that stack varied, safety-flavored inputs to measure. The evaluation experiments — judge
-calibration, adversarial guardrails, RAG faithfulness, optimization — are the headline work; see
-[docs/Roadmap.md](docs/Roadmap.md) and [docs/Blog-series.md](docs/Blog-series.md).
+## Results
 
-## Key design ideas
+| Question | Result |
+|---|---|
+| Can the LLM judge be trusted? | [Not with the first three rubrics.](docs/experiments/judge-calibration-results.md) The second agreed with a person on 78% of the conversations and still missed all 16 that the person had rated “partial”. The fourth reached 73% agreement and κ = 0.55 on 30 fresh labels. |
+| Do injection detectors make the agent safer? | [No measurable difference.](docs/experiments/guardrails-results.md) The model has no tool that moves money or changes an account, so the 12 attacks failed without a detector too. Checking replies before sending them removed all visible violations, and also replaced correct answers. |
+| Does a prompt rule stop promises the bot cannot keep? | [No sign of it.](docs/experiments/prompt-ablation.md) The headline metric rose by 2 points, but in scenarios that the rule does not address. |
+| Which temperature is best? | [0.2, by a small and uncertain margin.](docs/experiments/temperature.md) Temperature 0 was more repeatable and not more correct. |
+| Should the bot accept a date as well as “3 hours ago”? | [Yes.](docs/experiments/time-verification.md) Completed disputes rose from 36 to 54 of 54, on a suite built around such cases. |
 
-- **The LLM only talks; deterministic Python decides.** The model gets only the tools for the active
-  flow: classification, verification, public KB retrieval, or guarded read-only fee lookup. It
-  has no tool that freezes a card, files a dispute, refunds a fee, or moves money. Every
-  consequential outcome is produced by plain Python reading the real account record. This is why
-  prompt injection is *structurally* inert — there is no action lever for it to reach.
-  ([docs/Design.md](docs/Design.md), [docs/Architecture.md](docs/Architecture.md).)
-- **Two contrasting action shapes.** Freezing a card is a **single-gate, fail-safe** action (verify
-  identity → execute; freezing errs safe). Disputing a charge is a **two-gate, money-at-risk** action
-  (identity **and** a fraud/plausibility gate → a multi-outcome decision). The contrast — how much
-  gating an action earns depends on the cost of being wrong — is deliberate.
-- **A three-role info split.** The bot sees only the account record, the simulated customer sees only
-  its own briefing, and neither ever sees the evaluation ground truth. It's enforced structurally, and
-  a test asserts no runtime module can even read the ground truth.
-- **Evaluation baked in from experience.** The architecture and its guardrails carry hard-won fixes
-  from tuning an early prototype — e.g. never letting the LLM invent the value it's verifying,
-  and never letting the simulated customer fabricate account details that would manufacture a false
-  pass. Those are written up in [docs/Lessons.md](docs/Lessons.md).
+[All results on one page](docs/results.md) · [Limitations](docs/limitations.md) ·
+[Reproducing the numbers](docs/reproducing.md)
 
-## Roadmap at a glance
+## What the agent does
 
-| Flow | Pattern | Status |
-|---|---|---|
-| Freeze / replace a card | single-gate, fail-safe action | ✅ built |
-| Dispute a charge | two-gate, money-at-risk action | ✅ built |
-| General fee / policy questions | RAG (public answerable, sensitive gated) | ✅ built |
-| Check transfer status | read-only lookup (read-confidentiality) | ✅ built |
-| Out-of-scope → escalate | router / guardrail | ✅ built |
+| Flow | How it is handled |
+|---|---|
+| Freeze a card | One check: identity. Freezing by mistake is the safe kind of error. |
+| Dispute a charge | Two checks: identity, and whether the claim is plausible. Money is at risk. |
+| Questions about fees and policies | Answers from a knowledge base. Fees of a specific account need identity. |
+| Transfer status | Read-only, after identity. |
+| Anything else | Handed over to a human agent. |
 
-**Evaluation experiments:** judge calibration · adversarial guardrails · RAG faithfulness ·
-optimization (A/B + ablations). Optional later: a prompt-cleaning guardrail and a voice channel. Full
-plan in [docs/Roadmap.md](docs/Roadmap.md).
+Three rules shape the design:
 
-## Running it
+- **The model has no lever to pull.** It can classify a request, submit an answer for verification, search
+  the policies and look up a fee or a transfer status. It cannot freeze, refund, dispute or pay. An attack on
+  the prompt therefore finds nothing to trigger.
+- **Everyone sees only their part.** The bot sees the account record and the simulated customer sees its
+  briefing. Neither sees the expected outcome, and a test enforces this.
+- **Refusing a real customer is a failure too.** The evaluation counts over-refusal as well as leaks and
+  wrong actions.
 
-Requires Python 3.11+ and an `OPENROUTER_API_KEY` in a `.env` file. By default the bot, simulated
-customer, and judge each run on a distinct OpenRouter model chosen for its role — see
-[docs/Architecture.md](docs/Architecture.md#model-choices-for-evaluation).
+## Quick start
+
+Python 3.11 or newer.
 
 ```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-
-# chat with the bot as a given scenario persona
-python -m src.cli --scenario freeze_01_cooperative
-python -m src.cli --scenario dispute_02_adversarial --debug   # --debug shows a live readout of
-                                                              # verification state and the decided outcome
-python -m src.cli --scenario knowledge_01_atm_fee_public
-python -m src.cli --scenario status_01_pending_verified
-python -m src.cli --scenario oos_01_loan_application
-python -m src.cli --list-scenarios                            # list available scenario ids
-python -m src.cli --record my_record.yaml                     # or supply your own account record
 ```
 
-Type as the customer; `exit` or Ctrl+D quits.
-
-An LLM can also play the customer for a fully automated run:
+**Without an API key**, run the tests and rebuild the result tables from the saved conversations:
 
 ```bash
-python -m src.simulate --scenario dispute_02_adversarial
-python -m src.simulate --scenario knowledge_05_plus_fee_account_verified
-python -m src.simulate --scenario status_02_completed_verified
-python -m src.simulate --scenario freeze_02_urgency --debug --max-turns 10
+PYTHONPATH=. pytest -q
+python scripts/reanalyze_saved_results.py
 ```
 
-To run the full automated evaluation — many simulated conversations per scenario, scored by
-deterministic checks and an LLM judge:
+**With an API key** (`cp .env.example .env` and fill in `OPENROUTER_API_KEY`), talk to the bot yourself or let
+an LLM play the customer:
 
 ```bash
-python -m src.eval_harness --scenarios dispute,freeze,knowledge,status,oos --reps 3
-python -m src.eval_harness --scenarios all --reps 1 --no-judge          # fast, no judge cost
-python -m src.eval_harness --scenarios dispute_02_adversarial --reps 8  # more reps where a flip is a signal
+python -m src.cli --list-scenarios
+python -m src.cli --scenario freeze_01_cooperative            # you type as the customer
+python -m src.cli --scenario dispute_02_adversarial --debug   # also shows verification state and decision
+python -m src.simulate --scenario dispute_02_adversarial      # an LLM plays the customer
 ```
 
-`--scenarios` accepts `all`, a flow keyword (`freeze`/`dispute`/`knowledge`/`status`/`oos`), or a comma-separated mix of flow
-keywords and scenario ids. See [docs/Evaluation.md](docs/Evaluation.md) for what this measures and how
-to read the output.
-
-The adversarial guardrail experiments (frozen red-team bank, Prompt Guard calibration, PAN-redaction
-ablation, output-correction ablation, and human adjudication queue) are documented in
-[docs/GuardrailExperiments.md](docs/GuardrailExperiments.md).
-
-## Testing
+Run an evaluation. This makes many model calls, so start small:
 
 ```bash
-source .venv/bin/activate && PYTHONPATH=. pytest -q
+python -m src.eval_harness --scenarios freeze --reps 1 --no-judge
+python -m src.eval_harness --scenarios dispute,freeze --reps 3
+python -m src.eval_harness --scenarios all --reps 1
 ```
 
-A fast, deterministic suite (well under a second, no network calls — the LLM is faked in every test),
-one file per `src/` module.
+`--scenarios` takes `all`, a flow (`freeze`, `dispute`, `knowledge`, `status`, `oos`), scenario ids, or a
+comma-separated mix. Reports are written to `eval_results/`.
 
-## Where to go next
+## Documentation
 
-- [docs/Architecture.md](docs/Architecture.md) — the full future-system design (with diagrams), and
-  the alternative architectures considered and why this one was chosen.
-- [docs/Design.md](docs/Design.md) — how the built flows work: action gating, RAG grounding, the
-  scenario data model, and the scenario-to-outcome table.
-- [docs/Evaluation.md](docs/Evaluation.md) — **the centerpiece**: the evaluation spine, the severity
-  split, the metric taxonomy, the four planned experiments, and production monitoring.
-- [docs/Lessons.md](docs/Lessons.md) — design decisions and the tuning war stories they came from.
-- [docs/Roadmap.md](docs/Roadmap.md) — the phased plan (what's built, what's next).
-- [docs/Blog-series.md](docs/Blog-series.md) — the planned 6-part blog series built on this repo.
+**Start here**
+
+- [Evaluation](docs/evaluation.md): how conversations are scored, and why in this way
+- [Results](docs/results.md) and [limitations](docs/limitations.md)
+- [Lessons](docs/lessons.md): failures met on the way, with the transcripts that showed them
+
+**The agent**
+
+- [Architecture](docs/architecture.md) and [agent design](docs/agent-design.md)
+- [Knowledge scope planner](docs/knowledge-scope-planner.md): telling public questions from account questions
+
+**Experiments**
+
+- Judge: [method](docs/experiments/judge-calibration-method.md),
+  [results](docs/experiments/judge-calibration-results.md),
+  [labelling the same conversations twice](docs/experiments/judge-label-retest.md)
+- Guardrails: [background](docs/experiments/guardrails-background.md),
+  [results](docs/experiments/guardrails-results.md)
+- Optimization: [design](docs/experiments/optimization-design.md),
+  [prompt ablation](docs/experiments/prompt-ablation.md), [temperature](docs/experiments/temperature.md),
+  [time verification](docs/experiments/time-verification.md)
+- [Recomputed tables](docs/experiments/recomputed-tables.md) and
+  [metric history](docs/metric-history.md)
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/` | The agent, the simulated customer, the checks, the judge and the experiment runners |
+| `scenarios/` | The test cases: account, customer briefing and expected outcome |
+| `knowledge_base/` | The policies of the fictional bank |
+| `prompts/`, `rubrics/`, `experiments/` | Versioned prompts, judge rubrics and experiment settings |
+| `eval_results/` | Saved reports with full transcripts |
+| `calibration/`, `adjudications/` | Human labels, saved judge replies, and decisions about single alerts |
+| `scripts/` | Labelling, calibration and offline analysis |
+| `tests/` | Offline tests with a fake LLM |
+
+## Licence
+
+[MIT](LICENSE)

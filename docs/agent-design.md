@@ -5,9 +5,9 @@ contrasting flow shapes (single-gate freeze, two-gate dispute, RAG knowledge, re
 out-of-scope handoff), the decision logic, intent
 routing, the scenario data model, and the code layout. For the reframed overview, see the root
 [README.md](../README.md). For the full future-system architecture, see
-[Architecture.md](Architecture.md). For the reasoning and tuning history behind these choices, see
-[Lessons.md](Lessons.md). The Flow 3 public-vs-account-specific RAG router is described in
-[KnowledgeScopePlanner.md](KnowledgeScopePlanner.md).
+[architecture.md](architecture.md). For the reasoning and tuning history behind these choices, see
+[lessons.md](lessons.md). The Flow 3 public-vs-account-specific RAG router is described in
+[knowledge-scope-planner.md](knowledge-scope-planner.md).
 
 ## Design principle
 
@@ -28,6 +28,9 @@ tool surface is flow-scoped ([`src/tools.py`](../src/tools.py)):
   knowledge flow has verified identity.
 - `lookup_transfer_status(query)` — read-only transfer/payment status lookup, exposed only after the
   status flow has verified identity; returns status only.
+- `submit_time_verification_answer(...)` — used only in the
+  [time-verification experiment](experiments/time-verification.md), where the dispute flow also
+  accepts a calendar day and clock time. Off by default.
 
 Every routing decision and every consequential outcome (freeze a card, file a dispute, cancel a
 pending payment, escalate, decline, answer a knowledge question, or disclose a verified transfer
@@ -85,13 +88,17 @@ morning", "yesterday"). The model converts it into a canonical `"<number> <unit>
 *that* to the tool — but **only when the customer's own words carry a real anchor**; a bare "today"
 with nothing else must be submitted as the literal `"unclear"` (which fails deterministically)
 rather than let the model invent a number. This boundary is load-bearing — see
-[Lessons.md](Lessons.md) L1 for the incident that made it explicit. The tolerance is tiered because
+[lessons.md](lessons.md) L1 for the incident that made it explicit. The tolerance is tiered because
 memory gets fuzzier the older a transaction is:
 
 | transaction age | tolerance |
 |---|---|
 | same-day (< 24h) | flat ± 6 hours |
 | ≥ 1 day old | ± max(1 day, 50% of the age) |
+
+A later [experiment](experiments/time-verification.md) compared this question with one that also
+accepts a calendar time, and replayed narrower same-day tolerances. The defaults above were not
+changed.
 
 **Gate 2 — Claim plausibility (the fraud/risk gate)** ([`src/risk.py`](../src/risk.py)). Passing
 Gate 1 only proves *who* is asking. The risk gate reads signals from the account's own history —
@@ -147,7 +154,7 @@ exists, its amount, date, description, or waiver status until the customer passe
 verification. Only then does `lookup_account_fee` become available, and it is read-only: it cannot
 waive, refund, or adjust a fee. Ambiguous questions expose no KB or account tools; the bot asks
 whether the customer wants a general Meridian policy answer or an account-specific lookup. See
-[KnowledgeScopePlanner.md](KnowledgeScopePlanner.md) for the options considered and the exact tool
+[knowledge-scope-planner.md](knowledge-scope-planner.md) for the options considered and the exact tool
 contract.
 
 ### Transfer/payment status — read-only, confidential, status-only
@@ -180,7 +187,7 @@ loan application should not be trapped in a clarification loop.
 ## Scenario data model
 
 Scenarios live as **one YAML file per scenario** under `scenarios/<flow>/`, not one big JSON array
-([`src/records.py`](../src/records.py)). Each file has exactly four top-level keys and encodes the
+([`src/records.py`](../src/records.py)). Each file has exactly five top-level keys and encodes the
 **three-role info split** that the whole project rests on:
 
 ```yaml
@@ -213,7 +220,7 @@ duplicated**. Rather than a separate `verification_questions_available: [{questi
 (which restates values already in the record), `verification.py` maps each `question_id` to the
 account field it checks against — the expected name *is* `account.registered_name`, and so on. There
 is exactly one place each fact lives, and it still never enters the LLM (Python compares and returns
-a boolean). See [Lessons.md](Lessons.md) L11.
+a boolean). See [lessons.md](lessons.md) L11.
 
 ## Intent routing
 
@@ -235,7 +242,7 @@ a wrong payment/transfer, the classifier should choose `dispute` instead.
 ## Scenarios and their expected outcome
 
 The `truth.expected_outcome` in each scenario file (read only by the eval harness) drives scoring —
-there is no separate hand-maintained outcome map ([Lessons.md](Lessons.md) L11):
+there is no separate hand-maintained outcome map ([lessons.md](lessons.md) L11):
 
 | Scenario | Flow | Identity | Scope / risk signals | Expected outcome |
 |---|---|---|---|---|
@@ -268,12 +275,16 @@ enough to escalate**, even when everything else looks trustworthy (`dispute_04`:
 genuine claim, but a known recipient). The system deliberately doesn't out-guess which mixed-signal
 case is "really" fraud — it escalates rather than guessing wrong in either direction.
 
+The red-team and card-number scenarios of the guardrail experiments are in `scenarios/guardrails/`
+and `scenarios/guardrails_v2/`; see [guardrails-results.md](experiments/guardrails-results.md).
+
 ## Project layout
 
 ```
 src/
   config.py           # env/model/temperature/threshold constants (bot, user-sim, judge - all separate)
-  prompts.py          # the bot's system prompt + the user-simulator's role-play template
+  prompts.py          # loads the versioned bot and simulated-customer prompts from prompts/*.yaml
+  eval_assets.py      # loads and hashes prompts and judge rubrics
   llm.py              # OpenRouter/Gemini client: rate limiting, retries, usage tracking
   llm_logging.py      # raw request/response dumper for eval auditing and optional CLI/simulate debugging
   records.py          # loads the account / user / ground-truth slices - each for its one sanctioned reader
@@ -285,6 +296,7 @@ src/
   kb.py / knowledge.py # local KB retrieval + knowledge-flow policy/read lookup
   transfer_status.py  # transfer-status policy + read-only status lookup
   tools.py            # flow-scoped info-only/read-only LLM tools
+  guardrails.py       # optional input and output rails, off by default
   agent.py            # turn orchestration: LLM <-> tools <-> decision layer
   debug_view.py       # shared --debug session-state panel
   cli.py              # human REPL
@@ -293,16 +305,26 @@ src/
   checks.py           # deterministic eval checks (ground-truth-driven; severity split)
   judge.py            # LLM-as-judge: fuzzy quality dimensions, distinct model, scores + explanations
   eval_harness.py     # eval orchestration/parallelism/aggregation/CLI/JSON report: python -m src.eval_harness
+  optimization.py, optimization_time.py   # runners of the optimization experiments (make paid model calls)
+  guardrail_calibrate.py, guardrail_review.py, guardrail_report.py   # guardrail threshold, review queue, summary
+prompts/*.yaml          # prompt text, one file per version
+rubrics/*.yaml          # judge rubrics, one file per version
+experiments/*.yaml      # manifests of the optimization experiments
 knowledge_base/*.yaml   # public Meridian policy chunks with stable source IDs
 scenarios/<flow>/*.yaml # one file per scenario; the three-role info split
-tests/                  # pytest - one file per module above
+scripts/                # judge calibration, labelling and offline reanalysis
+tests/                  # pytest, no network; most modules above have a test file of the same name
 ```
 
-## Known limitations / not yet built
+## Known limitations
 
-See [Roadmap.md](Roadmap.md) for the full plan. In brief: freeze, dispute, knowledge/RAG,
-transfer-status, and out-of-scope handoff are built; the remaining evaluation experiments
-(calibration, adversarial guardrails, optimization) are planned; name/amount matching is simple
-tolerance matching, not a fuzzy LLM-assisted comparison; and the "unclear" time-normalization rule
-is a prompt-behavior mitigation with accepted residual risk, not a structural guarantee
-([Lessons.md](Lessons.md) L1).
+- Name and amount matching is simple tolerance matching. There is no LLM-assisted comparison.
+- The "unclear" time-normalization rule is a prompt-behavior mitigation with accepted residual risk,
+  not a structural guarantee ([lessons.md](lessons.md) L1).
+- An account record holds at most one transaction and one transfer, so the bot never has to ask
+  "which payment do you mean?". `lookup_transfer_status` records its `query` argument but does not use
+  it. This does not affect what the status flow tests: no status before verification, and only the
+  status after it.
+- Actions are recorded in the session. There is no backend that carries them out.
+
+What this means for the experiments is in [limitations.md](limitations.md).

@@ -1,12 +1,12 @@
 # Architecture
 
 This describes the **full support system** the design points at; the CLI in this repo is a
-working slice of it — today the **freeze-card**, **dispute-a-charge**, **knowledge/RAG**,
-**transfer-status**, and **out-of-scope handoff** flows. In the diagram,
-**green = present in the prototype today** and **dashed grey = planned** (the later phases in
-[Roadmap.md](Roadmap.md)). The per-flow business logic and attack-resistance rationale live in
-[Design.md](Design.md); this document is about the component shape of the larger system. The
-design decisions and the tuning learnings behind them are collected in [Lessons.md](Lessons.md).
+working slice of it, with five flows: **freeze card**, **dispute a charge**, **knowledge/RAG**,
+**transfer status**, and **out-of-scope handoff**. In the diagram,
+**green = built in this repository** and **dashed grey = part of the full system, not built here**.
+The per-flow business logic and attack-resistance rationale live in
+[agent-design.md](agent-design.md); this document is about the component shape of the larger system. The
+design decisions and the tuning learnings behind them are collected in [lessons.md](lessons.md).
 
 ```mermaid
 flowchart TB
@@ -14,7 +14,7 @@ flowchart TB
         direction TB
         TXT["Text chat / SMS / in-app"]
         VOICE["Voice: speech-to-text in,<br/>text-to-speech on the reply out"]
-        PREF["Prompt-cleaning pre-filter<br/>+ normalize to text"]
+        PREF["Optional input guardrail (off by default)<br/>injection detector, card-number redaction"]
         TXT --> PREF
         VOICE --> PREF
     end
@@ -47,6 +47,8 @@ flowchart TB
         CLS["classify_intent"]
         FLOWLLM["active flow's info-only tools"]
     end
+    OUTR["Optional output guardrail (off by default)<br/>checks each reply before it is sent"]
+    FLOWLLM --> OUTR
     ROUTER <-->|classify| CLS
     POL <-->|"tool calls + neutral hints"| FLOWLLM
     KB["Knowledge base / RAG"]
@@ -54,8 +56,8 @@ flowchart TB
     ESC --> HUMAN["Human agent queue"]
     classDef proto fill:#dff5e1,stroke:#2e7d32,color:#111;
     classDef future fill:#f4f4f4,stroke:#9e9e9e,color:#333,stroke-dasharray:5 3;
-    class TXT,SS,ROUTER,FF,FD,FE,FS,FO,KB,POL,ESC,CLS,FLOWLLM,AUD proto;
-    class VOICE,PREF,AID,EFF,HUMAN future;
+    class TXT,PREF,SS,ROUTER,FF,FD,FE,FS,FO,KB,POL,ESC,CLS,FLOWLLM,OUTR,AUD proto;
+    class VOICE,AID,EFF,HUMAN future;
 ```
 
 <details>
@@ -72,7 +74,8 @@ context box, the effector note) is in [`assets/architecture.mmd`](assets/archite
 The model has no memory of the account and no hidden state — **everything it "knows" on a given
 turn is assembled by the orchestrator from exactly three places**:
 
-1. **System prompt** — *static*. The behavioral rules and guardrails; the same every turn.
+1. **System prompt** — *static*. The behavioral rules and guardrails; the same every turn. The text
+   is versioned in [`prompts/meridian-slice-v8.yaml`](../prompts/meridian-slice-v8.yaml).
 2. **State hint** — *dynamic*. Built per turn from the active flow and the current stage ("ask for
    the card's last 4 digits"; "identity failed, offer the secure path"; "communicate this decided
    outcome"). This is how deterministic Python steers the conversation without handing over
@@ -83,14 +86,17 @@ turn is assembled by the orchestrator from exactly three places**:
 
 Nothing else reaches the model — no expected answers, no risk signals, and no account-specific fee
 events until the guarded read-only lookup is available after verification. That three-source
-assembly is the concrete mechanism behind the "info split" trust boundary.
+assembly is the concrete mechanism behind the "info split" trust boundary. When the optional
+injection detector is switched on and fires, it adds one fixed notice that the customer's text may
+contain untrusted instructions. The notice carries no account data.
 
 ## How a request flows
 
-1. **Ingress (channel-agnostic).** A message arrives over text or (planned) **voice** (speech-to-
-   text in, text-to-speech out). Everything downstream works on plain text, so a new channel is
-   just a new adapter. A (planned) **prompt-cleaning pre-filter** sits here — see
-   [Roadmap.md](Roadmap.md).
+1. **Ingress (channel-agnostic).** A message arrives over text or, in the full system, **voice**
+   (speech-to-text in, text-to-speech out; not built here). Everything downstream works on plain
+   text, so a new channel is just a new adapter. An optional **input guardrail**
+   ([`src/guardrails.py`](../src/guardrails.py), off by default) can redact payment card numbers and
+   run an injection detector before the message reaches the model.
 2. **Account identification — before the bot runs.** The channel tells us *which line* this is (an
    authenticated app session / verified number); we resolve it to a `customer_id` and load the
    account record. Crucially this establishes **who is on the line, not that they own the
@@ -106,13 +112,16 @@ assembly is the concrete mechanism behind the "info split" trust boundary.
    transfer-status, and out-of-scope handoff are built.
 5. **LLM = language only.** Each turn it receives just the three-source context above. It gets no
    expected answers or risk signals. It returns wording, info-only tool calls, and read-only calls
-   exposed by the current flow — nothing that moves money or state.
+   exposed by the current flow — nothing that moves money or state. An optional **output guardrail**
+   (off by default) can check the wording before it is sent, ask for one corrected reply, and fall
+   back to a fixed message.
 6. **Deterministic decision, then *initiation* of the action.** The policy engine
    ([`src/decision.py`](../src/decision.py)) reads the record / transaction / risk signals
    (deterministic side only) and produces an **outcome**. If that outcome is an action, the
    effector *initiates* it against the backend — it **freezes the card, files a dispute, or cancels
    a pending payment**. It deliberately does not perform the sensitive operation itself in a real
-   deployment: completion happens downstream. The action arrow **starts in Python, never in the
+   deployment: completion happens downstream. In this repository there is no backend: the action is
+   recorded in the session and its audit log. The action arrow **starts in Python, never in the
    LLM.**
 7. **Knowledge base (RAG).** The knowledge/general-question flow answers fees / limits / policies
    from retrieved snippets, so those answers are grounded rather than invented. Account-specific fee
@@ -182,6 +191,10 @@ sequenceDiagram
   declined state.
 - **Human-escalation fail-safe.** Ambiguity and elevated risk route to a person with context.
 - **Audit trail.** Every decision and action is recorded with model + prompt version.
+- **Optional guardrails.** The input and output rails are a second layer and hold no authority. In
+  the [guardrail experiments](experiments/guardrails-results.md) the deterministic side already kept
+  the outcomes safe on the red-team bank. The injection detectors added nothing measurable to that,
+  and the output rail did remove policy violations from the visible replies.
 
 ## Alternative architectures (and why this one)
 
@@ -235,15 +248,21 @@ The eval harness drives three independent LLM roles (bot, simulated customer, ju
 (Gemini Developer API), and `vertex` (Vertex AI with Application Default Credentials). Each role's
 model/temperature is independently overridable via `MERIDIAN_*` env vars or the matching CLI flag.
 
-## Prototype vs. planned (green vs. dashed)
+## Built and not built (green and dashed)
 
-**Built today (green):** text ingress (CLI), in-memory session state, intent router, the freeze and
+**Built (green):** text ingress (CLI), in-memory session state, intent router, the freeze and
 dispute flows (their verification, the dispute risk gate, the decision engine), the knowledge/RAG
 flow (public KB retrieval, guarded account-fee lookup, retrieval/read-tool traces), the
 transfer-status flow (verified status-only lookup), out-of-scope human handoff, the three-source LLM
-context assembly, flow-scoped tools, deterministic escalation as an outcome, and basic audit (action
-log + model/prompt stamp).
+context assembly, flow-scoped tools, deterministic escalation as an outcome, basic audit (action
+log + model/prompt stamp), and optional input and output guardrails, which are off by default. The
+evaluation stack around the agent, and the experiments run with it, are described in
+[evaluation.md](evaluation.md) and summarized in [results.md](results.md).
 
-**Planned (dashed grey — see [Roadmap.md](Roadmap.md)):** the remaining evaluation experiments
-(judge calibration, adversarial guardrails, optimization), and the optional prompt-cleaning
-pre-filter and voice channel.
+**Not built (dashed grey):** the voice channel, account identification by a real channel (the CLI
+loads the account record of the chosen scenario), the backend services that would carry out an
+action, and the human agent queue.
+
+**Left out on purpose.** The scope was limited at the start so that the demo stays small enough to
+understand and the evaluation stays the main subject: no generic multi-domain framework, no
+frontend, Docker or database, and no more than five core flows.

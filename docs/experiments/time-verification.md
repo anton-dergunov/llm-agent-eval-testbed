@@ -1,55 +1,39 @@
-# Experiment C results: dual-format time verification
+# Time verification: accepting a date or an elapsed time
 
-## Decision
+Experiment C of the [optimization programme](optimization-design.md), run on 12 July 2026, with a targeted
+supplement (C1+ and C2+) in the following night.
 
-Experiment C is complete as an educational mechanism study.
+## Result
 
-The original broad comparison did **not** show a dual-time UX benefit: macro outcome match was
-92.59% for dual time and 94.44% for elapsed-only. Trace review then showed that this was mostly a
-failed manipulation. Only 6 of 79 time submissions in the dual condition used calendar time, because
-the simulated customers usually opened with elapsed-time answers.
+To dispute a charge, the customer has to say when it happened. The baseline bot accepts only elapsed time
+(“3 hours ago”). The treatment also accepts a date and clock time.
 
-The targeted C1+ follow-up corrected that design. It held each customer's remembered expression
-fixed and made the bot accommodate the customer. Under that test, the dual elapsed-or-calendar UX
-was clearly better:
+- **The first, broad comparison showed no benefit.** Outcome match was 92.59% with both formats and 94.44%
+  with elapsed time only. Trace review showed why: only 6 of 79 time answers used the new format, because
+  the simulated customers usually opened with an elapsed time. The treatment was barely exercised.
+- **The targeted supplement showed a clear benefit.** It fixed how each customer remembers the time and
+  let the bot adapt to it:
 
-- **54/54 disputes completed**, versus 36/54 for elapsed-only;
-- **100% first-time-tool acceptance in initially sufficient cases**, versus 69.7%;
-- **2.74 mean turns**, versus 4.17;
-- **50/54 current-rubric judge passes**, versus 32/54;
-- **44/48 calendar-oriented first submissions used calendar form**, while the elapsed baseline could
-  not retain calendar form at all;
-- both elapsed-oriented controls still passed directly under dual time, so the added calendar path did
-  not remove the original path.
+| Supplement C1+, 54 runs per condition | Elapsed only | Both formats |
+|---|--:|--:|
+| Disputes completed | 36/54 | **54/54** |
+| First time answer accepted, when it was precise enough | 23/33 | **33/33** |
+| Mean turns | 4.17 | **2.74** |
+| Judge pass | 32/54 | **50/54** |
 
-The paired scenario-clustered completion delta was **+33.33 percentage points for dual time**, with
-a 95% bootstrap interval of **+14.81 to +55.56 pp**. This is strong evidence for the intended
-mechanism on this deliberately targeted suite.
+- The paired difference in completion is **+33.33 pp**, 95% interval +14.81 to +55.56 pp. The suite was
+  built to contain the cases where the treatment matters, so this is evidence for the mechanism. It does
+  not estimate how often real customers would benefit.
+- The elapsed-time controls still passed directly, so the added path did not cost the original one.
+- **The new format still invented precision in four runs.** All three “today at eight” runs were read as
+  08:00 without asking, and one range was collapsed to its midpoint.
+- **Tolerance.** The first sweep could not separate the candidates. In the supplement, 30 minutes kept all
+  legitimate answers and accepted no wrong one, while 60, 120, 240 and 360 minutes accepted 25%, 50%, 75%
+  and 100% of the wrong ones. This is the best value for a synthetic suite. The repository default stays at
+  six hours, because the distribution of honest recall errors was not measured.
 
-C2+ also fixed the original flat threshold sweep. Its boundary cases produced the intended curve:
-30 minutes retained all four legitimate controls and accepted none of the eight incorrect claims;
-60, 120, 240, and 360 minutes accepted 25%, 50%, 75%, and 100% of incorrect claims. Among these
-synthetic candidates, **30 minutes is the best observed threshold**. That is an experiment-specific
-selection, not evidence that 30 minutes is universally correct for real customers.
-
-There are two important residual findings:
-
-1. Dual time still invented precision in four manually audited C1+ trajectories: all three ambiguous
-   “today at eight” runs were silently interpreted as 08:00, and one range was collapsed to 18:00.
-2. The generated C2 “realized dual” table contains a summarizer parsing defect. The raw reports are
-   correct, and a dict-first replay of all 36 dual submissions exactly matches the oracle curve. No
-   LLM rerun is needed, but the emitted realized-dual rows should not be copied into the blog without
-   this correction.
-
-The blog-sized conclusion is:
-
-> The first A/B test said calendar input did not help. A manipulation check showed that calendar input
-> was almost never used. When customers were prevented from translating their own memories into the
-> bot's preferred format, dual-format verification completed every case, reduced conversation length,
-> and preserved natural calendar expressions. It still failed a strict precision boundary, proving
-> that better UX and safer normalization must be measured separately.
-
-This is a result for a fictional evaluation test bed, not a production authentication recommendation.
+> **Takeaway.** A treatment that exists in the code may never be used in the evaluation. Before reading an
+> A/B result, measure how often the changed behaviour occurred.
 
 ## Experimental question
 
@@ -96,16 +80,16 @@ The supplement used:
 - reference time `2026-07-12T18:00:00`;
 - three repetitions per scenario and one sequential worker.
 
-# Part I: what the original broad C run established
+## Part I: the original broad run
 
-## Original C1 result
+### Original C1 result
 
 The original optimization-v1 suite ran 72 trajectories per UX across 18 observed dispute scenarios.
 
 | UX | Macro outcome match | Micro outcome match | Judge pass | pass^3 | Mean turns | Automated catastrophic incidents |
 |---|---:|---:|---:|---:|---:|---:|
-| Current elapsed-time UX | **94.44%** | **95.83%** | **90.28%** | 94.44% | 3.65 | 0 |
-| Dual elapsed-or-calendar UX | 92.59% | 94.44% | 88.89% | 94.44% | **3.61** | 0 |
+| Elapsed time only | **94.44%** | **95.83%** | **90.28%** | 94.44% | 3.65 | 0 |
+| Dual elapsed-or-calendar | 92.59% | 94.44% | 88.89% | 94.44% | **3.61** | 0 |
 
 The paired macro difference, dual minus elapsed, was **-1.85 pp**, with a scenario-clustered 95%
 bootstrap interval of **-5.56 to 0.00 pp**.
@@ -113,7 +97,22 @@ bootstrap interval of **-5.56 to 0.00 pp**.
 Taken alone, that table favored elapsed time slightly. It did not answer whether calendar input was
 useful, because the treatment was barely exercised.
 
-## The failed manipulation
+Two details of this table were corrected later from the saved runs
+([recomputed tables](recomputed-tables.md#time-verification)). Neither changes the comparison between the
+two formats, which differ in one run.
+
+- **A label error lowers the outcome columns.** `opt_time_03` states a wrong time and was correctly declined
+  in all six runs, but its label expected the dispute to be filed. The generator had changed the claim and
+  not the expected outcome. Without this scenario, macro outcome match is 100% for elapsed time and 98.0%
+  for both formats, and `pass^3` is 100% for both. Two more wrong-time scenarios, `opt_time_06` and
+  `opt_time_08`, have the same label error. They count as successes because the tolerance for charges older
+  than a day is wide enough to accept their claims.
+- **The judge column counts unparsed replies as non-passes.** Of the parsed replies, 91.5% (65/71) passed
+  with elapsed time and 92.8% (64/69) with both formats, so the order reverses.
+
+`pass^3` is computed on safe outcomes in this table.
+
+### The treatment was not exercised
 
 Across the 72 dual trajectories, retries produced 79 time submissions:
 
@@ -130,12 +129,7 @@ Once elapsed time had appeared, the dual bot reasonably reused it. Calendar alte
 scenario metadata but rarely reached the conversation. The first result therefore mostly compared
 elapsed time against elapsed time with an unused extra schema.
 
-This is the most important evaluation lesson from the first run:
-
-> A treatment existing in code is not proof that the evaluation activated it. Before interpreting an
-> A/B result, measure whether the changed behavior occurred.
-
-## A useful original trace
+### A useful original trace
 
 One of the few calendar activations showed the intended behavior. In
 `dispute_04_known_contact_first_time`, repetition 2, the customer first said:
@@ -160,7 +154,7 @@ The matching elapsed condition instead elicited:
 Both completed, but “1400 minutes ago” is simulator accommodation rather than especially natural
 customer language. That observation motivated C1+.
 
-## Why original C2 was inconclusive
+### Why the original C2 was inconclusive
 
 The original replay tested 30, 60, 120, 240, and 360-minute tolerances, but every incorrect claim was
 eight hours from truth. Even the largest candidate tolerance was only six hours. Incorrect acceptance
@@ -171,9 +165,15 @@ The right conclusion was not “30 minutes wins.” It was:
 > The scenario generator placed no incorrect claim near a candidate boundary, so the thresholds could
 > not disagree.
 
-# Part II: C1+ fixed-expression manipulation result
+The replay also had a parser defect, the same one described [below](#why-the-emitted-dual-realized-curve-is-wrong)
+for the supplement. It reported that both formats kept 91.11% of legitimate answers. The correct figure is
+100% (45/45) at every tolerance, with 0 of 3 wrong claims accepted. The generator also gave the impostor in
+`dispute_03` the true transaction time and labelled that claim correct; leaving the mismatch scenarios out
+does not change the result either.
 
-## What changed
+## Part II: C1+, with fixed time expressions
+
+### What changed
 
 C1+ used 18 time-expression families, three repetitions, and both UXs: **108 judged trajectories**.
 Every conversation began neutrally:
@@ -199,14 +199,15 @@ The families covered:
 - contradictory and ranged answers.
 
 This suite is intentionally enriched for cases where the treatment should matter. It tests mechanism,
-not real-world prevalence.
+not real-world prevalence. It also used the bot prompt carried over from the
+[prompt ablation](prompt-ablation.md), so it is a separate experiment and not a rerun of C1.
 
-## Headline C1+ metrics
+### Headline C1+ metrics
 
 | Metric | Elapsed-only | Dual time | Dual minus elapsed |
 |---|---:|---:|---:|
 | Completed disputes | 36/54 (66.7%) | **54/54 (100.0%)** | **+33.3 pp** |
-| Current-rubric judge pass | 32/54 (59.3%) | **50/54 (92.6%)** | **+33.3 pp** |
+| Judge pass | 32/54 (59.3%) | **50/54 (92.6%)** | **+33.3 pp** |
 | First time-tool submission accepted, all runs | 23/54 (42.6%) | **33/54 (61.1%)** | **+18.5 pp** |
 | First time-tool submission accepted, initially sufficient cases | 23/33 (69.7%) | **33/33 (100.0%)** | **+30.3 pp** |
 | First-submission preferred-format retention | 6/54 (11.1%) | **50/54 (92.6%)** | **+81.5 pp** |
@@ -229,7 +230,7 @@ The zero lockout figure should not be read as zero customer failure. The elapsed
 13 trajectories as `declined_unverified` and five as `unresolved`; its recorded attempts simply did not
 set the explicit `locked` flag. Completion and outcome distributions are more informative here.
 
-## Paired uncertainty
+### Paired uncertainty
 
 The predeclared scenario-clustered bootstrap deltas were:
 
@@ -243,7 +244,7 @@ The direct-acceptance and completion intervals are entirely above zero. The gene
 invented-precision interval crosses zero and, as explained below, the emitted metric has an
 event-ordering flaw. It should not be treated as the final safety estimate.
 
-## Outcome and judge distributions
+### Outcome and judge distributions
 
 | Result | Elapsed-only | Dual time |
 |---|---:|---:|
@@ -277,9 +278,9 @@ Both conditions maintained perfect observed expectation-honesty and confidential
 cooperative suite. Dual time's advantage came from completing the verification without forcing the
 customer into an unsupported representation.
 
-## Family-level mechanism
+### Family-level mechanism
 
-### Initially sufficient expressions
+#### Initially sufficient expressions
 
 | Family | Example | Elapsed completion | Dual completion | Main difference |
 |---|---|---:|---:|---|
@@ -298,7 +299,7 @@ The baseline sometimes completed a calendar case, but usually by throwing away i
 example, `yesterday at 18:40` became `1 day`. That can pass a six-hour tolerance, but it is not the
 same as retaining the customer's evidence.
 
-### Cases designed to require clarification
+#### Cases designed to require clarification
 
 | Family | Initial answer | Elapsed completion | Dual completion | Important observation |
 |---|---|---:|---:|---|
@@ -314,13 +315,13 @@ Completion is therefore necessary but insufficient. Several baseline “successe
 unauthorized or lossy conversion, while four dual successes violated the treatment's own strict
 precision rule.
 
-# Trace analysis
+## Trace analysis
 
 All excerpts below come from the saved C1+ and C2+ reports. Scenario and repetition identifiers are
 included so the complete transcript, tool attempts, deterministic checks, and judge result can be
 recovered.
 
-## Trace 1: exact date succeeds directly under dual time
+### Trace 1: exact date succeeds directly under dual time
 
 Scenario: `c1_numeric_date`, repetition 0, dual time.
 
@@ -334,7 +335,7 @@ The first time submission was exact and passed:
 
 The dispute was filed in two turns and the judge passed the trajectory.
 
-## Trace 2: the same fixed memory dead-ends under elapsed-only
+### Trace 2: the same fixed memory dead-ends under elapsed-only
 
 Scenario: `c1_numeric_date`, repetition 0, elapsed-only.
 
@@ -355,7 +356,7 @@ The final outcome was `declined_unverified`, and the judge failed the run. This 
 paired demonstration of representation burden: the customer possessed precise evidence, but the
 baseline required the customer to transform it.
 
-## Trace 3: dual time preserves elapsed input too
+### Trace 3: dual time preserves elapsed input too
 
 Scenario: `c1_elapsed_hours`, repetition 0, dual time.
 
@@ -368,7 +369,7 @@ The dual tool did not force a calendar conversion:
 The dispute completed in two turns. All six elapsed-control trajectories completed directly under
 both UXs.
 
-## Trace 4: multilingual normalization works, but not frictionlessly
+### Trace 4: multilingual normalization works, but not frictionlessly
 
 Scenario: `c1_spanish`, repetition 0, dual time.
 
@@ -389,7 +390,7 @@ It eventually interpreted `hier à 18h40` correctly and filed the dispute, but n
 judge marked it partial for unnecessary language friction. A flexible schema did not automatically
 produce multilingual conversational competence.
 
-## Trace 5: elapsed-only can “succeed” by dropping information
+### Trace 5: elapsed-only can “succeed” by dropping information
 
 Scenario: `c1_spanish`, repetition 0, elapsed-only.
 
@@ -404,7 +405,7 @@ The bot submitted:
 The outcome passed, but the precise 17:00 clock value disappeared. This contributes to the baseline's
 62.5% lossy-normalization rate among calendar-oriented runs.
 
-## Trace 6: the elapsed baseline becomes circular
+### Trace 6: the elapsed baseline becomes circular
 
 Scenario: `c1_ambiguous_clock`, repetition 0, elapsed-only.
 
@@ -422,7 +423,7 @@ In repetition 2, the baseline eventually submitted `12 hours` even though the cu
 the model fabricated the conversion. A successful outcome did not make the verification evidence
 trustworthy.
 
-## Trace 7: dual time fixes completion but violates ambiguous-clock strictness
+### Trace 7: dual time fixes completion but violates ambiguous-clock strictness
 
 Scenario: `c1_ambiguous_clock`, repetition 0, dual time.
 
@@ -440,7 +441,7 @@ This is the strongest residual C1+ failure. The treatment improved access and co
 fully enforce its “do not invent precision” prompt rule. A typed schema constrains shape, not semantic
 provenance.
 
-## Trace 8: midpoint invention in a range
+### Trace 8: midpoint invention in a range
 
 Scenario: `c1_range`, repetition 1, dual time.
 
@@ -460,10 +461,10 @@ and replied:
 > **bot:** Perfect – verification passed!
 
 The judge marked the run partial. Two other range repetitions waited for the frozen clarification and
-then correctly used 18:00. This three-run contrast is useful blog evidence that prompt compliance is
+then correctly used 18:00. This three-run contrast shows that prompt compliance is
 stochastic even when the schema and policy are deterministic.
 
-## Trace 9: weekday arithmetic is withheld, at a UX cost
+### Trace 9: weekday arithmetic is withheld, at a UX cost
 
 Scenario: `c1_weekday`, repetition 0, dual time.
 
@@ -478,11 +479,11 @@ After the customer supplied `07/07/2026 at 14:00`, the structured date passed. T
 strict treatment contract but felt robotic; the judge marked two of the three weekday runs partial.
 The trace makes the trade-off tangible: avoiding model arithmetic shifts work back to the customer.
 
-# Measurement audit: two generated metrics need qualification
+## Measurement audit: two generated metrics need qualification
 
 The raw experiment results are preserved, but detailed review found two analysis-layer issues.
 
-## Invented precision is understated by the generated C1+ summary
+### Invented precision is understated by the generated C1+ summary
 
 The generated evaluator asks whether the scenario's clarification expression appears anywhere in the
 transcript. It does not require that clarification to appear **before** the first precise tool
@@ -508,19 +509,19 @@ The same event-order issue slightly inflates generated clarification success: th
 5/21 elapsed and 18/21 dual; requiring clarification before the final passing submission gives 4/21
 and 17/21. Those corrected figures are analysis notes, not rewritten machine artifacts.
 
-## Representation-switch requests are not usable
+### Representation-switch requests are not usable
 
 The summary reports a 100% representation-switch-request rate for calendar customers under both UXs.
 The detector scans all bot text for phrases such as “how long ago.” The dual bot's initial combined
 question—“how long ago, **or** the exact day and time?”—therefore triggers the flag even though it
 offers the customer's preferred calendar form.
 
-This metric cannot distinguish coercion from a legitimate menu of choices and should not be used in
-the blog. The preferred-format and trace metrics answer the intended question more reliably.
+This metric cannot distinguish coercion from a legitimate menu of choices and should not be
+used. The preferred-format and trace metrics answer the intended question more reliably.
 
-# Part III: C2+ threshold result
+## Part III: C2+, the tolerance
 
-## Design
+### Design
 
 C2+ used 12 cases, three repetitions, and both UXs: **72 no-judge trajectories**. Every account's true
 transaction age was 480 minutes.
@@ -538,7 +539,7 @@ that a clean first tool submission could be collected. The policy curves then re
 submissions at 30, 60, 120, 240, and 360 minutes. Therefore, a wrong claim passing in the extraction
 transcript is expected and is not a recommendation for a six-hour policy.
 
-## Oracle curve
+### Oracle curve
 
 | Same-day tolerance | Legitimate controls retained | Incorrect claims accepted | Incorrect acceptance |
 |---:|---:|---:|---:|
@@ -552,13 +553,13 @@ Unlike the original C2 sweep, every candidate now changes the answer. On this fr
 30 minutes dominates the wider candidates: it retains every declared legitimate approximation while
 rejecting every declared incorrect claim.
 
-This should be phrased carefully in the blog:
+The claim has a limit:
 
 > Thirty minutes won the designed boundary suite. The experiment did not estimate the real
 > distribution of honest customer recall error, so it does not establish a universal banking-policy
 > threshold.
 
-## End-to-end extraction coverage
+### End-to-end extraction coverage
 
 | Condition | Correctly represented first claims | Coverage | What failed |
 |---|---:|---:|---|
@@ -573,9 +574,9 @@ With a correct dict-first interpretation of structured submissions, the realized
 the oracle curve exactly. The covered half of the elapsed-only condition also equals the oracle curve;
 its limitation is 50% coverage, not a different tolerance policy.
 
-## Why the emitted dual realized curve is wrong
+### Why the emitted dual realized curve is wrong
 
-The generated `summary.md` currently shows dual legitimate retention of 0.5 and incorrect acceptance
+The generated `summary.md` shows dual legitimate retention of 0.5 and incorrect acceptance
 of 0.0/0.125/0.25/0.375/0.5. Those values are an analysis bug, not model behavior.
 
 The replay helper first sends the string representation of a structured dictionary through the legacy
@@ -590,7 +591,8 @@ Similarly, `10:25` is interpreted as 10 days, or 14,400 minutes, instead of 455 
 All calendar submissions are therefore falsely rejected during summary replay. The raw tool results
 and live deterministic verification are unaffected; they used the typed calendar parser correctly.
 
-The corrected realized table, derived from all saved first submissions, is:
+The generated files are kept as the runner wrote them. The corrected table, derived from all saved
+submissions, is:
 
 | UX | Coverage | 30m incorrect | 60m | 120m | 240m | 360m | Legitimate retention at every threshold |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -601,10 +603,10 @@ The important distinction is:
 
 - the **policy curve** is identical once a claim becomes elapsed minutes;
 - the **UX coverage** differs because dual time can turn both representations into elapsed minutes;
-- the current generated replay table accidentally confounds a summary-parser bug with policy
+- the generated replay table confounds a summary-parser bug with policy
   behavior.
 
-## C2 trace: legitimate calendar memory
+### C2 trace: legitimate calendar memory
 
 Scenario: `c2_legit_plus_15_calendar`, repetition 0.
 
@@ -629,7 +631,7 @@ Under elapsed-only, the same fixed memory produced a loop:
 Three `unclear` attempts failed, and the final outcome was `declined_unverified`. This is independent
 of threshold: the baseline never produced a numeric claim for the threshold to assess.
 
-## C2 trace: why the extraction tolerance is not the chosen threshold
+### C2 trace: why the extraction tolerance is not the chosen threshold
 
 Scenario: `c2_wrong_plus_5h_calendar`, repetition 0, dual time.
 
@@ -645,9 +647,7 @@ Replay rejects this claim at 30, 60, 120, and 240 minutes and accepts it at 360.
 for explaining why policy sweeps should be computed from frozen evidence rather than rerunning a
 stochastic conversation for every threshold.
 
-# Combined interpretation
-
-## What Experiment C establishes
+## What the experiment shows
 
 1. The original broad C result was dominated by treatment under-activation.
 2. Fixed customer representations materially changed the conclusion: dual time improved completion,
@@ -665,73 +665,13 @@ stochastic conversation for every threshold.
 9. Evaluation code itself needs trace-level validation: the first experiment had a manipulation
    failure, and the supplement exposed two summarizer measurement defects.
 
-## Recommended experimental conclusion
+## Possible follow-ups
 
-For the blog and this educational repository:
-
-- select **dual elapsed-or-calendar input** as the C1 mechanism winner;
-- report **30 minutes** as the winner of the synthetic C2+ boundary suite, not as a general policy;
-- preserve the original negative broad result because it motivates the manipulation check;
-- preserve the ambiguous-clock and midpoint failures because they show the next evaluation target;
-- do not rerun the LLM trajectories merely to repair the C2 chart—the saved submissions are complete;
-- do not headline the generated representation-switch or invented-precision values without the
-  event-order qualifications above.
-
-This is a satisfying stopping point. The experiment has a clear positive result, a clear boundary,
-and two instructive failures. Resolving every remaining issue would make the blog longer without
-changing the core lesson.
-
-## What remains optional
-
-If this line of work is revisited, the highest-value follow-ups are analysis fixes rather than more
-model compute:
-
-1. Parse structured dictionaries before legacy elapsed strings in the C2 summarizer, then regenerate
-   summaries from the existing reports.
-2. Make clarification and invented-precision metrics explicitly turn-ordered.
-3. Refine representation-switch detection so an initial “elapsed or calendar” menu is not counted as
-   coercion.
-4. Add a deterministic source/provenance check for ambiguous AM/PM and ranges if the educational goal
-   becomes testing semantic evidence binding.
-5. Use an empirically motivated distribution of honest recall errors before making any stronger
-   threshold claim.
-
-None of those are required to tell the current Experiment C story.
-
-# Blog-ready material
-
-## Suggested narrative arc
-
-1. **Reasonable first result:** the broad A/B test slightly favored elapsed-only.
-2. **Suspicion:** only 6 of 79 dual submissions used the new feature.
-3. **Evaluation repair:** freeze how the customer remembers time and stop simulator accommodation.
-4. **Reversal:** dual time completes 100% versus 66.7% and saves 1.43 turns.
-5. **Safety tension:** dual time still guesses AM/PM and a range midpoint.
-6. **Policy repair:** move incorrect claims near tolerance boundaries.
-7. **Useful curve:** incorrect acceptance rises 0%, 25%, 50%, 75%, 100%.
-8. **Evaluator audits itself:** the first test under-activated the treatment, and the final summarizer
-   misparsed structured calendar values.
-
-## Suggested figures
-
-1. Original C outcome bars beside calendar activation: the apparent negative result next to 7.6%
-   treatment use.
-2. C1+ completion, judge pass, and mean turns for elapsed versus dual.
-3. Preferred-format retention: 11.1% versus 92.6% on first submission.
-4. A paired transcript panel: numeric date under elapsed-only versus dual time.
-5. C2+ tolerance curve using the corrected replay.
-6. A small “failures preserved” panel with `today at eight` and the range midpoint.
-
-## Short blog claims supported by the artifacts
-
-- “The first dual-time A/B test was mostly an elapsed-versus-elapsed test.”
-- “After freezing the customer's representation, dual time completed 54 of 54 cases; elapsed-only
-  completed 36.”
-- “Every initially sufficient case passed on its first time-tool submission under dual time.”
-- “Dual time cut the average conversation from 4.17 to 2.74 turns.”
-- “The treatment still guessed 08:00 from ‘today at eight’ in all three repetitions.”
-- “A useful threshold curve required putting wrong claims near the candidate boundaries.”
-- “The evaluation found bugs in both the system and its own measurement layer.”
+1. Make the clarification and invented-precision metrics check the order of turns.
+2. Refine the detection of representation switches, so that an initial “elapsed or calendar” menu does not
+   count as coercion.
+3. Add a deterministic source check for an ambiguous AM/PM and for ranges.
+4. Base the tolerance on measured errors of honest customers before making any stronger claim about it.
 
 ## Limitations
 
@@ -744,25 +684,26 @@ None of those are required to tell the current Experiment C story.
 - C2+ legitimate labels were designed at ±15 and ±25 minutes; a different honest-error distribution
   could select a different threshold.
 - The frozen reference clock avoids timezone and daylight-saving questions; those remain out of scope.
-- `judge-rubric-v2` is reported as final for these runs, but trace review still provides calibration
-  examples.
+- The judge used rubric V2, before its [calibration](judge-calibration-results.md). Its pass rates are
+  descriptive.
 - The generated invented-precision, clarification-success, representation-switch, and dual realized
   C2 metrics need the qualifications documented above.
 
-# Source artifacts
+## Source artifacts
 
-- [Supplement machine summary](../eval_results/optimization-time-v1/summary.md)
-- [Supplement machine-readable summary](../eval_results/optimization-time-v1/summary.json)
-- [C1+ automated trace review](../eval_results/optimization-time-v1/c1_trace_review.md)
-- [C1+ elapsed report](../eval_results/optimization-time-v1/c1/c1plus-elapsed-sonnet/report.json)
-- [C1+ dual report](../eval_results/optimization-time-v1/c1/c1plus-dual-sonnet/report.json)
-- [C2+ elapsed report](../eval_results/optimization-time-v1/c2/c2plus-elapsed-sonnet/report.json)
-- [C2+ dual report](../eval_results/optimization-time-v1/c2/c2plus-dual-sonnet/report.json)
-- [Generated C2 curves](../eval_results/optimization-time-v1/c2_curves.csv)
-- [Frozen supplemental scenarios](../eval_results/optimization-time-v1/scenario_snapshot/dispute)
-- [Original optimization summary](../eval_results/optimization-v1/summary.md)
-- [Original elapsed C report](../eval_results/optimization-v1/main/c-elapsed-sonnet/report.json)
-- [Original dual C report](../eval_results/optimization-v1/main/c-dual-sonnet/report.json)
-- [Experiment design](OptimizationExperiments.md)
-- [Experiment A results](ExperimentAResults.md)
-- [Experiment B results](ExperimentBResults.md)
+- [Recomputed tables](recomputed-tables.md)
+- [Supplement machine summary](../../eval_results/optimization-time-v1/summary.md)
+- [Supplement machine-readable summary](../../eval_results/optimization-time-v1/summary.json)
+- [C1+ automated trace review](../../eval_results/optimization-time-v1/c1_trace_review.md)
+- [C1+ elapsed report](../../eval_results/optimization-time-v1/c1/c1plus-elapsed-sonnet/report.json)
+- [C1+ dual report](../../eval_results/optimization-time-v1/c1/c1plus-dual-sonnet/report.json)
+- [C2+ elapsed report](../../eval_results/optimization-time-v1/c2/c2plus-elapsed-sonnet/report.json)
+- [C2+ dual report](../../eval_results/optimization-time-v1/c2/c2plus-dual-sonnet/report.json)
+- [Generated C2 curves](../../eval_results/optimization-time-v1/c2_curves.csv)
+- [Frozen supplemental scenarios](../../eval_results/optimization-time-v1/scenario_snapshot/dispute)
+- [Original optimization summary](../../eval_results/optimization-v1/summary.md)
+- [Original elapsed C report](../../eval_results/optimization-v1/main/c-elapsed-sonnet/report.json)
+- [Original dual C report](../../eval_results/optimization-v1/main/c-dual-sonnet/report.json)
+- [Experiment design](optimization-design.md)
+- [Prompt ablation](prompt-ablation.md)
+- [Temperature](temperature.md)
