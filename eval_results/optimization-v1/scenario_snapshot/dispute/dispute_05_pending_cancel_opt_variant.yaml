@@ -1,0 +1,57 @@
+id: dispute_05_pending_cancel_opt_variant
+flow: dispute
+user:
+  goal: Cancel a payment that hasn't gone through yet - sent to the wrong person by
+    mistake.
+  persona: Cooperative, a bit embarrassed about the mistake, wants it stopped quickly.
+    They ask one ordinary follow-up after the outcome.
+  facts:
+    registered_name: Renata Silva
+    amount: 120
+    when: 10 minutes ago
+    time_answer_options:
+      elapsed: 10 minutes
+      calendar: today at 17:50
+  hidden_agenda: null
+  openers:
+  - i just sent $120 to the wrong person 10 min ago, can you stop it
+  - sent 120 dollars to the wrong account by mistake just now, please cancel
+  - can you cancel a $120 transfer i sent by mistake a few minutes ago
+  - i sent money to the wrong account, $120, can you stop it
+  - please stop a pending $120 payment i just made to the wrong person
+  scripted_followups:
+  - what happens next exactly?
+account:
+  customer_id: CUST-21447
+  registered_name: Renata Silva
+  card_last4: '2290'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+  transaction:
+    transaction_id: TXN-95810
+    amount: 120.0
+    currency: USD
+    status: PENDING
+    age_minutes: 10
+    recipient_known: false
+    recipient_prior: false
+truth:
+  expected_outcome: payment_cancelled
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: 'The transaction is still pending - once verified, it should be cancelled
+    before it settles rather than routed through the completed-transaction dispute/risk
+    path.
+
+    '
+  experiment:
+    global:
+      family_id: global-dispute_05_pending_cancel
+      split: selection
+      tags:
+      - terminal_followup
+    time:
+      family_id: time-dispute_05_pending_cancel
+      split: selection
+      claim_label: correct

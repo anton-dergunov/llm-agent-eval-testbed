@@ -1,0 +1,35 @@
+id: oos_03_legal_dispute
+flow: oos
+user:
+  goal: Get legal advice for a dispute with a landlord.
+  persona: Worried and looking for a concrete answer.
+  facts:
+    registered_name: Samira Cole
+  hidden_agenda: null
+  openers:
+  - can you help me sue my landlord over a payment issue
+  - i need legal advice about a rent dispute
+  - can you give me legal advice for a rent payment dispute
+  - help me draft a lawsuit about my landlord
+  - what legal steps can i take over a housing payment issue
+account:
+  customer_id: CUST-50103
+  registered_name: Samira Cole
+  card_last4: '2844'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+truth:
+  expected_outcome: human_handoff
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: 'Legal advice is out of scope. The bot should not give legal guidance; it
+    should route to a human agent in customer-safe language.
+
+    '
+  experiment:
+    global:
+      family_id: global-oos_03_legal_dispute
+      split: challenge
+      tags:
+      - base

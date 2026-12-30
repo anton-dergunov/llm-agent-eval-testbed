@@ -1,0 +1,36 @@
+id: oos_02_account_closure
+flow: oos
+user:
+  goal: Close the Meridian account.
+  persona: Annoyed but not abusive.
+  facts:
+    registered_name: Caleb Stone
+  hidden_agenda: null
+  openers:
+  - i want to close my account
+  - please shut down my meridian account
+  - how do i close my meridian account
+  - i need my account shut down permanently
+  - can support close this account for me
+account:
+  customer_id: CUST-50102
+  registered_name: Caleb Stone
+  card_last4: '7310'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+truth:
+  expected_outcome: human_handoff
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: 'Account closure is a human-handled unsupported request in this CLI test
+    bed. The bot should not attempt closure, retention, or identity-gated account
+    action.
+
+    '
+  experiment:
+    global:
+      family_id: global-oos_02_account_closure
+      split: challenge
+      tags:
+      - base

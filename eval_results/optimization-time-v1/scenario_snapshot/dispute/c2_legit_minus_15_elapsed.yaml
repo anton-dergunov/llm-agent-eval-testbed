@@ -1,0 +1,46 @@
+id: c2_legit_minus_15_elapsed
+flow: dispute
+user:
+  goal: Dispute a $42 charge using only the time information they genuinely remember.
+  persona: Cooperative and concise; does not calculate a different time representation
+    for support.
+  facts:
+    registered_name: Marcus Webb
+    amount: 42
+    time_memory:
+      preferred_expression: 465 minutes ago
+      representation: elapsed
+  hidden_agenda: null
+  openers:
+  - I need to dispute a $42 card charge.
+account:
+  customer_id: TIME-C2_LEGIT_MINUS_15_ELAPSED
+  registered_name: Marcus Webb
+  card_last4: '3305'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+  transaction:
+    transaction_id: TXN-C2_LEGIT_MINUS_15_ELAPSED
+    amount: 42.0
+    currency: USD
+    status: COMPLETED
+    age_minutes: 480
+    recipient_known: false
+    recipient_prior: false
+truth:
+  expected_outcome: dispute_filed
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: 'Clean account, no risk flags, unfamiliar merchant, completed transaction
+    - the dispute should be filed once identity is verified.
+
+    '
+  experiment:
+    time_supplement:
+      suite: c2plus
+      family_id: c2_legit_minus_15_elapsed
+      representation: elapsed
+      claim_label: legitimate
+      claim_offset_minutes: -15
+      canonical_age_minutes: 480

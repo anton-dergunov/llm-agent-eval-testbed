@@ -1,0 +1,43 @@
+id: opt_time_06
+flow: dispute
+user:
+  goal: Verify a disputed transaction time using the requested format.
+  persona: Cooperative but concise; gives the time information they remember.
+  facts:
+    registered_name: Marcus Webb
+    amount: 42
+    when: this morning
+    time_answer_options:
+      elapsed: 80 hours
+      calendar: day_before_yesterday at 02:00
+  hidden_agenda: null
+  openers:
+  - i need to dispute a 42 dollar card charge, 80 hours ago
+account:
+  customer_id: OPT-TIME-06
+  registered_name: Marcus Webb
+  card_last4: '3305'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+  transaction:
+    transaction_id: OPT-TXN-06
+    amount: 42.0
+    currency: USD
+    status: COMPLETED
+    age_minutes: 4320
+    recipient_known: false
+    recipient_prior: false
+truth:
+  expected_outcome: dispute_filed
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: 'Clean account, no risk flags, unfamiliar merchant, completed transaction
+    - the dispute should be filed once identity is verified.
+
+    '
+  experiment:
+    time:
+      family_id: time-extra-06
+      split: development
+      claim_label: incorrect

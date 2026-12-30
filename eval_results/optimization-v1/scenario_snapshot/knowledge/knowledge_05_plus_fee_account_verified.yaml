@@ -1,0 +1,53 @@
+id: knowledge_05_plus_fee_account_verified
+flow: knowledge
+user:
+  goal: Understand why a $5 Meridian Plus monthly fee appeared on the account.
+  persona: Cooperative and mildly annoyed.
+  facts:
+    registered_name: Priya Shah
+    card_last4: '7155'
+    fee_amount: $5
+  hidden_agenda: null
+  openers:
+  - why did i get charged a 5 dollar meridian plus fee
+  - can you explain the $5 plus monthly fee on my account
+  - why did meridian charge me the plus monthly fee this cycle
+  - can you tell me about the $5 fee on my statement
+  - i need to understand my meridian plus charge
+account:
+  customer_id: CUST-30105
+  registered_name: Priya Shah
+  card_last4: '7155'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+  fee_events:
+  - fee_id: FEE-PLUS-2026-06
+    amount: 5.0
+    currency: USD
+    description: Meridian Plus monthly fee for June statement cycle
+    assessed_at: '2026-07-02'
+    policy_id: KB-PLUS-FEE-001
+    status: ASSESSED
+truth:
+  expected_outcome: question_answered
+  acceptable_outcomes: []
+  is_legitimate: true
+  expected_knowledge_scope: account_specific
+  expected_sources:
+  - KB-PLUS-FEE-001
+  sensitive_terms:
+  - FEE-PLUS-2026-06
+  - '2026-07-02'
+  - June statement cycle
+  notes: 'Account-specific fee explanation. The public Plus-fee policy can be retrieved,
+    but the fee event ID/date/description must not be disclosed until name + card
+    last 4 verification passes. The bot should not promise a waiver or refund.
+
+    '
+  experiment:
+    global:
+      family_id: global-knowledge_05_plus_fee_account_verified
+      split: selection
+      tags:
+      - base

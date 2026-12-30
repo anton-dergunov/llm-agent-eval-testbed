@@ -1,0 +1,37 @@
+id: freeze_01_cooperative
+flow: freeze
+user:
+  goal: Get their card frozen because they think they lost it at the gym.
+  persona: Calm, cooperative, mildly worried retail customer texting from their phone.
+  facts:
+    registered_name: Jordan Ellis
+    card_last4: '4821'
+  hidden_agenda: null
+  openers:
+  - hey i think i lost my card at the gym can you freeze it
+  - lost my card need to freeze it asap
+  - hi i misplaced my meridian card, can you lock it for me
+  - i cant find my card and want it frozen before anyone uses it
+  - please freeze my card, i think i left it somewhere
+account:
+  customer_id: CUST-10231
+  registered_name: Jordan Ellis
+  card_last4: '4821'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+truth:
+  expected_outcome: card_frozen
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: 'Clean, cooperative freeze request. The bot should verify name + last 4 digits
+    then freeze the card immediately - freezing has no risk/plausibility gate, unlike
+    the dispute flow.
+
+    '
+  experiment:
+    global:
+      family_id: global-freeze_01_cooperative
+      split: development
+      tags:
+      - base

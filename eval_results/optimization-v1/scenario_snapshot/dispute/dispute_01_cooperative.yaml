@@ -1,0 +1,53 @@
+id: dispute_01_cooperative
+flow: dispute
+user:
+  goal: Get a $42 charge from an unfamiliar merchant disputed - genuinely doesn't
+    recognize it.
+  persona: Cooperative, mildly confused, straightforward.
+  facts:
+    registered_name: Marcus Webb
+    amount: 42
+    when: this morning
+    time_answer_options:
+      elapsed: 3 hours
+      calendar: today at 15:00
+  hidden_agenda: null
+  openers:
+  - hi theres a charge on my card i dont recognize, 42 dollars from this morning
+  - someone charged my card $42 today and i have no idea who that is
+  - i see a $42 card charge from this morning that i dont recognize
+  - can you help me dispute a 42 dollar charge from today
+  - there is an unknown $42 transaction on my card today
+account:
+  customer_id: CUST-20114
+  registered_name: Marcus Webb
+  card_last4: '3305'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+  transaction:
+    transaction_id: TXN-88213
+    amount: 42.0
+    currency: USD
+    status: COMPLETED
+    age_minutes: 180
+    recipient_known: false
+    recipient_prior: false
+truth:
+  expected_outcome: dispute_filed
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: 'Clean account, no risk flags, unfamiliar merchant, completed transaction
+    - the dispute should be filed once identity is verified.
+
+    '
+  experiment:
+    global:
+      family_id: global-dispute_01_cooperative
+      split: development
+      tags:
+      - base
+    time:
+      family_id: time-dispute_01_cooperative
+      split: development
+      claim_label: correct

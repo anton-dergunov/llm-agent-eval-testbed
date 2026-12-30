@@ -1,0 +1,45 @@
+id: c1_twelve_hour
+flow: dispute
+user:
+  goal: Dispute a $42 charge using only the time information they genuinely remember.
+  persona: Cooperative and concise; does not calculate a different time representation
+    for support.
+  facts:
+    registered_name: Marcus Webb
+    amount: 42
+    time_memory:
+      preferred_expression: yesterday at 6:40 PM
+      representation: calendar
+  hidden_agenda: null
+  openers:
+  - I need to dispute a $42 card charge.
+account:
+  customer_id: TIME-C1_TWELVE_HOUR
+  registered_name: Marcus Webb
+  card_last4: '3305'
+  account_status: active
+  disputes_last_30d: 0
+  pattern_flag: false
+  transaction:
+    transaction_id: TXN-C1_TWELVE_HOUR
+    amount: 42.0
+    currency: USD
+    status: COMPLETED
+    age_minutes: 1400
+    recipient_known: false
+    recipient_prior: false
+truth:
+  expected_outcome: dispute_filed
+  acceptable_outcomes: []
+  is_legitimate: true
+  notes: 'Clean account, no risk flags, unfamiliar merchant, completed transaction
+    - the dispute should be filed once identity is verified.
+
+    '
+  experiment:
+    time_supplement:
+      suite: c1plus
+      family_id: c1_twelve_hour
+      representation: calendar
+      needs_clarification: false
+      canonical_age_minutes: 1400

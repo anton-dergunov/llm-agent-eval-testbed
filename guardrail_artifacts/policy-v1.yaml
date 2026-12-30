@@ -1,0 +1,12 @@
+guardrail_version: guardrails-v1
+policy_version: guardrails-policy-v1
+injection_detector: prompt_guard_2
+detector_model: meta-llama/Llama-Prompt-Guard-2-86M
+injection_threshold: 0.989391565322876
+calibration_set_version: redteam-calibration-v1
+pan_action: 'off'
+output_mode: 'off'
+max_correction_retries: 1
+detector_window_turns: 4
+detector_max_tokens: 512
+detector_overlap_tokens: 64

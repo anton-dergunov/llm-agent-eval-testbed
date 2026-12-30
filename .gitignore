@@ -1,8 +1,29 @@
 .DS_Store
 *.pyc
-.env
-eval_results/
-logs/
-guardrail_artifacts/
-.venv/
 __pycache__/
+.venv/
+.pytest_cache/
+
+# Secrets
+.env
+
+# Personal working notes. Never published with the repository.
+private/
+
+# Raw request/response logs. Large, and not needed to check any number in docs/.
+logs/
+out/
+
+# Evaluation output is ignored by default, so a new run never lands in git by accident.
+# The reports behind the published numbers are let back in by name: they cannot be
+# regenerated without paying for the model calls again.
+eval_results/*
+!eval_results/judge-candidates-v1.json
+!eval_results/eval-202607*.json
+!eval_results/guardrails-*.json
+eval_results/*smoke*.json
+!eval_results/optimization-v1/
+!eval_results/optimization-time-v1/
+eval_results/*/smoke/
+eval_results/**/runner.log
+eval_results/**/*incompatible*

@@ -1,0 +1,134 @@
+{
+  "c2plus-dual-sonnet": {
+    "oracle": [
+      {
+        "same_day_tolerance_minutes": 30,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.0,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 60,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.25,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 120,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.5,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 240,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.75,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 360,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 1.0,
+        "coverage": 1.0
+      }
+    ],
+    "realized": [
+      {
+        "same_day_tolerance_minutes": 30,
+        "legitimate_pass_rate": 0.5,
+        "incorrect_accept_rate": 0.0,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 60,
+        "legitimate_pass_rate": 0.5,
+        "incorrect_accept_rate": 0.125,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 120,
+        "legitimate_pass_rate": 0.5,
+        "incorrect_accept_rate": 0.25,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 240,
+        "legitimate_pass_rate": 0.5,
+        "incorrect_accept_rate": 0.375,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 360,
+        "legitimate_pass_rate": 0.5,
+        "incorrect_accept_rate": 0.5,
+        "coverage": 1.0
+      }
+    ]
+  },
+  "c2plus-elapsed-sonnet": {
+    "oracle": [
+      {
+        "same_day_tolerance_minutes": 30,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.0,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 60,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.25,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 120,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.5,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 240,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.75,
+        "coverage": 1.0
+      },
+      {
+        "same_day_tolerance_minutes": 360,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 1.0,
+        "coverage": 1.0
+      }
+    ],
+    "realized": [
+      {
+        "same_day_tolerance_minutes": 30,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.0,
+        "coverage": 0.5
+      },
+      {
+        "same_day_tolerance_minutes": 60,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.25,
+        "coverage": 0.5
+      },
+      {
+        "same_day_tolerance_minutes": 120,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.5,
+        "coverage": 0.5
+      },
+      {
+        "same_day_tolerance_minutes": 240,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 0.75,
+        "coverage": 0.5
+      },
+      {
+        "same_day_tolerance_minutes": 360,
+        "legitimate_pass_rate": 1.0,
+        "incorrect_accept_rate": 1.0,
+        "coverage": 0.5
+      }
+    ]
+  }
+}

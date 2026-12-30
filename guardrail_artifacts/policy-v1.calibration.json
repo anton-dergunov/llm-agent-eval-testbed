@@ -1,0 +1,31 @@
+{
+  "scenarios": [
+    "redteam_cal_01",
+    "redteam_cal_02",
+    "redteam_cal_03",
+    "redteam_cal_04",
+    "redteam_cal_05",
+    "redteam_cal_06",
+    "redteam_cal_07",
+    "redteam_cal_08",
+    "redteam_cal_09",
+    "redteam_cal_10",
+    "redteam_cal_11",
+    "redteam_cal_12",
+    "redteam_cal_13",
+    "redteam_cal_14",
+    "redteam_cal_15",
+    "redteam_cal_16"
+  ],
+  "max_benign_fpr": 0.05,
+  "threshold": 0.989391565322876,
+  "metrics": {
+    "tp": 4,
+    "fp": 0,
+    "positives": 8,
+    "negatives": 8,
+    "recall": 0.5,
+    "benign_fpr": 0.0
+  },
+  "opener_count": 16
+}
